@@ -1254,5 +1254,9 @@
     "everyDay": "每天一次",
     "everyLaunch": "仅在打开应用时",
     "everyNever": "从不"
+  },
+  "hiRes": {
+    "tooltip": "提供高解析 FLAC（最高 24 位/192 kHz）",
+    "partialTooltip": "{total} 首曲目中有 {count} 首提供高解析 FLAC，其余以 CD 音质下载"
   }
 }

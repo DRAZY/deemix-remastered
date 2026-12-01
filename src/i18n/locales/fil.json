@@ -1254,5 +1254,9 @@
     "everyDay": "Isang beses sa isang araw",
     "everyLaunch": "Kapag binuksan lang ang app",
     "everyNever": "Hindi kailanman"
+  },
+  "hiRes": {
+    "tooltip": "May hi-res FLAC (hanggang 24-bit/192 kHz)",
+    "partialTooltip": "{count} sa {total} na track ang may hi-res FLAC; CD quality ang iba"
   }
 }

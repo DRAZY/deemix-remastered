@@ -1254,5 +1254,9 @@
     "everyDay": "Μία φορά την ημέρα",
     "everyLaunch": "Μόνο όταν ανοίγει η εφαρμογή",
     "everyNever": "Ποτέ"
+  },
+  "hiRes": {
+    "tooltip": "Διαθέσιμο hi-res FLAC (έως 24-bit/192 kHz)",
+    "partialTooltip": "{count} από {total} κομμάτια έχουν hi-res FLAC· τα υπόλοιπα κατεβαίνουν σε ποιότητα CD"
   }
 }

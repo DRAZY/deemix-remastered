@@ -1254,5 +1254,9 @@
     "everyDay": "Mỗi ngày một lần",
     "everyLaunch": "Chỉ khi mở ứng dụng",
     "everyNever": "Không bao giờ"
+  },
+  "hiRes": {
+    "tooltip": "Có FLAC hi-res (tối đa 24-bit/192 kHz)",
+    "partialTooltip": "{count}/{total} bài có FLAC hi-res; các bài còn lại tải ở chất lượng CD"
   }
 }

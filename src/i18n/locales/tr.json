@@ -1254,5 +1254,9 @@
     "everyDay": "Günde bir kez",
     "everyLaunch": "Yalnızca uygulama açılırken",
     "everyNever": "Asla"
+  },
+  "hiRes": {
+    "tooltip": "Hi-res FLAC mevcut (24 bit/192 kHz'e kadar)",
+    "partialTooltip": "{total} parçadan {count} tanesinde hi-res FLAC var; diğerleri CD kalitesinde indirilir"
   }
 }

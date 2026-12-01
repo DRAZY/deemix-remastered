@@ -1254,5 +1254,9 @@
     "everyDay": "하루에 한 번",
     "everyLaunch": "앱을 열 때만",
     "everyNever": "안 함"
+  },
+  "hiRes": {
+    "tooltip": "하이레스 FLAC 제공 (최대 24비트/192kHz)",
+    "partialTooltip": "{total}곡 중 {count}곡이 하이레스 FLAC입니다. 나머지는 CD 음질로 다운로드됩니다"
   }
 }

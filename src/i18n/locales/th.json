@@ -1254,5 +1254,9 @@
     "everyDay": "วันละครั้ง",
     "everyLaunch": "เฉพาะตอนเปิดแอป",
     "everyNever": "ไม่ตรวจสอบ"
+  },
+  "hiRes": {
+    "tooltip": "มี FLAC แบบ Hi-Res (สูงสุด 24 บิต/192 kHz)",
+    "partialTooltip": "{count} จาก {total} เพลงมี FLAC แบบ Hi-Res ส่วนที่เหลือจะดาวน์โหลดเป็นคุณภาพระดับ CD"
   }
 }

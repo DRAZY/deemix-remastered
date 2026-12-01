@@ -1254,5 +1254,9 @@
     "everyDay": "Раз в день",
     "everyLaunch": "Только при запуске приложения",
     "everyNever": "Никогда"
+  },
+  "hiRes": {
+    "tooltip": "Доступен FLAC hi-res (до 24 бит/192 кГц)",
+    "partialTooltip": "У {count} из {total} треков есть FLAC hi-res; остальные скачиваются в качестве CD"
   }
 }

@@ -4,7 +4,7 @@ import crypto from 'crypto'
 import { URL } from 'url'
 import dns from 'dns'
 import { logSafe } from './logSafe'
-import { deezerFormatChain, normalizeDeezerFormat } from './deezerFormats'
+import { deezerFormatChain, normalizeDeezerFormat, hasHiRes } from './deezerFormats'
 
 // Configure DNS to use both IPv4 and IPv6 with IPv4 preferred
 // This helps with Electron's DNS resolution issues
@@ -121,6 +121,8 @@ export class DeezerAuth extends EventEmitter {
 
   // Request cache to reduce redundant API calls (70-90% reduction for album downloads)
   private trackInfoCache: Map<string, CacheEntry<any>> = new Map()
+  /** Track id -> has a hi-res FLAC. Catalog facts, safe to keep for the session. */
+  private hiResCache: Map<string, boolean> = new Map()
   private albumInfoCache: Map<string, CacheEntry<any>> = new Map()
   private discographyCache: Map<string, CacheEntry<any>> = new Map()
   private readonly CACHE_TTL = 3600000 // 1 hour
@@ -1503,6 +1505,58 @@ export class DeezerAuth extends EventEmitter {
       throw new Error(response.error.message || 'Failed to get track list data')
     }
     return response.results
+  }
+
+  /**
+   * Which of these tracks have a hi-res (FLAC_24) file, for the Hi-Res badge shown before download. One
+   * song.getListData call per 100 tracks; a track whose list entry lacks the FILESIZE_FLAC_24 field is looked up
+   * on its own with song.getData, which is known to carry it. Results are cached for the session.
+   */
+  async getHiResMap(trackIds: (string | number)[]): Promise<Record<string, boolean>> {
+    const out: Record<string, boolean> = {}
+    const todo: string[] = []
+    for (const raw of trackIds) {
+      const id = String(raw)
+      const cached = this.hiResCache.get(id)
+      if (cached !== undefined) out[id] = cached
+      else if (!todo.includes(id)) todo.push(id)
+    }
+    const missingField: string[] = []
+    for (let i = 0; i < todo.length; i += 100) {
+      const chunk = todo.slice(i, i + 100)
+      try {
+        const results = await this.getTrackListData(chunk)
+        const items: any[] = Array.isArray(results?.data) ? results.data : []
+        const seen = new Set<string>()
+        for (const item of items) {
+          const id = String(item?.SNG_ID ?? '')
+          if (!chunk.includes(id)) continue
+          seen.add(id)
+          if (item.FILESIZE_FLAC_24 === undefined) { missingField.push(id); continue }
+          const has = hasHiRes(item)
+          this.hiResCache.set(id, has)
+          out[id] = has
+        }
+        for (const id of chunk) if (!seen.has(id)) missingField.push(id)
+      } catch (e: any) {
+        console.warn('[DeezerAuth] Hi-res lookup (list) failed:', logSafe(e?.message))
+        missingField.push(...chunk)
+      }
+    }
+    // Per-track fallback, a few at a time.
+    for (let i = 0; i < missingField.length; i += 4) {
+      await Promise.all(missingField.slice(i, i + 4).map(async (id) => {
+        try {
+          const info = await this.getTrackInfo(id)
+          const has = hasHiRes(info || {})
+          this.hiResCache.set(id, has)
+          out[id] = has
+        } catch {
+          // Unknown stays out of the map: no badge rather than a wrong one.
+        }
+      }))
+    }
+    return out
   }
 
   // Try deezer.pageTrack which may have more data

@@ -1254,5 +1254,9 @@
     "everyDay": "Una vez al día",
     "everyLaunch": "Solo al abrir la aplicación",
     "everyNever": "Nunca"
+  },
+  "hiRes": {
+    "tooltip": "FLAC de alta resolución disponible (hasta 24 bits/192 kHz)",
+    "partialTooltip": "{count} de {total} pistas tienen FLAC de alta resolución; el resto se descarga en calidad de CD"
   }
 }

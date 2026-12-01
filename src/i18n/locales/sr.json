@@ -1254,5 +1254,9 @@
     "everyDay": "Jednom dnevno",
     "everyLaunch": "Samo pri otvaranju aplikacije",
     "everyNever": "Nikad"
+  },
+  "hiRes": {
+    "tooltip": "Доступан hi-res FLAC (до 24 бита/192 kHz)",
+    "partialTooltip": "{count} од {total} песама има hi-res FLAC; остале се преузимају у CD квалитету"
   }
 }

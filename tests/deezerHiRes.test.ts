@@ -50,3 +50,38 @@ describe('flacSpecLabel', () => {
     expect(flacSpecLabel(null)).toBeNull()
   })
 })
+
+describe('getHiResMap (Hi-Res badge lookup)', () => {
+  async function make() {
+    const { DeezerAuth } = await import('../electron/services/deezerAuth')
+    const auth: any = new DeezerAuth()
+    const calls = { list: 0, info: [] as string[] }
+    auth.getTrackListData = async (ids: string[]) => {
+      calls.list++
+      // Track 3 comes back without the hi-res field; track 4 not at all.
+      return { data: ids.filter((id) => id !== '4').map((id) => id === '3'
+        ? { SNG_ID: id, FILESIZE_FLAC: '1' }
+        : { SNG_ID: id, FILESIZE_FLAC: '1', FILESIZE_FLAC_24: id === '1' ? '120000000' : '0' }) }
+    }
+    auth.getTrackInfo = async (id: string) => { calls.info.push(id); return { FILESIZE_FLAC_24: id === '3' ? '9' : '0' } }
+    return { auth, calls }
+  }
+  test('reads the batch, falls back per track only where needed', async () => {
+    const { auth, calls } = await make()
+    expect(await auth.getHiResMap([1, 2, 3, 4])).toEqual({ '1': true, '2': false, '3': true, '4': false })
+    expect(calls.list).toBe(1)
+    expect(calls.info.sort()).toEqual(['3', '4'])
+  })
+  test('answers from the cache the second time', async () => {
+    const { auth, calls } = await make()
+    await auth.getHiResMap([1, 2])
+    await auth.getHiResMap([1, 2])
+    expect(calls.list).toBe(1)
+  })
+  test('a failed lookup leaves the track out (no badge), never true', async () => {
+    const { auth } = await make()
+    auth.getTrackListData = async () => { throw new Error('down') }
+    auth.getTrackInfo = async () => { throw new Error('down') }
+    expect(await auth.getHiResMap([5])).toEqual({})
+  })
+})

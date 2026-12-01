@@ -12,6 +12,7 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 
 ### Added
 - **Hi-res FLAC from Deezer.** Deezer HiFi added 24-bit FLAC (up to 192 kHz) in October 2026, and the app now asks for it first whenever a track has it, with CD-quality FLAC as before for tracks that don't. Deezer FLAC rows now show the real resolution from the file, such as FLAC 24/88.2 or FLAC 16/44.1, the same way Qobuz rows do. With bitrate fallback off, a track that only has a hi-res FLAC is no longer refused.
+- **Hi-Res badge before you download.** Deezer album and playlist pages mark every track that has a 24-bit FLAC, and the header shows HI-RES, or HI-RES 7/12 when only part of the release has it. Deezer's own apps don't show this.
 
 ## [2.6.6] - 2026-11-04
 
