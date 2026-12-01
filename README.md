@@ -50,7 +50,7 @@
 
 ### Downloading
 
-- **Audio Formats:** MP3 128, MP3 320, and FLAC, with Qobuz reaching hi-res FLAC up to 24-bit/192 kHz
+- **Audio Formats:** MP3 128, MP3 320, and FLAC, with hi-res FLAC up to 24-bit/192 kHz from both Qobuz and Deezer HiFi wherever the track has a hi-res master, and every FLAC labeled with the bit depth and sample rate actually delivered
 - **Batch & Bulk:** download whole albums and playlists, select individual tracks, or paste many links to queue at once
 - **Download Queue:** pause, resume, reorder by drag-and-drop, cancel, and retry, with retries grouped under their album or playlist
 - **Resume on Startup:** optionally continue any download still running when you last closed the app (off by default)

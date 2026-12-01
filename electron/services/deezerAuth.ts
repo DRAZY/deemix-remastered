@@ -4,6 +4,7 @@ import crypto from 'crypto'
 import { URL } from 'url'
 import dns from 'dns'
 import { logSafe } from './logSafe'
+import { deezerFormatChain, normalizeDeezerFormat } from './deezerFormats'
 
 // Configure DNS to use both IPv4 and IPv6 with IPv4 preferred
 // This helps with Electron's DNS resolution issues
@@ -1838,19 +1839,8 @@ export class DeezerAuth extends EventEmitter {
   async getTrackUrl(trackId: string | number, quality: 'MP3_128' | 'MP3_320' | 'FLAC' = 'MP3_320', bitrateFallback: boolean = true, isrcFallback: boolean = true): Promise<{ url: string; format: string; resolvedTrackId?: string | number }> {
     console.log('[DeezerAuth] getTrackUrl called with quality:', quality, 'bitrateFallback:', bitrateFallback)
 
-    // Build format fallback chain
-    const buildFormats = (info: any): string[] => {
-      if (quality === 'FLAC') {
-        return bitrateFallback ? ['FLAC', 'MP3_320', 'MP3_128'] :
-          (info.FILESIZE_FLAC && parseInt(info.FILESIZE_FLAC) > 0) ? ['FLAC'] :
-          (() => { throw new Error('PreferredBitrateNotFound: FLAC not available') })()
-      } else if (quality === 'MP3_320') {
-        return bitrateFallback ? ['MP3_320', 'MP3_128'] :
-          (info.FILESIZE_MP3_320 && parseInt(info.FILESIZE_MP3_320) > 0) ? ['MP3_320'] :
-          (() => { throw new Error('PreferredBitrateNotFound: MP3_320 not available') })()
-      }
-      return ['MP3_128']
-    }
+    // Build format fallback chain (hi-res FLAC_24 first when the track has it)
+    const buildFormats = (info: any): string[] => deezerFormatChain(quality, bitrateFallback, info)
 
     // Try to get a media URL for a specific track, with fresh token retry
     const tryGetUrl = async (id: string | number): Promise<{ url: string; format: string } | null> => {
@@ -1987,6 +1977,7 @@ export class DeezerAuth extends EventEmitter {
     // Build format list for the API
     const formatList = formats.map(f => {
       switch (f) {
+        case 'FLAC_24': return { cipher: 'BF_CBC_STRIPE', format: 'FLAC_24' }
         case 'FLAC': return { cipher: 'BF_CBC_STRIPE', format: 'FLAC' }
         case 'MP3_320': return { cipher: 'BF_CBC_STRIPE', format: 'MP3_320' }
         case 'MP3_128': return { cipher: 'BF_CBC_STRIPE', format: 'MP3_128' }
@@ -2096,8 +2087,9 @@ export class DeezerAuth extends EventEmitter {
               const media = json.data[0].media[0]
               if (media.sources && media.sources[0]) {
                 const url = media.sources[0].url
-                const format = media.format || formats[0]
-                console.log('[DeezerAuth] Got media URL, format:', format, 'url:', url.substring(0, 80) + '...')
+                const rawFormat = media.format || formats[0]
+                const format = normalizeDeezerFormat(rawFormat)
+                console.log('[DeezerAuth] Got media URL, format:', rawFormat, 'url:', url.substring(0, 80) + '...')
                 resolve({ url, format })
                 return
               }

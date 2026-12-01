@@ -9,7 +9,7 @@ import { applyMergeFromMeta, replayGainString, type ResolvedMeta, type RetagFiel
 import { libraryIndex } from './libraryIndex'
 import { qobuzAuth } from './qobuzAuth'
 import { downloadQobuzTrack } from './qobuzDownloader'
-import { probeAudioFile, expectedContainer, isLowerTier } from './audioProbe'
+import { probeAudioFile, expectedContainer, isLowerTier, flacSpecLabel } from './audioProbe'
 import { pinReleaseFields } from './albumContext'
 import { logSafe } from './logSafe'
 
@@ -1720,6 +1720,11 @@ export class Downloader extends EventEmitter {
         } else {
           console.log(`[Downloader] Verified delivered format: ${delivered.tier}${delivered.bitrate ? ` (${delivered.bitrate} kbps)` : ''}`)
         }
+        // Deezer FLAC is now either CD quality or hi-res (FLAC_24), so the chip
+        // shows the real resolution like Qobuz rows do: 'FLAC 24/88.2', 'FLAC 16/44.1'.
+        // Display only; `actualFormat` stays 'FLAC' for the tagger and extension.
+        const spec = flacSpecLabel(delivered)
+        if (spec) progress.actualFormat = spec
       }
 
       // Tag the file with metadata

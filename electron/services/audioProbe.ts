@@ -228,6 +228,16 @@ export function tierRank(format?: string | null): number {
   return 0
 }
 
+/**
+ * The delivered-tier label for a probed FLAC, in the same shape Qobuz rows use ('FLAC 24/88.2', 'FLAC 16/44.1'),
+ * read off STREAMINFO rather than taken from the API. Null when the probe is not a FLAC or lacks the fields.
+ */
+export function flacSpecLabel(probe: AudioProbeResult | null): string | null {
+  if (!probe || probe.container !== 'flac' || !probe.bitsPerSample || !probe.sampleRate) return null
+  const khz = Math.round(probe.sampleRate / 100) / 10
+  return `FLAC ${probe.bitsPerSample}/${khz}`
+}
+
 /** Container a given quality tier is expected to arrive in. */
 export function expectedContainer(format?: string | null): 'flac' | 'mp3' | null {
   if (!format) return null

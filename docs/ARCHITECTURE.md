@@ -242,6 +242,8 @@ Password never crosses the IPC boundary. Only the resulting ARL cookie does, and
 
 **Three-tier downloader fallbacks.** Deezer's catalog isn't fully consistent — the same recording can have different track IDs in different regions, and "the FLAC of this song" sometimes lives on a sister-track ID. The downloader tries the user's requested quality first, then walks down the fallback chain to find any working version before giving up.
 
+**Deezer hi-res is its own format.** Since October 2026 Deezer HiFi serves 24-bit FLAC (up to 192 kHz) as `FLAC_24`, reported in `song.getData` as `FILESIZE_FLAC_24`; a plain `FLAC` request only ever returns the 16-bit/44.1 kHz file. `deezerFormats.ts` builds the `get_url` format list: `FLAC_24` first when the track reports a hi-res size, then the usual chain. A `FLAC_24` answer is normalized to `FLAC` for the extension, decryption and tagger, and the downloader labels the row from the file's own STREAMINFO (`flacSpecLabel`, e.g. `FLAC 24/88.2`), the same shape Qobuz rows use. With fallback off, either FLAC size counts as having FLAC.
+
 ---
 
 ## Adding a New Feature: Where Does It Live?
