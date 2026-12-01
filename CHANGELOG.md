@@ -16,6 +16,7 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 
 ### Fixed
 - **Settings changes now reach syncs right away.** Playlist and artist syncs, the Sync page's retry and scheduled syncs used the settings from when the app opened, so turning on bitrate fallback or switching to MP3 did nothing for a sync until the app was restarted. Every change in Settings now applies immediately, and each sync sends the current settings before it runs.
+- **Link Analyzer keeps its work when you switch tabs.** Leaving the page used to blank it and throw away a Spotify match that was still running. The link, results and any match in progress are now still there when you come back (#185).
 
 ## [2.6.6] - 2026-11-04
 
