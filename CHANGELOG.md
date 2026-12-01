@@ -10,6 +10,9 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 
 ## [Unreleased]
 
+### Fixed
+- Link Analyzer keeps its link, results and a running Spotify match when you switch tabs, instead of starting blank and throwing the match away (#185).
+
 ## [2.6.6] - 2026-11-04
 
 ### Added
