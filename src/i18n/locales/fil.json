@@ -367,6 +367,7 @@
     "albumCovers": "Mga cover ng album",
     "tagsToSave": "Mga tag na i-save",
     "preferredBitrate": "Preferred na Bitrate",
+    "preferredBitrateHelp": "Nagda-download ang FLAC ng hi-res (hanggang 24-bit/192 kHz) kapag mayroon nito ang track, at CD quality kung wala.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "Mas maliit na sukat, mas mababang kalidad",

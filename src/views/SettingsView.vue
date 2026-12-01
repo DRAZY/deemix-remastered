@@ -847,6 +847,7 @@ async function reindexLibrary() {
           <option value="320">{{ t('settings.bitrateOptions.mp3_320') }}</option>
           <option value="flac">{{ t('settings.bitrateOptions.flac') }}</option>
         </select>
+        <p class="text-xs text-foreground-muted mt-1">{{ t('settings.preferredBitrateHelp') }}</p>
       </div>
 
       <!-- Overwrite Files -->

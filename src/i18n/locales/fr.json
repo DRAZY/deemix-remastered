@@ -478,6 +478,7 @@
     "albumCovers": "Pochettes d’album",
     "tagsToSave": "Tags à enregistrer",
     "preferredBitrate": "Débit préféré",
+    "preferredBitrateHelp": "Le FLAC est téléchargé en haute résolution (jusqu'à 24 bits/192 kHz) quand le titre l'a, sinon en qualité CD.",
     "bitrateOptions": {
       "mp3_128": "MP3 128 kb/s",
       "mp3_128_desc": "Fichier plus petit, qualité inférieure",

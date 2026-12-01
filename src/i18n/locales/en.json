@@ -478,6 +478,7 @@
     "albumCovers": "Album Covers",
     "tagsToSave": "Which tags to save",
     "preferredBitrate": "Preferred Bitrate",
+    "preferredBitrateHelp": "FLAC downloads hi-res (up to 24-bit/192 kHz) when the track has it, CD quality otherwise.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "Smaller file size, lower quality",

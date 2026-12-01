@@ -367,6 +367,7 @@
     "albumCovers": "앨범 커버",
     "tagsToSave": "저장할 태그",
     "preferredBitrate": "선호 비트레이트",
+    "preferredBitrateHelp": "FLAC는 트랙에 하이레스 버전이 있으면 하이레스(최대 24비트/192kHz)로, 없으면 CD 음질로 다운로드합니다.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "파일 크기 작음, 낮은 품질",

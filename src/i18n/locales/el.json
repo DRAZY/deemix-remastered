@@ -367,6 +367,7 @@
     "albumCovers": "Εξώφυλλα άλμπουμ",
     "tagsToSave": "Ετικέτες προς αποθήκευση",
     "preferredBitrate": "Προτιμώμενο Bitrate",
+    "preferredBitrateHelp": "Το FLAC κατεβαίνει σε hi-res (έως 24-bit/192 kHz) όταν το κομμάτι το διαθέτει, αλλιώς σε ποιότητα CD.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "Μικρότερο μέγεθος, χαμηλότερη ποιότητα",

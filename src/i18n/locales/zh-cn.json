@@ -367,6 +367,7 @@
     "albumCovers": "专辑封面",
     "tagsToSave": "要保存的标签",
     "preferredBitrate": "首选比特率",
+    "preferredBitrateHelp": "如果曲目有高解析版本，FLAC 会以高解析音质下载（最高 24 位/192 kHz），否则为 CD 音质。",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "文件更小，质量较低",

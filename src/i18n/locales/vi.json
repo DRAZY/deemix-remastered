@@ -391,6 +391,7 @@
     "albumCovers": "Ảnh bìa album",
     "tagsToSave": "Thẻ cần lưu",
     "preferredBitrate": "Bitrate ưu tiên",
+    "preferredBitrateHelp": "FLAC tải bản hi-res (tối đa 24-bit/192 kHz) khi bài hát có, nếu không thì tải chất lượng CD.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "Kích thước nhỏ, chất lượng thấp",

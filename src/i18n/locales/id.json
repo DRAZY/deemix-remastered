@@ -367,6 +367,7 @@
     "albumCovers": "Sampul album",
     "tagsToSave": "Tag untuk disimpan",
     "preferredBitrate": "Bitrate Pilihan",
+    "preferredBitrateHelp": "FLAC diunduh dalam hi-res (hingga 24-bit/192 kHz) jika lagu memilikinya, jika tidak dalam kualitas CD.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "Ukuran lebih kecil, kualitas lebih rendah",

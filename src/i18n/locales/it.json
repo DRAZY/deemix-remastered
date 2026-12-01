@@ -367,6 +367,7 @@
     "albumCovers": "Copertine album",
     "tagsToSave": "Tag da salvare",
     "preferredBitrate": "Bitrate preferito",
+    "preferredBitrateHelp": "FLAC scarica in alta risoluzione (fino a 24 bit/192 kHz) quando il brano la offre, altrimenti in qualità CD.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "File più piccolo, qualità inferiore",

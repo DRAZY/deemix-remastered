@@ -367,6 +367,7 @@
     "albumCovers": "Omoti albuma",
     "tagsToSave": "Oznake za spremanje",
     "preferredBitrate": "Preferirani Bitrate",
+    "preferredBitrateHelp": "FLAC se preuzima u hi-res kvaliteti (do 24 bita/192 kHz) kada je pjesma ima, inače u CD kvaliteti.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "Manja veličina, niža kvaliteta",
