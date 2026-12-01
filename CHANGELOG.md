@@ -10,13 +10,15 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 
 ## [Unreleased]
 
+## [2.6.7] - 2026-12-01
+
 ### Added
 - **Hi-res FLAC from Deezer.** Deezer HiFi added 24-bit FLAC (up to 192 kHz) in October 2026, and the app now asks for it first whenever a track has it, with CD-quality FLAC as before for tracks that don't. Deezer FLAC rows now show the real resolution from the file, such as FLAC 24/88.2 or FLAC 16/44.1, the same way Qobuz rows do. With bitrate fallback off, a track that only has a hi-res FLAC is no longer refused.
 - **Hi-Res badge before you download.** Deezer album and playlist pages mark every track that has a 24-bit FLAC, and the header shows HI-RES, or HI-RES 7/12 when only part of the release has it. Deezer's own apps don't show this.
 
 ### Fixed
 - **Settings changes now reach syncs right away.** Playlist and artist syncs, the Sync page's retry and scheduled syncs used the settings from when the app opened, so turning on bitrate fallback or switching to MP3 did nothing for a sync until the app was restarted. Every change in Settings now applies immediately, and each sync sends the current settings before it runs.
-- **Link Analyzer keeps its work when you switch tabs.** Leaving the page used to blank it and throw away a Spotify match that was still running. The link, results and any match in progress are now still there when you come back (#185).
+- **Link Analyzer keeps its work when you switch tabs.** Leaving the page used to blank it and throw away a Spotify match that was still running. The link, results and any match in progress are now still there when you come back (reported by @sedivy94 on #185).
 
 ## [2.6.6] - 2026-11-04
 
