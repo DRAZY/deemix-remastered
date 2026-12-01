@@ -7,6 +7,7 @@ import { useFavoritesStore } from '../stores/favoritesStore'
 import { usePlayerStore } from '../stores/playerStore'
 import { useContextMenu } from '../composables/useContextMenu'
 import ContextMenu from './ContextMenu.vue'
+import HiResBadge from './HiResBadge.vue'
 import type { Track } from '../types'
 
 const { t } = useI18n()
@@ -16,6 +17,8 @@ const props = withDefaults(defineProps<{
   track: Track
   index?: number
   showAlbum?: boolean
+  /** Deezer track has a 24-bit FLAC (from useDeezerHiRes). */
+  hiRes?: boolean
 }>(), {
   showAlbum: true
 })
@@ -188,6 +191,7 @@ const contextMenuItems = computed(() => [
       <p class="text-[14.5px] font-semibold truncate" :class="isPlaying ? 'text-primary-400' : (track.explicit_lyrics ? 'text-primary-400' : '')">
         {{ track.title }}
         <span v-if="track.explicit_lyrics" class="font-mono text-[9px] border border-white/20 text-foreground-muted px-1 ml-1 align-middle">E</span>
+        <HiResBadge v-if="hiRes" class="ml-1" />
       </p>
       <div class="flex items-center gap-1 text-[12.5px] text-foreground-muted truncate">
         <span

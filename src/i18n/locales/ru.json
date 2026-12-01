@@ -367,6 +367,7 @@
     "albumCovers": "Обложки альбомов",
     "tagsToSave": "Теги для сохранения",
     "preferredBitrate": "Предпочтительный битрейт",
+    "preferredBitrateHelp": "FLAC скачивается в hi-res (до 24 бит/192 кГц), если у трека есть такая версия, иначе в качестве CD.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "Меньший размер, ниже качество",
@@ -1253,5 +1254,9 @@
     "everyDay": "Раз в день",
     "everyLaunch": "Только при запуске приложения",
     "everyNever": "Никогда"
+  },
+  "hiRes": {
+    "tooltip": "Доступен FLAC hi-res (до 24 бит/192 кГц)",
+    "partialTooltip": "У {count} из {total} треков есть FLAC hi-res; остальные скачиваются в качестве CD"
   }
 }

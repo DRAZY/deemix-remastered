@@ -391,6 +391,7 @@
     "albumCovers": "專輯封面",
     "tagsToSave": "要儲存的標籤",
     "preferredBitrate": "偏好位元率",
+    "preferredBitrateHelp": "若曲目有高解析版本，FLAC 會以高解析音質下載（最高 24 位元/192 kHz），否則為 CD 音質。",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "檔案較小，品質較低",
@@ -1253,5 +1254,9 @@
     "everyDay": "每天一次",
     "everyLaunch": "僅在開啟應用程式時",
     "everyNever": "從不"
+  },
+  "hiRes": {
+    "tooltip": "提供高解析 FLAC（最高 24 位元/192 kHz）",
+    "partialTooltip": "{total} 首曲目中有 {count} 首提供高解析 FLAC，其餘以 CD 音質下載"
   }
 }

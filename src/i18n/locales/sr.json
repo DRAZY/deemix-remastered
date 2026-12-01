@@ -391,6 +391,7 @@
     "albumCovers": "Омоти албума",
     "tagsToSave": "Које ознаке сачувати",
     "preferredBitrate": "Преферирани битрејт",
+    "preferredBitrateHelp": "FLAC се преузима у hi-res квалитету (до 24 бита/192 kHz) када га песма има, иначе у CD квалитету.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "Мања величина, нижи квалитет",
@@ -1253,5 +1254,9 @@
     "everyDay": "Jednom dnevno",
     "everyLaunch": "Samo pri otvaranju aplikacije",
     "everyNever": "Nikad"
+  },
+  "hiRes": {
+    "tooltip": "Доступан hi-res FLAC (до 24 бита/192 kHz)",
+    "partialTooltip": "{count} од {total} песама има hi-res FLAC; остале се преузимају у CD квалитету"
   }
 }

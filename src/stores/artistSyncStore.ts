@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import i18n from '../i18n'
+import { useDownloadStore } from './downloadStore'
 
 export type SyncSchedule = 'launch' | '1h' | '6h' | '12h' | '24h' | 'manual'
 export type FirstSyncMode = 'subscribe-forward' | 'download-backlog' | 'date-threshold'
@@ -131,6 +132,7 @@ export const useArtistSyncStore = defineStore('artistSync', () => {
   }) {
     isLoading.value = true
     try {
+      await pushSettingsToServer()
       const response = await fetch(`http://127.0.0.1:${serverPort.value}/api/sync/artists`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -171,6 +173,7 @@ export const useArtistSyncStore = defineStore('artistSync', () => {
   }> {
     isLoading.value = true
     try {
+      await pushSettingsToServer()
       const response = await fetch(`http://127.0.0.1:${serverPort.value}/api/sync/artists/bulk`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -228,8 +231,20 @@ export const useArtistSyncStore = defineStore('artistSync', () => {
     }
   }
 
+
+  // Sync runs on the local server with the server's copy of the settings. Send
+  // the current ones first, so a change made just before clicking can't be missed.
+  async function pushSettingsToServer() {
+    try {
+      await useDownloadStore().syncSettingsToServer()
+    } catch (e) {
+      console.warn('[SyncSettings] Could not refresh server settings before sync:', e)
+    }
+  }
+
   async function syncArtist(id: string) {
     try {
+      await pushSettingsToServer()
       await fetch(`http://127.0.0.1:${serverPort.value}/api/sync/artists/run`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -256,6 +271,7 @@ export const useArtistSyncStore = defineStore('artistSync', () => {
 
   async function syncAll() {
     try {
+      await pushSettingsToServer()
       await fetch(`http://127.0.0.1:${serverPort.value}/api/sync/artists/run-all`, {
         method: 'POST'
       })

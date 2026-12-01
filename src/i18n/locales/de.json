@@ -367,6 +367,7 @@
     "albumCovers": "Albumcover",
     "tagsToSave": "Zu speichernde Tags",
     "preferredBitrate": "Bevorzugte Bitrate",
+    "preferredBitrateHelp": "FLAC lädt Hi-Res (bis 24 Bit/192 kHz), wenn der Titel es hat, sonst CD-Qualität.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "Kleinere Dateigröße, niedrigere Qualität",
@@ -1253,5 +1254,9 @@
     "everyDay": "Einmal täglich",
     "everyLaunch": "Nur beim Öffnen der App",
     "everyNever": "Nie"
+  },
+  "hiRes": {
+    "tooltip": "Hi-Res-FLAC verfügbar (bis 24 Bit/192 kHz)",
+    "partialTooltip": "{count} von {total} Titeln haben Hi-Res-FLAC; der Rest wird in CD-Qualität geladen"
   }
 }

@@ -866,6 +866,10 @@ export class DeemixServer extends EventEmitter {
         await this.handleAnalyze(url, res)
         break
 
+      case '/api/deezer/hires':
+        await this.handleDeezerHiRes(req, res)
+        break
+
       case '/api/user/favorites':
         await this.handleGetUserFavorites(url, res)
         break
@@ -1554,6 +1558,25 @@ export class DeemixServer extends EventEmitter {
       }
 
       this.sendJSON(res, { ...playlist, tracks: allTracks })
+    } catch (error: any) {
+      this.sendJSON(res, { error: sanitizeErrorMessage(error) }, 500)
+    }
+  }
+
+  /**
+   * POST { ids: number[] } -> { hires: { [id]: boolean } } for the Hi-Res badge on album and playlist pages.
+   * Needs a signed-in session (the file sizes come from the private API); signed out it answers an empty map.
+   */
+  private async handleDeezerHiRes(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!deezerAuth.isLoggedIn()) {
+      this.sendJSON(res, { hires: {} })
+      return
+    }
+    const body = await this.parseBody(req)
+    const raw: unknown[] = Array.isArray(body?.ids) ? body.ids.slice(0, 2000) : []
+    const ids = raw.map((v) => validateNumericId(v as any)).filter((v): v is number => v !== null)
+    try {
+      this.sendJSON(res, { hires: await deezerAuth.getHiResMap(ids) })
     } catch (error: any) {
       this.sendJSON(res, { error: sanitizeErrorMessage(error) }, 500)
     }

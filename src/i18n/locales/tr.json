@@ -367,6 +367,7 @@
     "albumCovers": "Albüm kapakları",
     "tagsToSave": "Kaydedilecek etiketler",
     "preferredBitrate": "Tercih Edilen Bit Hızı",
+    "preferredBitrateHelp": "FLAC, parçanın yüksek çözünürlüklü sürümü varsa hi-res (24 bit/192 kHz'e kadar), yoksa CD kalitesinde indirilir.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "Daha küçük dosya, düşük kalite",
@@ -1253,5 +1254,9 @@
     "everyDay": "Günde bir kez",
     "everyLaunch": "Yalnızca uygulama açılırken",
     "everyNever": "Asla"
+  },
+  "hiRes": {
+    "tooltip": "Hi-res FLAC mevcut (24 bit/192 kHz'e kadar)",
+    "partialTooltip": "{total} parçadan {count} tanesinde hi-res FLAC var; diğerleri CD kalitesinde indirilir"
   }
 }

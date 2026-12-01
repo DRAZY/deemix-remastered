@@ -7,6 +7,8 @@ import { deezerAPI } from '../services/deezerAPI'
 import { useFavoritesStore } from '../stores/favoritesStore'
 import { useDownloadStore } from '../stores/downloadStore'
 import TrackCard from '../components/TrackCard.vue'
+import HiResBadge from '../components/HiResBadge.vue'
+import { useDeezerHiRes } from '../composables/useDeezerHiRes'
 import BackButton from '../components/BackButton.vue'
 import ErrorState from '../components/ErrorState.vue'
 import ContextMenu from '../components/ContextMenu.vue'
@@ -24,6 +26,7 @@ const album = ref<Album | null>(null)
 const tracks = ref<Track[]>([])
 const isLoading = ref(true)
 const hasError = ref(false)
+const { load: loadHiRes, isHiRes, hiResCount } = useDeezerHiRes(tracks)
 
 // Track selection state
 const selectedTracks = ref<Set<number | string>>(new Set())
@@ -101,6 +104,7 @@ async function loadAlbum() {
     ])
     album.value = albumData
     tracks.value = tracksData
+    loadHiRes()
   } catch (error) {
     console.error('Failed to load album:', error)
     hasError.value = true
@@ -276,6 +280,7 @@ const contextMenuItems = computed(() => {
             {{ formattedReleaseDate }}
             &bull;
             {{ t('albumView.tracksCount', { count: tracks.length, duration: totalDuration }) }}
+            <HiResBadge v-if="hiResCount > 0" size="md" class="ml-2" :count="hiResCount" :total="tracks.length" />
           </p>
           <div class="flex flex-wrap gap-3">
             <button
@@ -413,6 +418,7 @@ const contextMenuItems = computed(() => {
                 :track="{ ...track, album, artist: track.artist || album.artist }"
                 :index="index + 1"
                 :show-album="false"
+                :hi-res="isHiRes(track.id)"
               />
             </div>
           </div>

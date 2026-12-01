@@ -391,6 +391,7 @@
     "albumCovers": "ปกอัลบั้ม",
     "tagsToSave": "แท็กที่จะบันทึก",
     "preferredBitrate": "บิตเรตที่ต้องการ",
+    "preferredBitrateHelp": "FLAC จะดาวน์โหลดแบบ Hi-Res (สูงสุด 24 บิต/192 kHz) เมื่อเพลงมีเวอร์ชันนั้น หากไม่มีจะเป็นคุณภาพระดับ CD",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "ขนาดไฟล์เล็ก คุณภาพต่ำ",
@@ -1253,5 +1254,9 @@
     "everyDay": "วันละครั้ง",
     "everyLaunch": "เฉพาะตอนเปิดแอป",
     "everyNever": "ไม่ตรวจสอบ"
+  },
+  "hiRes": {
+    "tooltip": "มี FLAC แบบ Hi-Res (สูงสุด 24 บิต/192 kHz)",
+    "partialTooltip": "{count} จาก {total} เพลงมี FLAC แบบ Hi-Res ส่วนที่เหลือจะดาวน์โหลดเป็นคุณภาพระดับ CD"
   }
 }

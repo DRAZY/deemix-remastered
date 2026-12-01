@@ -5,8 +5,9 @@ import { useDownloadStore } from '../stores/downloadStore'
 import { useAuthStore } from '../stores/authStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useToastStore } from '../stores/toastStore'
+import { useLinkAnalyzerStore } from '../stores/linkAnalyzerStore'
+import { storeToRefs } from 'pinia'
 import BackButton from '../components/BackButton.vue'
-import { isDeezerUrl, isSpotifyUrl, isQobuzUrl } from '../utils/urlHost'
 import ContextMenu from '../components/ContextMenu.vue'
 import { useContextMenu } from '../composables/useContextMenu'
 import { useI18n } from 'vue-i18n'
@@ -19,25 +20,16 @@ const authStore = useAuthStore()
 const settingsStore = useSettingsStore()
 const toastStore = useToastStore()
 
-const linkInput = ref('')
-const isAnalyzing = ref(false)
-const error = ref('')
-const result = ref<any>(null)
-const serverPort = ref(6595)
-
-// Spotify-specific state
-const isSpotifyLink = ref(false)
-const spotifyResult = ref<any>(null)
-const isConverting = ref(false)
-const conversionResult = ref<any>(null)
-const conversionProgress = ref({ current: 0, total: 0 })
-// 2.4: which service the Link Analyzer resolves a Spotify link against.
-// 'both' runs the cross-service availability matrix.
-const targetService = ref<'deezer' | 'qobuz' | 'both'>('deezer')
-// In 'both' mode, the default service to download from when a track is on both.
-const bothPreference = ref<'deezer' | 'qobuz'>('qobuz')
-// Per-track service overrides in 'both' mode, keyed by Spotify track id.
-const trackOverrides = ref<Record<string, 'deezer' | 'qobuz'>>({})
+// The analyzer's state and its long-running jobs live in a store, so leaving the
+// tab neither loses the result nor wastes a match that is still running (#185).
+const analyzer = useLinkAnalyzerStore()
+const {
+  linkInput, isAnalyzing, error, result, serverPort,
+  spotifyResult, isConverting, conversionResult, conversionProgress,
+  targetService, targetDefaulted, bothPreference, trackOverrides, qobuzResult,
+  batch, batchRunning, batchSelected, batchReady, batchDone, batchDownloading
+} = storeToRefs(analyzer)
+const { extractLinks, analyzeLink, selectBatchRow, clearBatch, convertSpotifyToDeezer } = analyzer
 
 const deezerConnected = computed(() => authStore.isLoggedIn)
 const qobuzConnected = computed(() => settingsStore.isQobuzLinked)
@@ -73,127 +65,7 @@ const bothCounts = computed(() => {
   return { deezer, qobuz, total: deezer + qobuz }
 })
 
-// Qobuz-specific state (WIP)
-const qobuzResult = ref<any>(null)
 const qobuzDownloading = ref(false)
-
-// ---- Multi-link batch (#142) ----------------------------------------------
-// Paste more than one link and the analyzer works through them one at a time,
-// keeping a row per link. The detail view below the list still shows exactly
-// one result, driven by the same refs as before: selecting a row restores that
-// link's saved state into them, so every existing render block and button keeps
-// working unchanged. Spotify links are converted as part of the run so a row is
-// download-ready when it turns green.
-type BatchKind = 'deezer' | 'spotify' | 'qobuz'
-interface BatchSnapshot { result: any; spotifyResult: any; qobuzResult: any; conversionResult: any; isSpotifyLink: boolean }
-interface BatchRow {
-  url: string
-  kind: BatchKind
-  status: 'pending' | 'analyzing' | 'ready' | 'failed'
-  type?: string
-  title?: string
-  subtitle?: string
-  error?: string
-  snapshot?: BatchSnapshot
-}
-const batch = ref<BatchRow[]>([])
-const batchRunning = ref(false)
-const batchSelected = ref(-1)
-const batchReady = computed(() => batch.value.filter(r => r.status === 'ready').length)
-const batchDone = computed(() => batch.value.filter(r => r.status === 'ready' || r.status === 'failed').length)
-const batchDownloading = ref(false)
-
-// Pull every supported link out of whatever was typed or pasted, in order,
-// without duplicates. Separators are whitespace, commas and semicolons; a
-// text input collapses pasted newlines into spaces, so that case is covered.
-function extractLinks(text: string): string[] {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const raw of text.split(/[\s,;]+/)) {
-    const u = raw.trim().replace(/^<|>$/g, '')
-    if (!u || seen.has(u)) continue
-    if (isDeezerUrl(u) || isSpotifyUrl(u) || isQobuzUrl(u)) { seen.add(u); out.push(u) }
-  }
-  return out
-}
-
-function kindOf(url: string): BatchKind { return isSpotifyUrl(url) ? 'spotify' : isQobuzUrl(url) ? 'qobuz' : 'deezer' }
-
-function takeSnapshot(): BatchSnapshot {
-  return { result: result.value, spotifyResult: spotifyResult.value, qobuzResult: qobuzResult.value, conversionResult: conversionResult.value, isSpotifyLink: isSpotifyLink.value }
-}
-function restoreSnapshot(sn: BatchSnapshot) {
-  result.value = sn.result; spotifyResult.value = sn.spotifyResult; qobuzResult.value = sn.qobuzResult
-  conversionResult.value = sn.conversionResult; isSpotifyLink.value = sn.isSpotifyLink; error.value = ''
-}
-
-// Summary line for a row, read off whichever result the link produced.
-function describeRow(row: BatchRow) {
-  if (row.kind === 'spotify' && spotifyResult.value) {
-    const d = spotifyResult.value.data || {}
-    row.type = spotifyResult.value.type
-    row.title = d.name || d.title || row.url
-    row.subtitle = d.artists?.[0]?.name || d.owner?.display_name || ''
-    const m = conversionResult.value?.matched?.length
-    if (typeof m === 'number') row.subtitle = [row.subtitle, `${m} matched`].filter(Boolean).join(' · ')
-  } else if (row.kind === 'qobuz' && qobuzResult.value) {
-    const q = qobuzResult.value
-    row.type = q.type
-    row.title = q.data?.title || q.data?.name || row.url
-    row.subtitle = q.data?.artist?.name || q.data?.owner?.name || ''
-  } else if (result.value) {
-    const d = result.value.data || {}
-    row.type = result.value.type
-    row.title = d.title || d.name || row.url
-    row.subtitle = result.value.type === 'playlist' ? (result.value.creator || d.creator?.name || '') : (d.artist?.name || '')
-  }
-}
-
-// Sequential on purpose: Deezer rate-limits, and this view already has to cope
-// with quota errors on a single link. One failure marks its row and the run
-// carries on with the next.
-async function runBatch(links: string[]) {
-  batch.value = links.map(url => ({ url, kind: kindOf(url), status: 'pending' as const }))
-  batchSelected.value = -1
-  batchRunning.value = true
-  try {
-    for (let i = 0; i < batch.value.length; i++) {
-      const row = batch.value[i]
-      row.status = 'analyzing'
-      await analyzeOne(row.url)
-      if (!error.value && isSpotifyLink.value && spotifyResult.value) {
-        await convertSpotifyToDeezer()
-      }
-      if (error.value) {
-        row.status = 'failed'
-        row.error = error.value
-      } else {
-        describeRow(row)
-        row.snapshot = takeSnapshot()
-        row.status = 'ready'
-      }
-    }
-  } finally {
-    batchRunning.value = false
-    error.value = ''
-    const first = batch.value.findIndex(r => r.status === 'ready')
-    if (first >= 0) selectBatchRow(first)
-  }
-}
-
-function selectBatchRow(i: number) {
-  const row = batch.value[i]
-  if (!row) return
-  batchSelected.value = i
-  if (row.snapshot) restoreSnapshot(row.snapshot)
-  else { result.value = null; spotifyResult.value = null; qobuzResult.value = null; conversionResult.value = null; error.value = row.error || '' }
-}
-
-function clearBatch() {
-  batch.value = []
-  batchSelected.value = -1
-  result.value = null; spotifyResult.value = null; qobuzResult.value = null; conversionResult.value = null; isSpotifyLink.value = false; error.value = ''
-}
 
 // Route one row through the same download action its detail view uses.
 async function downloadBatchRow(i: number) {
@@ -230,11 +102,16 @@ onMounted(async () => {
   }
   // Default the target service by what's connected: Both when both services are
   // live (the richest view), otherwise whichever single service is available.
-  if (deezerConnected.value && qobuzConnected.value) targetService.value = 'both'
-  else if (qobuzConnected.value && !deezerConnected.value) targetService.value = 'qobuz'
-  else targetService.value = 'deezer'
-  // Auto-analyze if URL passed via query parameter (from Search redirect)
-  if (route.query.url) {
+  // Only the first time, so coming back to the tab keeps the user's choice.
+  if (!targetDefaulted.value) {
+    if (deezerConnected.value && qobuzConnected.value) targetService.value = 'both'
+    else if (qobuzConnected.value && !deezerConnected.value) targetService.value = 'qobuz'
+    else targetService.value = 'deezer'
+    targetDefaulted.value = true
+  }
+  // Auto-analyze if URL passed via query parameter (from Search redirect),
+  // unless that link is the one already shown.
+  if (route.query.url && route.query.url !== linkInput.value) {
     linkInput.value = route.query.url as string
     analyzeLink()
   }
@@ -273,9 +150,6 @@ function formatNumber(num: number): string {
   return num.toLocaleString()
 }
 
-// URL type detection now uses shared hostname matching (src/utils/urlHost.ts)
-// instead of substring checks. isDeezerUrl/isSpotifyUrl are imported above.
-
 // Get cover image URL (largest available)
 const coverUrl = computed(() => {
   if (!result.value?.data) return ''
@@ -300,72 +174,6 @@ const subtitle = computed(() => {
   }
   return data.artist?.name || ''
 })
-
-async function analyzeLink() {
-  const raw = linkInput.value.trim()
-  if (!raw) {
-    error.value = t('analyzer.errors.enterLink')
-    return
-  }
-  const links = extractLinks(raw)
-  // More than one supported link in the box: run them as a batch (#142).
-  if (links.length > 1) {
-    await runBatch(links)
-    return
-  }
-  if (batch.value.length) clearBatch()
-  await analyzeOne(links[0] || raw)
-}
-
-async function analyzeOne(url: string) {
-  isAnalyzing.value = true
-  error.value = ''
-  result.value = null
-  spotifyResult.value = null
-  conversionResult.value = null
-  qobuzResult.value = null
-  isSpotifyLink.value = false
-
-  try {
-    // Ensure we have the correct server port
-    if (window.electronAPI) {
-      serverPort.value = await window.electronAPI.getServerPort()
-    }
-
-    // Check if it's a Spotify URL
-    if (isSpotifyUrl(url)) {
-      isSpotifyLink.value = true
-      await analyzeSpotifyLink(url)
-    } else if (isQobuzUrl(url)) {
-      await analyzeQobuzLink(url)
-    } else if (isDeezerUrl(url)) {
-      await analyzeDeezerLink(url)
-    } else {
-      error.value = t('analyzer.errors.invalidLink')
-    }
-  } catch (err: any) {
-    console.error('[LinkAnalyzer] Error:', err)
-    error.value = t('analyzer.errors.serverConnect', { port: serverPort.value, message: err.message || '' })
-  } finally {
-    isAnalyzing.value = false
-  }
-}
-
-async function analyzeQobuzLink(url: string) {
-  const resp = await fetch(`http://localhost:${serverPort.value}/api/qobuz/analyze`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url }),
-  })
-  const data = await resp.json()
-  if (!resp.ok) {
-    error.value = data.error === 'Qobuz not connected'
-      ? t('qobuz.connectFirst')
-      : data.error || t('analyzer.errors.qobuzAnalyzeFailed')
-    return
-  }
-  qobuzResult.value = data
-}
 
 // Collect the track ids a Qobuz analyze result implies (single track, or all
 // tracks of an album/playlist).
@@ -419,99 +227,6 @@ async function downloadQobuz() {
     toastStore.error(t('notifications.qobuzDownloadFailed', { message: e.message }))
   } finally {
     qobuzDownloading.value = false
-  }
-}
-
-async function analyzeDeezerLink(url: string) {
-  const apiUrl = `http://localhost:${serverPort.value}/api/analyze?url=${encodeURIComponent(url)}`
-  console.log('[LinkAnalyzer] Fetching Deezer:', apiUrl)
-
-  const response = await fetch(apiUrl)
-  const data = await response.json()
-
-  console.log('[LinkAnalyzer] Deezer Response:', response.status, data)
-
-  if (!response.ok) {
-    error.value = data.error || t('analyzer.errors.analyzeFailed')
-    return
-  }
-
-  result.value = data
-}
-
-async function analyzeSpotifyLink(url: string) {
-  const apiUrl = `http://localhost:${serverPort.value}/api/spotify/analyze`
-  console.log('[LinkAnalyzer] Fetching Spotify:', apiUrl)
-
-  const response = await fetch(apiUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url })
-  })
-  const data = await response.json()
-
-  console.log('[LinkAnalyzer] Spotify Response:', response.status, data)
-
-  if (!response.ok) {
-    error.value = data.error || t('analyzer.errors.spotifyAnalyzeFailed')
-    return
-  }
-
-  spotifyResult.value = data
-}
-
-async function convertSpotifyToDeezer() {
-  if (!spotifyResult.value) return
-
-  isConverting.value = true
-  conversionResult.value = null
-  conversionProgress.value = { current: 0, total: 0 }
-  trackOverrides.value = {}
-
-  // Poll the server's live per-track progress on a side channel so a long match
-  // shows real "N / total" movement. Best-effort: the conversion result comes
-  // back on the main request regardless of whether these polls succeed.
-  const progressToken = `conv_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
-  let pollTimer: ReturnType<typeof setInterval> | null = null
-  const pollProgress = async () => {
-    try {
-      const r = await fetch(`http://localhost:${serverPort.value}/api/spotify/convert-progress?token=${progressToken}`)
-      if (!r.ok) return
-      const p = await r.json()
-      if (p && typeof p.total === 'number' && p.total > 0) {
-        conversionProgress.value = { current: p.current || 0, total: p.total }
-      }
-    } catch { /* progress is cosmetic; ignore transient poll failures */ }
-  }
-  pollTimer = setInterval(pollProgress, 400)
-
-  try {
-    const apiUrl = `http://localhost:${serverPort.value}/api/spotify/convert`
-    const response = await fetch(apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: spotifyResult.value.type,
-        id: spotifyResult.value.id,
-        targetService: targetService.value,
-        progressToken
-      })
-    })
-
-    const data = await response.json()
-
-    if (!response.ok) {
-      error.value = data.error || t('analyzer.errors.spotifyConvertFailed')
-      return
-    }
-
-    conversionResult.value = data
-  } catch (err: any) {
-    console.error('[LinkAnalyzer] Conversion error:', err)
-    error.value = t('analyzer.errors.conversionFailed', { message: err.message || '' })
-  } finally {
-    if (pollTimer) clearInterval(pollTimer)
-    isConverting.value = false
   }
 }
 

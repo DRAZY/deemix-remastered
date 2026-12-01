@@ -367,6 +367,7 @@
     "albumCovers": "Carátulas de álbum",
     "tagsToSave": "Etiquetas a guardar",
     "preferredBitrate": "Tasa de bits preferida",
+    "preferredBitrateHelp": "FLAC descarga en alta resolución (hasta 24 bits/192 kHz) cuando la pista la tiene y, si no, en calidad de CD.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "Archivo más pequeño, menor calidad",
@@ -1253,5 +1254,9 @@
     "everyDay": "Una vez al día",
     "everyLaunch": "Solo al abrir la aplicación",
     "everyNever": "Nunca"
+  },
+  "hiRes": {
+    "tooltip": "FLAC de alta resolución disponible (hasta 24 bits/192 kHz)",
+    "partialTooltip": "{count} de {total} pistas tienen FLAC de alta resolución; el resto se descarga en calidad de CD"
   }
 }

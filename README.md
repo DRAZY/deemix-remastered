@@ -50,13 +50,14 @@
 
 ### Downloading
 
-- **Audio Formats:** MP3 128, MP3 320, and FLAC, with Qobuz reaching hi-res FLAC up to 24-bit/192 kHz
+- **Audio Formats:** MP3 128, MP3 320, and FLAC, with hi-res FLAC up to 24-bit/192 kHz from both Qobuz and Deezer HiFi wherever the track has a hi-res master, and every FLAC labeled with the bit depth and sample rate actually delivered
 - **Batch & Bulk:** download whole albums and playlists, select individual tracks, or paste many links to queue at once
 - **Download Queue:** pause, resume, reorder by drag-and-drop, cancel, and retry, with retries grouped under their album or playlist
 - **Resume on Startup:** optionally continue any download still running when you last closed the app (off by default)
 - **Duplicate Detection:** warns when an album is already on disk, with an optional ISRC skip that catches the same recording across releases
 - **Smooth at Any Scale:** the queue and history virtualize, so a 1,000-track rack scrolls like a 10-track one
 - **Live Throughput:** album and playlist rows show real combined speed, mirrored in the sidebar sparkline and title-bar meter
+- **Hi-Res Badges for Deezer:** album and playlist pages mark the tracks that have a 24-bit FLAC before you download, which Deezer's own apps don't show
 - **Smart Fallbacks:** automatic bitrate and format fallback, plus alternate-version resolution (Deezer's fallback pointer, then ISRC) when the exact track is rights-locked, always badged, marked same or different recording, and switchable off for exact-or-nothing
 - **Natural Pacing:** optional random delays between downloads so a large batch does not hit Deezer as one burst (off by default)
 - **History & Stats:** a persistent log of the last 500 downloads, plus totals, top artists, format breakdown, and weekly activity

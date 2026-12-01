@@ -367,6 +367,7 @@
     "albumCovers": "Okładki albumów",
     "tagsToSave": "Tagi do zapisania",
     "preferredBitrate": "Preferowany bitrate",
+    "preferredBitrateHelp": "FLAC jest pobierany w hi-res (do 24 bitów/192 kHz), gdy utwór ma taką wersję, w przeciwnym razie w jakości CD.",
     "bitrateOptions": {
       "mp3_128": "MP3 128kbps",
       "mp3_128_desc": "Mniejszy rozmiar, niższa jakość",
@@ -1253,5 +1254,9 @@
     "everyDay": "Raz dziennie",
     "everyLaunch": "Tylko przy otwarciu aplikacji",
     "everyNever": "Nigdy"
+  },
+  "hiRes": {
+    "tooltip": "Dostępny FLAC hi-res (do 24 bitów/192 kHz)",
+    "partialTooltip": "{count} z {total} utworów ma FLAC hi-res; pozostałe są pobierane w jakości CD"
   }
 }
