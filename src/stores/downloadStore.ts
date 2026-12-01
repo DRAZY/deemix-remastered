@@ -1,11 +1,14 @@
 import { defineStore } from 'pinia'
 import { publicLinkForItem } from '../utils/sourceLinks'
 import i18n from '../i18n'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import type { Track, Album, Playlist, DownloadItem, DownloadStatus, FailedTrack, SubstitutedTrack, DownloadHistoryEntry, DownloadTrackEntry } from '../types'
 import { useSettingsStore } from './settingsStore'
 import { useToastStore } from './toastStore'
 import { useAuthStore } from './authStore'
+
+/** How long after the last Settings change the server copy is refreshed. */
+export const SETTINGS_PUSH_DELAY_MS = 400
 
 export const useDownloadStore = defineStore('downloads', () => {
   // Use regular ref for proper reactivity
@@ -1986,6 +1989,26 @@ export const useDownloadStore = defineStore('downloads', () => {
       }
     }
   }
+
+  // Keep the local server's copy of the settings current. Syncs, retries from
+  // the Sync page and scheduled syncs all run on the server and read only its
+  // copy, which used to be refreshed at startup and when a download was started
+  // from a browse page, never when Settings changed. A user who turned on bitrate
+  // fallback or picked MP3 and then retried a sync got the old FLAC-only error
+  // until they restarted the app. Debounced so a burst of edits sends once.
+  let settingsPushTimer: ReturnType<typeof setTimeout> | null = null
+  const settingsStoreForPush = useSettingsStore()
+  watch(
+    () => JSON.stringify(settingsStoreForPush.settings),
+    (next, prev) => {
+      if (next === prev || !settingsStoreForPush.isLoaded) return
+      if (settingsPushTimer) clearTimeout(settingsPushTimer)
+      settingsPushTimer = setTimeout(() => {
+        settingsPushTimer = null
+        syncSettingsToServer()
+      }, SETTINGS_PUSH_DELAY_MS)
+    }
+  )
 
   return {
     downloads,

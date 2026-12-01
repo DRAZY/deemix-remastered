@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import i18n from '../i18n'
+import { useDownloadStore } from './downloadStore'
 
 export type SyncSchedule = 'launch' | '1h' | '6h' | '12h' | '24h' | 'manual'
 
@@ -93,6 +94,17 @@ export const useSyncStore = defineStore('sync', () => {
     await fetchPlaylists()
   }
 
+
+  // Sync runs on the local server with the server's copy of the settings. Send
+  // the current ones first, so a change made just before clicking can't be missed.
+  async function pushSettingsToServer() {
+    try {
+      await useDownloadStore().syncSettingsToServer()
+    } catch (e) {
+      console.warn('[SyncSettings] Could not refresh server settings before sync:', e)
+    }
+  }
+
   async function fetchPlaylists() {
     if (fetchInFlight) return // Deduplicate concurrent fetches
     fetchInFlight = true
@@ -124,6 +136,7 @@ export const useSyncStore = defineStore('sync', () => {
   }) {
     isLoading.value = true
     try {
+      await pushSettingsToServer()
       const response = await fetch(`http://127.0.0.1:${serverPort.value}/api/sync/playlists`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -166,6 +179,7 @@ export const useSyncStore = defineStore('sync', () => {
   }> {
     isLoading.value = true
     try {
+      await pushSettingsToServer()
       const response = await fetch(`http://127.0.0.1:${serverPort.value}/api/sync/playlists/bulk`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -226,6 +240,7 @@ export const useSyncStore = defineStore('sync', () => {
 
   async function syncPlaylist(id: string) {
     try {
+      await pushSettingsToServer()
       await fetch(`http://127.0.0.1:${serverPort.value}/api/sync/run`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -253,6 +268,7 @@ export const useSyncStore = defineStore('sync', () => {
 
   async function syncAll() {
     try {
+      await pushSettingsToServer()
       await fetch(`http://127.0.0.1:${serverPort.value}/api/sync/run-all`, {
         method: 'POST'
       })
