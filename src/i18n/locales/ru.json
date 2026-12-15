@@ -306,7 +306,9 @@
       "qobuzAnalyzeFailed": "Не удалось проанализировать ссылку Qobuz",
       "spotifyAnalyzeFailed": "Не удалось проанализировать ссылку Spotify",
       "spotifyConvertFailed": "Не удалось конвертировать контент Spotify",
-      "conversionFailed": "Ошибка конвертации: {message}"
+      "conversionFailed": "Ошибка конвертации: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "Для скачивания необходимо войти",
     "convertTo": "Конвертировать в",
@@ -338,7 +340,8 @@
     "matched": "Найдены ({count})",
     "unmatched": "Не найдены ({count})",
     "supported": "Поддерживаются: треки, альбомы, исполнители и плейлисты",
-    "spotifyPlaylist": "Плейлист Spotify"
+    "spotifyPlaylist": "Плейлист Spotify",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "Настройки",

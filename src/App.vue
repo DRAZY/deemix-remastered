@@ -171,7 +171,7 @@ function handleGlobalPaste(e: ClipboardEvent) {
   // Check for share links and Spotify URLs — route to Link Analyzer for resolution.
   // Deezer side stays narrow (share/short links only, NOT bare deezer.com) to
   // preserve the prior global-paste behavior; matched by host, not substring.
-  if (textContainsHostUrl(text, ['link.deezer.com', 'deezer.page.link', 'open.spotify.com', 'link.spotify.com', 'spotify.link']) ||
+  if (textContainsHostUrl(text, ['link.deezer.com', 'deezer.page.link', 'open.spotify.com', 'link.spotify.com', 'spotify.link', 'music.youtube.com']) ||
       text.startsWith('spotify:')) {
     e.preventDefault()
     router.push({ path: '/analyzer', query: { url: text.trim() } })

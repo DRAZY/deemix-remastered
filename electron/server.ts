@@ -10,6 +10,7 @@ import { urlHasHost } from './utils/urlHost'
 import { downloader, DownloadProgress } from './services/downloader'
 import { spotifyAPI, describeSpotifyError, SpotifyContentsUnavailableError } from './services/spotifyAPI'
 import { spotifyConverter } from './services/spotifyConverter'
+import { ytmusicAPI, YTMusicApiError } from './services/ytmusicAPI'
 import { qobuzAuth, QOBUZ_FORMAT } from './services/qobuzAuth'
 import { playlistSync } from './services/playlistSync'
 import { artistSync, type FirstSyncMode, type ArtistSyncFilters } from './services/artistSync'
@@ -897,6 +898,19 @@ export class DeemixServer extends EventEmitter {
 
       case '/info-spotify':
         this.handleInfoSpotify(res)
+        break
+
+      // YouTube Music endpoints
+      case '/api/ytmusic/analyze':
+        await this.handleYTMusicAnalyze(req, res)
+        break
+
+      case '/api/ytmusic/convert':
+        await this.handleYTMusicConvert(req, res)
+        break
+
+      case '/api/ytmusic/convert-progress':
+        this.handleConversionProgress(url, res)
         break
 
       // --- Qobuz (WIP) ---
@@ -4505,6 +4519,219 @@ export class DeemixServer extends EventEmitter {
 
   // ==================== End Spotify Handlers ====================
 
+  // ==================== YouTube Music Handlers ====================
+
+  private async handleYTMusicAnalyze(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    try {
+      const body = await this.parseBody(req)
+      const { url } = body
+
+      if (!url) {
+        this.sendJSON(res, { error: 'URL is required' }, 400)
+        return
+      }
+
+      const parsed = ytmusicAPI.parseYTMusicUrl(url)
+      if (!parsed) {
+        this.sendJSON(res, { error: 'Invalid YouTube Music URL' }, 400)
+        return
+      }
+
+      let data: any
+      let tracks: any[] = []
+
+      switch (parsed.type) {
+        case 'track':
+          data = await ytmusicAPI.getTrack(parsed.id)
+          tracks = [data]
+          break
+
+        case 'album':
+          data = await ytmusicAPI.getAlbum(parsed.id)
+          tracks = data.tracks?.items || []
+          break
+
+        case 'playlist':
+          data = await ytmusicAPI.getPlaylist(parsed.id)
+          tracks = data.tracks?.items?.map((item: any) => item.track).filter(Boolean) || []
+          break
+
+        default:
+          this.sendJSON(res, { error: 'Unsupported content type' }, 400)
+          return
+      }
+
+      this.sendJSON(res, {
+        type: parsed.type,
+        id: parsed.id,
+        data,
+        trackCount: tracks.length
+      })
+    } catch (error: any) {
+      console.error('[Server] YouTube Music analyze error:', error?.message)
+      const status = error instanceof YTMusicApiError && error.status >= 400 ? error.status : 500
+      this.sendJSON(res, { error: error?.message || 'Failed to analyze YouTube Music link' }, status)
+    }
+  }
+
+  private async handleYTMusicConvert(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    let progressToken = ''
+    try {
+      const body = await this.parseBody(req)
+      const { type, id, fallbackSearch = true } = body
+      progressToken = typeof body.progressToken === 'string' ? body.progressToken : ''
+      const targetService: 'deezer' | 'qobuz' | 'both' =
+        body.targetService === 'qobuz' ? 'qobuz'
+        : body.targetService === 'both' ? 'both'
+        : 'deezer'
+
+      if (!type || !id) {
+        this.sendJSON(res, { error: 'Type and ID are required' }, 400)
+        return
+      }
+
+      if (targetService === 'both' && (!deezerAuth.isLoggedIn() || !qobuzAuth.isLoggedIn())) {
+        this.sendJSON(res, { error: 'Comparing both services needs Deezer and Qobuz both connected. Connect them in Settings, or pick a single service.' }, 401)
+        return
+      }
+      if (targetService === 'deezer' && !deezerAuth.isLoggedIn()) {
+        this.sendJSON(res, { error: 'Deezer authentication required' }, 401)
+        return
+      }
+      if (targetService === 'qobuz' && !qobuzAuth.isLoggedIn()) {
+        this.sendJSON(res, { error: 'Connect Qobuz first to convert to Qobuz. Add your Qobuz credentials in Settings.' }, 401)
+        return
+      }
+
+      spotifyConverter.setFallbackSearch(fallbackSearch)
+
+      let tracks: any[] = []
+      switch (type) {
+        case 'track':
+          tracks = [await ytmusicAPI.getTrack(id)]
+          break
+        case 'album': {
+          const album = await ytmusicAPI.getAlbum(id)
+          tracks = (album.tracks?.items || []).filter((t: any) => t && t.id)
+          break
+        }
+        case 'playlist': {
+          const playlist = await ytmusicAPI.getPlaylist(id)
+          tracks = (playlist.tracks?.items || []).map((i: any) => i.track).filter((t: any) => t && t.id)
+          break
+        }
+        default:
+          this.sendJSON(res, { error: 'Unsupported content type' }, 400)
+          return
+      }
+
+      const deezerToNeutral = (d: any) => ({
+        service: 'deezer',
+        id: d.id,
+        title: d.title,
+        artist: d.artist || { id: 0, name: 'Unknown Artist' },
+        album: { id: d.album?.id || 0, title: d.album?.title || '', cover: d.album?.cover_medium || '' },
+        duration: d.duration || 0
+      })
+      const sourceBrief = (t: any) => ({
+        id: t.id,
+        name: t.name,
+        artist: t.artists?.[0]?.name,
+        album: t.album?.name
+      })
+
+      if (progressToken) this.conversionProgress.set(progressToken, { current: 0, total: tracks.length })
+      const onProgress = progressToken
+        ? (current: number, total: number) => this.conversionProgress.set(progressToken, { current, total })
+        : undefined
+
+      if (targetService === 'both') {
+        const result = await spotifyConverter.convertTracksBoth(tracks, onProgress)
+        this.sendJSON(res, {
+          service: 'both',
+          matched: result.matched.map(m => ({
+            spotify: sourceBrief(m.spotifyTrack),
+            deezer: m.deezer,
+            qobuz: m.qobuz
+          })),
+          unmatched: result.unmatched.map((t: any) => ({
+            id: t.id,
+            name: t.name,
+            artist: t.artists?.[0]?.name,
+            album: t.album?.name
+          })),
+          summary: result.summary,
+          matchRate: result.matchRate,
+          total: result.matched.length + result.unmatched.length
+        })
+        return
+      }
+
+      let matched: any[]
+      let unmatched: any[]
+      let matchRate: number
+
+      if (targetService === 'qobuz') {
+        const result = await spotifyConverter.convertTracksToQobuz(tracks, onProgress)
+        matchRate = result.matchRate
+        unmatched = result.unmatched
+        matched = result.matched.map(m => ({
+          spotify: sourceBrief(m.spotifyTrack),
+          service: 'qobuz',
+          match: m.track,
+          deezer: null,
+          matchType: m.matchType,
+          confidence: m.confidence
+        }))
+      } else {
+        const result = await spotifyConverter.convertTracks(tracks, onProgress)
+        matchRate = result.matchRate
+        unmatched = result.unmatched
+        matched = result.matched.map(m => ({
+          spotify: sourceBrief(m.spotifyTrack),
+          service: 'deezer',
+          match: m.deezerTrack ? deezerToNeutral(m.deezerTrack) : null,
+          deezer: m.deezerTrack ? {
+            id: m.deezerTrack.id,
+            title: m.deezerTrack.title,
+            artist: m.deezerTrack.artist || { id: 0, name: 'Unknown Artist' },
+            album: m.deezerTrack.album || { id: 0, title: '', cover_medium: '' },
+            duration: m.deezerTrack.duration || 0
+          } : null,
+          matchType: m.matchType,
+          confidence: m.confidence
+        }))
+      }
+
+      this.sendJSON(res, {
+        service: targetService,
+        matched,
+        unmatched: unmatched.map((t: any) => ({
+          id: t.id,
+          name: t.name,
+          artist: t.artists?.[0]?.name,
+          album: t.album?.name
+        })),
+        matchRate,
+        total: matched.length + unmatched.length
+      })
+    } catch (error: any) {
+      console.error('[Server] YouTube Music convert error:', error?.message)
+      if (error?.name === 'DeezerQuotaError') {
+        this.sendJSON(res, {
+          error: 'Deezer is rate-limiting matching requests right now. Wait a moment and try the conversion again.'
+        }, 503)
+        return
+      }
+      const status = error instanceof YTMusicApiError && error.status >= 400 ? error.status : 500
+      this.sendJSON(res, { error: error?.message || 'Conversion failed' }, status)
+    } finally {
+      if (progressToken) this.conversionProgress.delete(progressToken)
+    }
+  }
+
+  // ==================== End YouTube Music Handlers ====================
+
   // ==================== Playlist Sync Handlers ====================
 
   private handleGetSyncPlaylists(res: ServerResponse): void {
@@ -4524,8 +4751,8 @@ export class DeemixServer extends EventEmitter {
         return
       }
 
-      if (!['spotify', 'deezer'].includes(source)) {
-        this.sendJSON(res, { error: 'Invalid source. Must be "spotify" or "deezer"' }, 400)
+      if (!['spotify', 'deezer', 'ytmusic'].includes(source)) {
+        this.sendJSON(res, { error: 'Invalid source. Must be "spotify", "deezer", or "ytmusic"' }, 400)
         return
       }
 

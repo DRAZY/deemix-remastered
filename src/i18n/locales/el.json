@@ -306,7 +306,9 @@
       "qobuzAnalyzeFailed": "Αποτυχία ανάλυσης συνδέσμου Qobuz",
       "spotifyAnalyzeFailed": "Αποτυχία ανάλυσης συνδέσμου Spotify",
       "spotifyConvertFailed": "Αποτυχία μετατροπής περιεχομένου Spotify",
-      "conversionFailed": "Η μετατροπή απέτυχε: {message}"
+      "conversionFailed": "Η μετατροπή απέτυχε: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "Απαιτείται σύνδεση για λήψη",
     "convertTo": "Μετατροπή σε",
@@ -338,7 +340,8 @@
     "matched": "Αντιστοιχίστηκαν ({count})",
     "unmatched": "Χωρίς αντιστοίχιση ({count})",
     "supported": "Υποστηρίζονται: τραγούδια, άλμπουμ, καλλιτέχνες και λίστες",
-    "spotifyPlaylist": "Λίστα Spotify"
+    "spotifyPlaylist": "Λίστα Spotify",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "Ρυθμίσεις",

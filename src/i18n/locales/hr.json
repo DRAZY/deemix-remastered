@@ -306,7 +306,9 @@
       "qobuzAnalyzeFailed": "Analiza Qobuz poveznice nije uspjela",
       "spotifyAnalyzeFailed": "Analiza Spotify poveznice nije uspjela",
       "spotifyConvertFailed": "Pretvorba Spotify sadržaja nije uspjela",
-      "conversionFailed": "Pretvorba nije uspjela: {message}"
+      "conversionFailed": "Pretvorba nije uspjela: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "Potrebna prijava za preuzimanje",
     "convertTo": "Pretvori u",
@@ -338,7 +340,8 @@
     "matched": "Pronađeno ({count})",
     "unmatched": "Nije pronađeno ({count})",
     "supported": "Podržano: pjesme, albumi, izvođači i popisi za reprodukciju",
-    "spotifyPlaylist": "Spotify popis za reprodukciju"
+    "spotifyPlaylist": "Spotify popis za reprodukciju",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "Postavke",
