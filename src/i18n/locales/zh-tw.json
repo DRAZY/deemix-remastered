@@ -323,7 +323,9 @@
       "qobuzAnalyzeFailed": "無法分析 Qobuz 連結",
       "spotifyAnalyzeFailed": "無法分析 Spotify 連結",
       "spotifyConvertFailed": "無法轉換 Spotify 內容",
-      "conversionFailed": "轉換失敗：{message}"
+      "conversionFailed": "轉換失敗：{message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "需要登入才能下載",
     "convertTo": "轉換為",
@@ -355,7 +357,8 @@
     "matched": "相符（{count}）",
     "unmatched": "不相符（{count}）",
     "supported": "支援：曲目、專輯、藝人和播放清單",
-    "spotifyPlaylist": "Spotify 播放清單"
+    "spotifyPlaylist": "Spotify 播放清單",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "設定",

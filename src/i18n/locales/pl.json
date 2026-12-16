@@ -306,7 +306,9 @@
       "qobuzAnalyzeFailed": "Nie udało się przeanalizować linku Qobuz",
       "spotifyAnalyzeFailed": "Nie udało się przeanalizować linku Spotify",
       "spotifyConvertFailed": "Nie udało się przekonwertować zawartości Spotify",
-      "conversionFailed": "Konwersja nie powiodła się: {message}"
+      "conversionFailed": "Konwersja nie powiodła się: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "Wymagane logowanie, aby pobrać",
     "convertTo": "Konwertuj na",
@@ -338,7 +340,8 @@
     "matched": "Dopasowane ({count})",
     "unmatched": "Niedopasowane ({count})",
     "supported": "Obsługiwane: utwory, albumy, artyści i playlisty",
-    "spotifyPlaylist": "Playlista Spotify"
+    "spotifyPlaylist": "Playlista Spotify",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "Ustawienia",

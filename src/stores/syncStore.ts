@@ -7,7 +7,7 @@ export type SyncSchedule = 'launch' | '1h' | '6h' | '12h' | '24h' | 'manual'
 
 export interface SyncedPlaylist {
   id: string
-  source: 'spotify' | 'deezer'
+  source: 'spotify' | 'deezer' | 'ytmusic'
   sourcePlaylistId: string
   sourcePlaylistName: string
   sourcePlaylistUrl: string
@@ -126,7 +126,7 @@ export const useSyncStore = defineStore('sync', () => {
   }
 
   async function addPlaylist(config: {
-    source: 'spotify' | 'deezer'
+    source: 'spotify' | 'deezer' | 'ytmusic'
     sourcePlaylistId: string
     sourcePlaylistName: string
     sourcePlaylistUrl: string
@@ -163,7 +163,7 @@ export const useSyncStore = defineStore('sync', () => {
   // and a single backend saveState. Replaces the 300-roundtrip favorites-sync
   // loop that got truncated by the 'sync' rate limit (issue #70).
   async function addPlaylistsBulk(configs: Array<{
-    source: 'spotify' | 'deezer'
+    source: 'spotify' | 'deezer' | 'ytmusic'
     sourcePlaylistId: string
     sourcePlaylistName: string
     sourcePlaylistUrl: string

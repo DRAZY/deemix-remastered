@@ -323,7 +323,9 @@
       "qobuzAnalyzeFailed": "วิเคราะห์ลิงก์ Qobuz ไม่สำเร็จ",
       "spotifyAnalyzeFailed": "วิเคราะห์ลิงก์ Spotify ไม่สำเร็จ",
       "spotifyConvertFailed": "แปลงเนื้อหา Spotify ไม่สำเร็จ",
-      "conversionFailed": "การแปลงล้มเหลว: {message}"
+      "conversionFailed": "การแปลงล้มเหลว: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "ต้องเข้าสู่ระบบก่อนดาวน์โหลด",
     "convertTo": "แปลงเป็น",
@@ -355,7 +357,8 @@
     "matched": "ตรงกัน ({count})",
     "unmatched": "ไม่ตรงกัน ({count})",
     "supported": "รองรับ: เพลง อัลบั้ม ศิลปิน และเพลย์ลิสต์",
-    "spotifyPlaylist": "เพลย์ลิสต์ Spotify"
+    "spotifyPlaylist": "เพลย์ลิสต์ Spotify",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "ตั้งค่า",

@@ -323,7 +323,9 @@
       "qobuzAnalyzeFailed": "Анализа Qobuz линка није успела",
       "spotifyAnalyzeFailed": "Анализа Spotify линка није успела",
       "spotifyConvertFailed": "Конверзија Spotify садржаја није успела",
-      "conversionFailed": "Конверзија није успела: {message}"
+      "conversionFailed": "Конверзија није успела: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "Пријава је потребна за преузимање",
     "convertTo": "Конвертуј у",
@@ -355,7 +357,8 @@
     "matched": "Упарено ({count})",
     "unmatched": "Неупарено ({count})",
     "supported": "Подржано: песме, албуми, извођачи и плејлисте",
-    "spotifyPlaylist": "Spotify плејлиста"
+    "spotifyPlaylist": "Spotify плејлиста",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "Подешавања",
