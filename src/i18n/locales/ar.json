@@ -410,6 +410,7 @@
     "createPlaylistStructure": "إنشاء مجلدات الفنان والألبوم داخل قوائم التشغيل",
     "createSinglesStructure": "إنشاء مجلدات الفنان والألبوم للمقاطع الفردية",
     "createShortReleaseFolder": "إنشاء مجلد للإصدارات التي تحتوي على مقطع أو مقطعين",
+    "topTracksInArtistFolder": "حفظ أفضل أغاني الفنان في مجلد فنان واحد",
     "availableTemplateVars": "متغيرات القالب المتاحة:",
     "examplePath": "مسار المثال:",
     "tracknameTemplate": "قالب اسم المسار",

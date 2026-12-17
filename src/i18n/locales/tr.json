@@ -410,6 +410,7 @@
     "createPlaylistStructure": "Çalma listeleri içinde sanatçı ve albüm klasörleri oluştur",
     "createSinglesStructure": "Tek tek indirilen parçalar için sanatçı ve albüm klasörleri oluştur",
     "createShortReleaseFolder": "1 veya 2 parçalı yayınlar için klasör oluştur",
+    "topTracksInArtistFolder": "Bir sanatçının en iyi şarkılarını tek bir sanatçı klasörüne kaydet",
     "availableTemplateVars": "Mevcut şablon değişkenleri:",
     "examplePath": "Örnek yol:",
     "tracknameTemplate": "Şarkı adı şablonu",

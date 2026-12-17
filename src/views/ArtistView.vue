@@ -6,6 +6,7 @@ import { deezerAPI } from '../services/deezerAPI'
 import { useFavoritesStore } from '../stores/favoritesStore'
 import { useDownloadStore } from '../stores/downloadStore'
 import { useToastStore } from '../stores/toastStore'
+import { useSettingsStore } from '../stores/settingsStore'
 import TrackCard from '../components/TrackCard.vue'
 import BackButton from '../components/BackButton.vue'
 import ErrorState from '../components/ErrorState.vue'
@@ -20,6 +21,7 @@ const route = useRoute()
 const favoritesStore = useFavoritesStore()
 const downloadStore = useDownloadStore()
 const toastStore = useToastStore()
+const settingsStore = useSettingsStore()
 
 const artist = ref<Artist | null>(null)
 const topTracks = ref<Track[]>([])
@@ -371,8 +373,10 @@ function toggleFavorite() {
 }
 
 async function downloadAllTracks() {
-  for (const track of topTracks.value) {
-    await downloadStore.addDownload(track)
+  // Read once, so leaving the page or changing the setting can't split the batch.
+  const topTracksArtist = settingsStore.settings.topTracksInArtistFolder ? artist.value?.name || '' : ''
+  for (const track of [...topTracks.value]) {
+    await downloadStore.addDownload(track, { topTracksArtist })
   }
 }
 

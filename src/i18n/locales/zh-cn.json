@@ -410,6 +410,7 @@
     "createPlaylistStructure": "在播放列表内创建艺人和专辑文件夹",
     "createSinglesStructure": "为单独下载的曲目创建艺人和专辑文件夹",
     "createShortReleaseFolder": "为只有 1 或 2 首曲目的发行创建文件夹",
+    "topTracksInArtistFolder": "将艺人的热门歌曲保存到同一个艺人文件夹",
     "availableTemplateVars": "可用模板变量：",
     "examplePath": "示例路径：",
     "tracknameTemplate": "歌曲名称模板",

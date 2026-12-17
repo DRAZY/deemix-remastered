@@ -410,6 +410,7 @@
     "createPlaylistStructure": "Kreiraj mape izvođača i albuma unutar popisa",
     "createSinglesStructure": "Kreiraj mape izvođača i albuma za pojedinačne pjesme",
     "createShortReleaseFolder": "Kreiraj mapu za izdanja s 1 ili 2 pjesme",
+    "topTracksInArtistFolder": "Spremi najpopularnije pjesme izvođača u jednu mapu izvođača",
     "availableTemplateVars": "Dostupne varijable predloška:",
     "examplePath": "Primjer putanje:",
     "tracknameTemplate": "Predložak imena pjesme",

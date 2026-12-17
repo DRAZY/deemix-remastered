@@ -532,6 +532,7 @@
     "createPlaylistStructure": "Créer les dossiers artiste et album dans les playlists",
     "createSinglesStructure": "Créer les dossiers artiste et album pour les titres individuels",
     "createShortReleaseFolder": "Créer un dossier pour les sorties de 1 ou 2 titres",
+    "topTracksInArtistFolder": "Enregistrer les meilleurs titres d’un artiste dans un seul dossier artiste",
     "availableTemplateVars": "Variables de modèle disponibles :",
     "examplePath": "Exemple de chemin :",
     "tracknameTemplate": "Modèle de nom de piste",

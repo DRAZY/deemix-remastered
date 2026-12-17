@@ -410,6 +410,7 @@
     "createPlaylistStructure": "Создавать папки исполнителя и альбома внутри плейлистов",
     "createSinglesStructure": "Создавать папки исполнителя и альбома для отдельных треков",
     "createShortReleaseFolder": "Создавать папку для релизов с 1 или 2 треками",
+    "topTracksInArtistFolder": "Сохранять топ треков исполнителя в одну папку исполнителя",
     "availableTemplateVars": "Доступные переменные шаблона:",
     "examplePath": "Пример пути:",
     "tracknameTemplate": "Шаблон имени трека",

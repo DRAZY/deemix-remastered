@@ -532,6 +532,7 @@
     "createPlaylistStructure": "Create artist and album folders inside playlists",
     "createSinglesStructure": "Create artist and album folders for individual tracks",
     "createShortReleaseFolder": "Create a folder for releases with 1 or 2 tracks",
+    "topTracksInArtistFolder": "Save an artist's top tracks in one artist folder",
     "availableTemplateVars": "Available template variables:",
     "examplePath": "Example path:",
     "tracknameTemplate": "Trackname template",

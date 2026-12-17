@@ -169,6 +169,8 @@ export interface DownloadItem {
   previouslyCompletedTracks?: number
   // Original total track count — preserved across retries for display
   originalTotalTracks?: number
+  // Artist folder a "Download Top Tracks" row was sent to, so a retry lands there too (#194)
+  topTracksArtist?: string
   // Batch download context (for retry of converted Spotify playlists)
   batchConfig?: {
     trackIds: number[]

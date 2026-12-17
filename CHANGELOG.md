@@ -10,6 +10,12 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 
 ## [Unreleased]
 
+### Added
+- **Keep an artist's top tracks in one folder.** Download Top Tracks files each song under the artist who owns its album, so one click could create a dozen folders. A new setting under the folder options puts them all in the folder of the artist whose page you're on. Off by default, and tags are not changed (requested by @adoniasalmeida on #194).
+
+### Fixed
+- **Retag finds Qobuz matches again.** Since 2.6.0, a file Deezer couldn't match was always reported as having no Qobuz match either, even with Qobuz connected.
+
 ## [2.6.7] - 2026-12-01
 
 ### Added

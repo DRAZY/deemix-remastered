@@ -562,7 +562,7 @@ export const useDownloadStore = defineStore('downloads', () => {
     return undefined
   }
 
-  async function addDownload(track: Track, { skipSync = false, playlistName = '' } = {}) {
+  async function addDownload(track: Track, { skipSync = false, playlistName = '', topTracksArtist = '' } = {}) {
     const toastStore = useToastStore()
 
     // Check if already downloaded (completed). A completed row at a lower tier
@@ -600,7 +600,8 @@ export const useDownloadStore = defineStore('downloads', () => {
       status: 'pending',
       type: 'track',
       addedAt: new Date().toISOString(),
-      quality: settingsStore.settings.quality
+      quality: settingsStore.settings.quality,
+      topTracksArtist: topTracksArtist || undefined
     }
 
     downloads.value = [item, ...downloads.value]
@@ -616,6 +617,7 @@ export const useDownloadStore = defineStore('downloads', () => {
       const isQobuz = (track as any).source === 'qobuz'
       const requestBody: Record<string, any> = { trackId: isQobuz ? ((track as any).qobuzId ?? track.id) : track.id }
       if (playlistName && !isQobuz) requestBody.playlistName = playlistName
+      if (topTracksArtist) requestBody.topTracksArtist = topTracksArtist
       const endpoint = isQobuz ? '/api/qobuz/download' : '/api/download'
       const response = await fetch(`http://127.0.0.1:${serverPort.value}${endpoint}`, {
         method: 'POST',
@@ -1680,7 +1682,7 @@ export const useDownloadStore = defineStore('downloads', () => {
     // Re-add based on type
     if (item.type === 'track' && item.track) {
       toastStore.info(i18n.global.t('notifications.retrying', { title: item.title }))
-      await addDownload(item.track)
+      await addDownload(item.track, { topTracksArtist: item.topTracksArtist })
     } else if (item.type === 'album' && item.album) {
       toastStore.info(i18n.global.t('notifications.retryingAlbum', { title: item.title }))
       // Qobuz albums re-route straight to the Qobuz pipeline (their id isn't a

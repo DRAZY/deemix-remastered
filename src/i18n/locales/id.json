@@ -410,6 +410,7 @@
     "createPlaylistStructure": "Buat folder artis dan album di dalam playlist",
     "createSinglesStructure": "Buat folder artis dan album untuk lagu individual",
     "createShortReleaseFolder": "Buat folder untuk rilis dengan 1 atau 2 lagu",
+    "topTracksInArtistFolder": "Simpan lagu teratas artis dalam satu folder artis",
     "availableTemplateVars": "Variabel template yang tersedia:",
     "examplePath": "Contoh jalur:",
     "tracknameTemplate": "Template nama lagu",

@@ -410,6 +410,7 @@
     "createPlaylistStructure": "Künstler- und Album-Ordner innerhalb von Playlists erstellen",
     "createSinglesStructure": "Künstler- und Album-Ordner für einzelne Titel erstellen",
     "createShortReleaseFolder": "Ordner für Veröffentlichungen mit 1 oder 2 Titeln erstellen",
+    "topTracksInArtistFolder": "Top Titel eines Künstlers in einem einzigen Künstlerordner speichern",
     "availableTemplateVars": "Verfügbare Vorlagenvariablen:",
     "examplePath": "Beispielpfad:",
     "tracknameTemplate": "Titelnamen-Vorlage",
