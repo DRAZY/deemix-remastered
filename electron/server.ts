@@ -4510,7 +4510,7 @@ export class DeemixServer extends EventEmitter {
       // change). A 200 carrying no songs is not a conversion failure, so it
       // gets its own explanation rather than "Conversion failed".
       if (error instanceof SpotifyContentsUnavailableError) {
-        this.sendJSON(res, { error: describeSpotifyError(error, id) }, 422)
+        this.sendJSON(res, { error: describeSpotifyError(error) }, 422)
         return
       }
       this.sendJSON(res, { error: error.message || 'Conversion failed' }, 500)

@@ -15,6 +15,8 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 
 ### Fixed
 - **Retag finds Qobuz matches again.** Since 2.6.0, a file Deezer couldn't match was always reported as having no Qobuz match either, even with Qobuz connected.
+- **Spotify playlists that arrive without their songs say why.** Converting one now shows the explanation instead of a generic failure.
+- **New Releases no longer fails at startup** when the page loads while the Deezer login is still running.
 
 ## [2.6.7] - 2026-12-01
 

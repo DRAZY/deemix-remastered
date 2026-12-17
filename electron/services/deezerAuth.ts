@@ -1231,7 +1231,7 @@ export class DeezerAuth extends EventEmitter {
 
     if (this.cookies.has('arl')) {
       for (let i = 0; i < 40 && !this.apiToken && this.cookies.has('arl'); i++) {
-        await this.delay(250)
+        await new Promise(resolve => setTimeout(resolve, 250))
       }
       if (this.apiToken) return
     }
