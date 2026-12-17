@@ -336,7 +336,7 @@ function buildMetaQobuz(track: any, album: any): ResolvedMeta {
     label: str(a.label?.name),
     // Qobuz carries copyright on the track object itself, unlike Deezer's
     // public endpoints, so this path needs no extra request.
-    copyright: str((t as any)?.copyright),
+    copyright: str(track.copyright),
     year: releaseDate ? releaseDate.split('-')[0] : '',
     date: releaseDate,
     bpm: '', // not exposed by Qobuz's catalog
@@ -360,7 +360,9 @@ export async function resolveByIsrcQobuz(isrc: string): Promise<ResolvedMeta | n
     const albumId = hit.album?.id ? String(hit.album.id) : null
     const album = albumId ? await getQobuzAlbumCached(albumId) : null
     return buildMetaQobuz(hit, album || hit.album || {})
-  } catch {
+  } catch (e: any) {
+    // Logged, because a bug in here looks exactly like a miss otherwise.
+    console.error(`[Retagger] Qobuz lookup failed for ISRC ${isrc}:`, e?.message || e)
     return null // fallback resolver never fails the file — Deezer's miss already reported
   }
 }
