@@ -94,6 +94,9 @@ export interface Settings {
   createPlaylistStructure: boolean
   createSinglesStructure: boolean
   createShortReleaseFolder: boolean
+  // Read by the artist page only, which sends the folder name with each request,
+  // so the server has no copy of this one (#194).
+  topTracksInArtistFolder: boolean
   playlistFolderTemplate: string
   albumFolderTemplate: string
   artistFolderTemplate: string
@@ -172,6 +175,7 @@ export const defaultSettings: Settings = {
   createPlaylistStructure: false,
   createSinglesStructure: false,
   createShortReleaseFolder: true,
+  topTracksInArtistFolder: false,
   playlistFolderTemplate: '%playlist%',
   albumFolderTemplate: '%artist% - %album%',
   artistFolderTemplate: '%artist%',

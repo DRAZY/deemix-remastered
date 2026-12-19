@@ -410,6 +410,7 @@
     "createPlaylistStructure": "Çalma listeleri içinde sanatçı ve albüm klasörleri oluştur",
     "createSinglesStructure": "Tek tek indirilen parçalar için sanatçı ve albüm klasörleri oluştur",
     "createShortReleaseFolder": "1 veya 2 parçalı yayınlar için klasör oluştur",
+    "topTracksInArtistFolder": "Bir sanatçının en iyi şarkılarını tek bir sanatçı klasörüne kaydet",
     "availableTemplateVars": "Mevcut şablon değişkenleri:",
     "examplePath": "Örnek yol:",
     "tracknameTemplate": "Şarkı adı şablonu",
@@ -855,7 +856,9 @@
     "downloading": "İndiriliyor...",
     "inQueue": "Zaten kuyrukta",
     "alreadyDownloaded": "Zaten İndirildi",
-    "loadingTracks": "Şarkılar yükleniyor..."
+    "loadingTracks": "Şarkılar yükleniyor...",
+    "csvExported": "{count} parça CSV'ye aktarıldı",
+    "csvFailed": "Çalma listesi dışa aktarılamadı"
   },
   "downloadPanel": {
     "downloads": "İndirmeler",
@@ -1204,7 +1207,8 @@
     "paste": "Yapıştır",
     "pasteLink": "Bağlantıyı Yapıştır",
     "pasteToken": "Token'ı Yapıştır",
-    "pasted": "Yapıştırıldı"
+    "pasted": "Yapıştırıldı",
+    "exportCsv": "CSV'ye aktar"
   },
   "app": {
     "loadingSettings": "Ayarlar yükleniyor...",

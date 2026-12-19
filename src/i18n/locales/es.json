@@ -410,6 +410,7 @@
     "createPlaylistStructure": "Crear carpetas de artista y álbum dentro de las playlists",
     "createSinglesStructure": "Crear carpetas de artista y álbum para pistas individuales",
     "createShortReleaseFolder": "Crear carpeta para lanzamientos con 1 o 2 pistas",
+    "topTracksInArtistFolder": "Guardar las top pistas de un artista en una sola carpeta del artista",
     "availableTemplateVars": "Variables de plantilla disponibles:",
     "examplePath": "Ruta de ejemplo:",
     "tracknameTemplate": "Plantilla de nombre de pista",
@@ -855,7 +856,9 @@
     "downloading": "Descargando...",
     "inQueue": "Ya está en la cola",
     "alreadyDownloaded": "Ya descargado",
-    "loadingTracks": "Cargando pistas..."
+    "loadingTracks": "Cargando pistas...",
+    "csvExported": "Se exportaron {count} canciones a CSV",
+    "csvFailed": "No se pudo exportar la playlist"
   },
   "downloadPanel": {
     "downloads": "Descargas",
@@ -1204,7 +1207,8 @@
     "paste": "Pegar",
     "pasteLink": "Pegar enlace",
     "pasteToken": "Pegar token",
-    "pasted": "Pegado"
+    "pasted": "Pegado",
+    "exportCsv": "Exportar a CSV"
   },
   "app": {
     "loadingSettings": "Cargando configuración...",

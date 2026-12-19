@@ -410,6 +410,7 @@
     "createPlaylistStructure": "Создавать папки исполнителя и альбома внутри плейлистов",
     "createSinglesStructure": "Создавать папки исполнителя и альбома для отдельных треков",
     "createShortReleaseFolder": "Создавать папку для релизов с 1 или 2 треками",
+    "topTracksInArtistFolder": "Сохранять топ треков исполнителя в одну папку исполнителя",
     "availableTemplateVars": "Доступные переменные шаблона:",
     "examplePath": "Пример пути:",
     "tracknameTemplate": "Шаблон имени трека",
@@ -1155,7 +1156,8 @@
     "paste": "Вставить",
     "pasteLink": "Вставить ссылку",
     "pasteToken": "Вставить токен",
-    "pasted": "Вставлено"
+    "pasted": "Вставлено",
+    "exportCsv": "Экспорт в CSV"
   },
   "trackCard": {
     "stop": "Стоп",
@@ -1185,7 +1187,9 @@
     "inQueue": "Уже в очереди",
     "alreadyDownloaded": "Уже загружено",
     "tracksCount": "{count} треков, {duration}",
-    "loadingTracks": "Загрузка треков..."
+    "loadingTracks": "Загрузка треков...",
+    "csvExported": "Экспортировано треков в CSV: {count}",
+    "csvFailed": "Не удалось экспортировать плейлист"
   },
   "downloadPanel": {
     "downloads": "Загрузки",

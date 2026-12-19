@@ -434,6 +434,7 @@
     "createPlaylistStructure": "Tạo thư mục nghệ sĩ và album bên trong playlist",
     "createSinglesStructure": "Tạo thư mục nghệ sĩ và album cho bài hát riêng lẻ",
     "createShortReleaseFolder": "Tạo thư mục cho bản phát hành có 1 hoặc 2 bài hát",
+    "topTracksInArtistFolder": "Lưu các bài hát hàng đầu của nghệ sĩ vào một thư mục nghệ sĩ",
     "availableTemplateVars": "Biến mẫu có sẵn:",
     "examplePath": "Đường dẫn ví dụ:",
     "tracknameTemplate": "Mẫu tên bài hát",
@@ -872,7 +873,9 @@
     "inQueue": "Đã trong hàng đợi",
     "alreadyDownloaded": "Đã tải xuống",
     "tracksCount": "{count} bài hát, {duration}",
-    "loadingTracks": "Đang tải bài hát..."
+    "loadingTracks": "Đang tải bài hát...",
+    "csvExported": "Đã xuất {count} bài hát ra CSV",
+    "csvFailed": "Không thể xuất danh sách phát"
   },
   "downloadPanel": {
     "downloads": "Tải xuống",
@@ -1204,7 +1207,8 @@
     "paste": "Dán",
     "pasteLink": "Dán liên kết",
     "pasteToken": "Dán token",
-    "pasted": "Đã dán"
+    "pasted": "Đã dán",
+    "exportCsv": "Xuất ra CSV"
   },
   "app": {
     "loadingSettings": "Đang tải cài đặt...",

@@ -6,9 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Entries use a compact format, short bullets, one line each. Full per-version detail and release notes live on the [GitHub Releases page](https://github.com/DRAZY/deemix-remastered/releases).
 
-> **Releasing:** add entries under `## [Unreleased]` as you work. At release time, rename that heading to `## [X.Y.Z] - <date>` (the hyphen matters, the About page parser keys on it), add a fresh empty `## [Unreleased]` above it, then run `scripts/release-notes.sh X.Y.Z` to emit that version's notes for `gh release create --notes-file`.
+> **Releasing:** add entries under `## [Unreleased]
 
-## [Unreleased]
+## [2.6.8] - 2026-12-18
+
+### Added
+- **Export a playlist to CSV.** Save a playlist's track list as a spreadsheet file without downloading any music. Open a playlist, right-click its cover or title, and choose **Export to CSV**; for your liked songs, use the **Export to CSV** button on the Favorites Tracks tab. The file lists position, track ID, title, artist, album, length, ISRC, date added and link, keeps the playlist's order and duplicates, and opens cleanly in Excel, Numbers or Google Sheets. Large playlists export in full, including a Loved Tracks list past Deezer's 5,000-track playlist limit; Deezer doesn't send ISRCs for liked songs, so that column is empty there (requested by @GravuTrad on #188).
+- **Sort Favorites by when you liked them.** The sort menu on Favorites now offers Newest first, Oldest first, Name A-Z and Z-A, Artist and Album. Newest first uses the date you liked each item on Deezer, so your latest likes are at the top. The old "Date Added" sorted by when the app imported things, which put songs liked later at the bottom (requested by @Angeldead2105 on #196).
+- **Keep an artist's top tracks in one folder.** Download Top Tracks used to file each song under the artist who owns its album, so one click could create a dozen folders. Turn on **Save an artist's top tracks in one artist folder** in Settings → Folders, and they all go into the folder of the artist whose page you're on. Off by default; tags are not changed, and album and playlist downloads are not affected (requested by @adoniasalmeida on #194).
+
+### Fixed
+- **Retag finds Qobuz matches again.** Since 2.6.0, when Deezer couldn't match a file, Retag always reported no Qobuz match either, even with Qobuz connected. Files were never damaged; run Retag again to fill in the tags it missed.
+- **Spotify playlists that arrive without their songs say why.** Converting one now shows the explanation instead of a generic failure.
+- **New Releases no longer fails at startup** when the page loads while the Deezer login is still running.
 
 ## [2.6.7] - 2026-12-01
 

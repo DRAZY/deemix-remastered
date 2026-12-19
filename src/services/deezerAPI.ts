@@ -830,6 +830,22 @@ class DeezerAPI {
     return allTracks.slice(0, limit)
   }
 
+  // A user's full Favourite tracks, with the time each was liked (#188).
+  // The loved-tracks playlist endpoint stops at 5,000; this one does not.
+  async getUserTracks(userId: string | number): Promise<Track[]> {
+    const allTracks: Track[] = []
+    let index = 0
+    const batchSize = 100
+    for (;;) {
+      const data = await this.fetch<PaginatedResponse<Track>>(`/user/${userId}/tracks?limit=${batchSize}&index=${index}`)
+      if (!data.data || data.data.length === 0) break
+      allTracks.push(...data.data)
+      if (!data.next) break
+      index += data.data.length
+    }
+    return allTracks
+  }
+
   // URL parsing - extract type and ID from Deezer URLs
   parseUrl(url: string): { type: string; id: string } | null {
     const patterns = [

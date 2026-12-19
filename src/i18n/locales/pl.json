@@ -410,6 +410,7 @@
     "createPlaylistStructure": "Twórz foldery artysty i albumu wewnątrz playlist",
     "createSinglesStructure": "Twórz foldery artysty i albumu dla pojedynczych utworów",
     "createShortReleaseFolder": "Twórz folder dla wydań z 1 lub 2 utworami",
+    "topTracksInArtistFolder": "Zapisuj najpopularniejsze utwory artysty w jednym folderze artysty",
     "availableTemplateVars": "Dostępne zmienne szablonu:",
     "examplePath": "Przykładowa ścieżka:",
     "tracknameTemplate": "Szablon nazwy utworu",
@@ -855,7 +856,9 @@
     "downloading": "Pobieranie...",
     "inQueue": "Już w kolejce",
     "alreadyDownloaded": "Już pobrano",
-    "loadingTracks": "Wczytywanie utworów..."
+    "loadingTracks": "Wczytywanie utworów...",
+    "csvExported": "Wyeksportowano {count} utworów do CSV",
+    "csvFailed": "Nie udało się wyeksportować playlisty"
   },
   "downloadPanel": {
     "downloads": "Pobieranie",
@@ -1204,7 +1207,8 @@
     "paste": "Wklej",
     "pasteLink": "Wklej link",
     "pasteToken": "Wklej token",
-    "pasted": "Wklejono"
+    "pasted": "Wklejono",
+    "exportCsv": "Eksportuj do CSV"
   },
   "app": {
     "loadingSettings": "Ładowanie ustawień...",

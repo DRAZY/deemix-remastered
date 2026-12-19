@@ -273,6 +273,14 @@ function sanitizeString(input: string, maxLength: number = 500): string {
   return input.trim().substring(0, maxLength)
 }
 
+// Artist name sent by "Download Top Tracks" to name its folder (#194). The path
+// builder sanitizes it; this only rejects what can't be a folder name.
+function validateFolderArtist(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const name = value.trim().slice(0, 150)
+  return name && !/^\.+$/.test(name) ? name : undefined
+}
+
 function validateNumericId(id: any): number | null {
   const num = parseInt(String(id), 10)
   if (isNaN(num) || num < 0 || num > Number.MAX_SAFE_INTEGER) {
@@ -1602,6 +1610,7 @@ export class DeemixServer extends EventEmitter {
     // sends the parent albumId so the retried track returns to its original album
     // folder instead of the root download folder. Playlist context takes precedence.
     const retryAlbumId = validateNumericId(body.albumId)
+    const topTracksArtist = validateFolderArtist(body.topTracksArtist)
 
     if (trackId === null) {
       this.sendJSON(res, { error: 'Valid Track ID is required' }, 400)
@@ -1655,6 +1664,7 @@ export class DeemixServer extends EventEmitter {
         // An album retry is NOT a single — clear isSingle so the album folder and
         // album track template apply, matching the original album download (#94).
         isSingle: !isPlaylistTrack && !albumCtx,
+        topTracksArtist,
         isFromPlaylist: isPlaylistTrack || undefined,
         playlistName: playlistName || undefined,
         savePlaylistAsCompilation: isPlaylistTrack ? this.settings.savePlaylistAsCompilation : undefined,
@@ -3769,7 +3779,11 @@ export class DeemixServer extends EventEmitter {
       // Transfer Rack with live progress (Qobuz items route to the no-decrypt
       // path via the service discriminator). Returns the queue id immediately.
       const downloadId = await downloader.download(
-        this.buildQobuzDownloadOptions(trackId, { partOfAlbum: body.partOfAlbum === true, album: body.album })
+        this.buildQobuzDownloadOptions(trackId, {
+          partOfAlbum: body.partOfAlbum === true,
+          album: body.album,
+          topTracksArtist: validateFolderArtist(body.topTracksArtist)
+        })
       )
       this.sendJSON(res, { success: true, downloadId })
     } catch (error: any) {
@@ -3837,6 +3851,7 @@ export class DeemixServer extends EventEmitter {
       playlistOwner?: string
       m3uTrackerId?: string
       qobuzMeta?: any
+      topTracksArtist?: string
     } = {}
   ): any {
     const isFromPlaylist = !!ctx.playlistName
@@ -3861,6 +3876,7 @@ export class DeemixServer extends EventEmitter {
       // Part of an album or playlist → NOT-single, so the album/playlist folder
       // and matching track template apply.
       isSingle: !ctx.partOfAlbum && !isFromPlaylist,
+      topTracksArtist: ctx.topTracksArtist,
       isFromPlaylist: isFromPlaylist || undefined,
       playlistName: ctx.playlistName || undefined,
       playlistPosition: ctx.playlistPosition,
@@ -4494,7 +4510,7 @@ export class DeemixServer extends EventEmitter {
       // change). A 200 carrying no songs is not a conversion failure, so it
       // gets its own explanation rather than "Conversion failed".
       if (error instanceof SpotifyContentsUnavailableError) {
-        this.sendJSON(res, { error: describeSpotifyError(error, id) }, 422)
+        this.sendJSON(res, { error: describeSpotifyError(error) }, 422)
         return
       }
       this.sendJSON(res, { error: error.message || 'Conversion failed' }, 500)

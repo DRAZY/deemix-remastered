@@ -46,7 +46,8 @@
 - **Genres:** a dual-service genre browser with full Qobuz catalogs per genre plus Deezer editorial picks and charts
 - **Album & Playlist Views:** track listings with metadata, selective downloads, and audio previews
 - **Link Analyzer:** paste one Deezer, Spotify, or Qobuz URL, or a whole list of them, to view details and download directly
-- **Favorites Import:** pull your liked tracks, albums, artists, and playlists from Deezer
+- **Favorites Import:** pull your liked tracks, albums, artists, and playlists from Deezer, sorted newest or oldest by the date you liked them, or by name, artist or album
+- **Export to CSV:** save any playlist, or your liked songs, as a spreadsheet of track IDs, ISRCs and dates added, without downloading anything (right-click the playlist header, or the button on Favorites)
 
 ### Downloading
 
@@ -238,7 +239,7 @@ The Settings page offers deep customization organized into these categories:
 |----------|-------------|
 | **Appearance** | Theme (9 color themes, Signal default), dark/light/system mode, slim sidebar, slim downloads |
 | **Downloads** | Quality (128/320/FLAC), max concurrent, natural download pacing, overwrite mode, bitrate fallback, playlist file (with a separate album toggle) and M3U filename template |
-| **Folder Structure** | Create artist/album/playlist/CD folders, templates with `%explicit%`, `%owner%`, `%date%` support |
+| **Folder Structure** | Create artist/album/playlist/CD folders, templates with `%explicit%`, `%owner%`, `%date%` support, and an option to keep an artist's top tracks in one folder |
 | **Track Naming** | Templates for single tracks, album tracks, and playlist tracks |
 | **Metadata Tags** | Toggle 21 individual ID3 tag fields (title, artist, album, lyrics, ISRC, BPM, etc.) |
 | **Album Covers** | Save covers, embedded/local artwork size, JPEG quality, PNG option |

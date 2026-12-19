@@ -410,6 +410,7 @@
     "createPlaylistStructure": "Criar pastas de artista e álbum dentro das playlists",
     "createSinglesStructure": "Criar pastas de artista e álbum para faixas individuais",
     "createShortReleaseFolder": "Criar pasta para lançamentos com 1 ou 2 faixas",
+    "topTracksInArtistFolder": "Salvar as top faixas de um artista em uma única pasta do artista",
     "availableTemplateVars": "Variáveis de modelo disponíveis:",
     "examplePath": "Caminho de exemplo:",
     "tracknameTemplate": "Modelo de nome de faixa",
@@ -855,7 +856,9 @@
     "downloading": "Baixando...",
     "inQueue": "Já está na fila",
     "alreadyDownloaded": "Já baixado",
-    "loadingTracks": "Carregando faixas..."
+    "loadingTracks": "Carregando faixas...",
+    "csvExported": "{count} faixas exportadas para CSV",
+    "csvFailed": "Não foi possível exportar a playlist"
   },
   "downloadPanel": {
     "downloads": "Downloads",
@@ -1204,7 +1207,8 @@
     "paste": "Colar",
     "pasteLink": "Colar link",
     "pasteToken": "Colar token",
-    "pasted": "Colado"
+    "pasted": "Colado",
+    "exportCsv": "Exportar para CSV"
   },
   "app": {
     "loadingSettings": "Carregando configurações...",

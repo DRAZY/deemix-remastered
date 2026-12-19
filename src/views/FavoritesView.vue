@@ -13,7 +13,9 @@ import TrackCard from '../components/TrackCard.vue'
 import AlbumCard from '../components/AlbumCard.vue'
 import ArtistCard from '../components/ArtistCard.vue'
 import EmptyState from '../components/EmptyState.vue'
-import type { Playlist, Artist } from '../types'
+import type { Playlist, Artist, Album, Track } from '../types'
+import { sortFavorites, readFavoritesSort, type FavoritesSort } from '../utils/favoritesSort'
+import { saveCsvFile } from '../utils/playlistCsv'
 
 const { t } = useI18n()
 const favoritesStore = useFavoritesStore()
@@ -39,34 +41,27 @@ const pinModalName = computed(() =>
   pinModalTarget.value && pinModalTarget.value !== 'bulk' ? pinModalTarget.value.name : ''
 )
 const serverPort = ref(6595)
-const sortOrder = ref<'added' | 'name-asc' | 'name-desc'>(
-  (localStorage.getItem('favorites_sort') as any) || 'added'
-)
+// #196: "Date added" sorts by when the item was liked, newest first.
+const sortOrder = ref<FavoritesSort>(readFavoritesSort(localStorage.getItem('favorites_sort')))
 watch(sortOrder, (val) => localStorage.setItem('favorites_sort', val))
 
-// Sorted favorites — sorts the store's arrays without mutating them
-function sortByName(items: any[], key: string, order: string): any[] {
-  const copy = items.slice()
-  if (order === 'name-asc') {
-    copy.sort((a, b) => {
-      const aVal = (a[key] || '').toLowerCase()
-      const bVal = (b[key] || '').toLowerCase()
-      return aVal < bVal ? -1 : aVal > bVal ? 1 : 0
-    })
-  } else if (order === 'name-desc') {
-    copy.sort((a, b) => {
-      const aVal = (a[key] || '').toLowerCase()
-      const bVal = (b[key] || '').toLowerCase()
-      return aVal > bVal ? -1 : aVal < bVal ? 1 : 0
-    })
-  }
-  return copy
-}
+// Sorted favorites — sorts copies of the store's entries without mutating them
+const entriesOf = (type: string) => favoritesStore.favorites.filter(f => f.type === type)
+const sortedTracks = computed(() => sortFavorites<Track>(entriesOf('track'), sortOrder.value))
+const sortedAlbums = computed(() => sortFavorites<Album>(entriesOf('album'), sortOrder.value))
+const sortedArtists = computed(() => sortFavorites<Artist>(entriesOf('artist'), sortOrder.value))
+const sortedPlaylists = computed(() => sortFavorites<Playlist>(entriesOf('playlist'), sortOrder.value))
 
-const sortedTracks = computed(() => sortByName(favoritesStore.favoriteTracks, 'title', sortOrder.value))
-const sortedAlbums = computed(() => sortByName(favoritesStore.favoriteAlbums, 'title', sortOrder.value))
-const sortedArtists = computed(() => sortByName(favoritesStore.favoriteArtists, 'name', sortOrder.value))
-const sortedPlaylists = computed(() => sortByName(favoritesStore.favoritePlaylists, 'title', sortOrder.value))
+// #188: liked songs to CSV, in the order the list is sorted on screen.
+function exportTracksCsv() {
+  try {
+    saveCsvFile(sortedTracks.value, t('favorites.tracks'))
+    toastStore.success(t('playlistView.csvExported', { count: sortedTracks.value.length }))
+  } catch (error) {
+    console.error('Failed to export favourites CSV:', error)
+    toastStore.error(t('playlistView.csvFailed'))
+  }
+}
 
 const tabs = computed(() => [
   { id: 'tracks', label: t('favorites.tracks'), count: () => favoritesStore.favoriteTracks.length, loading: () => favoritesStore.importingSections.track },
@@ -563,6 +558,16 @@ async function importFromDeezer() {
           {{ isDownloading ? t('downloads.status.downloading') : t('favorites.downloadAllOf', { type: t('common.' + activeTab) }) }}
         </button>
         <button
+          v-if="activeTab === 'tracks' && sortedTracks.length > 0"
+          @click="exportTracksCsv"
+          class="flex items-center gap-2 px-4 py-2 font-mono text-[10.5px] tracking-[0.1em] uppercase border bg-white/[0.04] text-foreground-muted border-white/[0.12] hover:text-foreground hover:bg-white/[0.08] transition-colors"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          {{ t('contextMenu.exportCsv') }}
+        </button>
+        <button
           v-if="activeTab === 'playlists' && favoritesStore.favoritePlaylists.length > 0"
           @click="syncAllFavorites"
           :disabled="isBulkSyncing"
@@ -645,9 +650,12 @@ async function importFromDeezer() {
         v-model="sortOrder"
         class="text-sm bg-background-secondary text-foreground px-3 py-1.5 border border-white/[0.1] focus:border-primary-500/50 outline-none"
       >
-        <option value="added">{{ t('favorites.sortAdded') }}</option>
+        <option value="added">{{ t('artistView.sortNewest') }}</option>
+        <option value="added-oldest">{{ t('artistView.sortOldest') }}</option>
         <option value="name-asc">{{ t('common.sortNameAsc') }}</option>
         <option value="name-desc">{{ t('common.sortNameDesc') }}</option>
+        <option value="artist">{{ t('contextMenu.artist') }}</option>
+        <option value="album">{{ t('contextMenu.album') }}</option>
       </select>
     </div>
 

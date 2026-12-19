@@ -410,6 +410,7 @@
     "createPlaylistStructure": "Δημιουργία φακέλων καλλιτέχνη και άλμπουμ μέσα στις λίστες",
     "createSinglesStructure": "Δημιουργία φακέλων καλλιτέχνη και άλμπουμ για μεμονωμένα τραγούδια",
     "createShortReleaseFolder": "Δημιουργία φακέλου για κυκλοφορίες με 1 ή 2 κομμάτια",
+    "topTracksInArtistFolder": "Αποθήκευση των κορυφαίων τραγουδιών ενός καλλιτέχνη σε έναν φάκελο καλλιτέχνη",
     "availableTemplateVars": "Διαθέσιμες μεταβλητές προτύπου:",
     "examplePath": "Παράδειγμα διαδρομής:",
     "tracknameTemplate": "Πρότυπο ονόματος τραγουδιού",
@@ -855,7 +856,9 @@
     "downloading": "Λήψη...",
     "inQueue": "Ήδη στην ουρά",
     "alreadyDownloaded": "Έχει Ήδη Ληφθεί",
-    "loadingTracks": "Φόρτωση τραγουδιών..."
+    "loadingTracks": "Φόρτωση τραγουδιών...",
+    "csvExported": "Εξήχθησαν {count} κομμάτια σε CSV",
+    "csvFailed": "Δεν ήταν δυνατή η εξαγωγή της λίστας"
   },
   "downloadPanel": {
     "downloads": "Λήψεις",
@@ -1204,7 +1207,8 @@
     "paste": "Επικόλληση",
     "pasteLink": "Επικόλληση Συνδέσμου",
     "pasteToken": "Επικόλληση Token",
-    "pasted": "Επικολλήθηκε"
+    "pasted": "Επικολλήθηκε",
+    "exportCsv": "Εξαγωγή σε CSV"
   },
   "app": {
     "loadingSettings": "Φόρτωση ρυθμίσεων...",

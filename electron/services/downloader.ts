@@ -131,6 +131,10 @@ export interface DownloadOptions {
   playlistName?: string
   isFromPlaylist?: boolean
   isSingle?: boolean
+  // Set by "Download Top Tracks" when its one-folder setting is on (#194): the
+  // artist whose page was used. The file goes straight into that artist's folder
+  // instead of the folder of whichever artist owns the album. Path only, not tags.
+  topTracksArtist?: string
   discNumber?: number
   // Authoritative track position from the album tracklist (public API
   // track_position). Backstop for FALLBACK/ISRC substitution: when the
@@ -1980,7 +1984,9 @@ export class Downloader extends EventEmitter {
     // Fall back to resolved album artist from public API (ensures compilations stay grouped)
     // Last resort: track-level fields from private API
     const albumContext = options.albumContext
-    const folderArtist = albumContext?.albumArtist
+    const topTracksArtist = options.isSingle ? options.topTracksArtist : undefined
+    const folderArtist = topTracksArtist
+      || albumContext?.albumArtist
       || options._resolvedAlbumArtist
       || trackInfo.ALB_ART_NAME || trackInfo.ART_NAME || 'Unknown Artist'
     const folderAlbum = albumContext?.albumTitle || trackInfo.ALB_TITLE || 'Unknown Album'
@@ -2076,13 +2082,13 @@ export class Downloader extends EventEmitter {
       const isShortRelease = typeof releaseTrackCount === 'number'
         && releaseTrackCount > 0
         && releaseTrackCount <= 2
-      const skipAlbumFolder =
-        (options.isSingle && folderSettings?.createSinglesStructure === false)
+      const skipAlbumFolder = !!topTracksArtist
+        || (options.isSingle && folderSettings?.createSinglesStructure === false)
         || (isShortRelease && folderSettings?.createShortReleaseFolder === false)
 
       if (skipAlbumFolder) {
         // Artist folder only — the album folder would hold one or two files.
-        if (folderSettings?.createArtistFolder || options.artistFolder) {
+        if (topTracksArtist || folderSettings?.createArtistFolder || options.artistFolder) {
           const artistFolder = replaceFolderTemplate(folderSettings?.artistFolderTemplate || '%artist%')
           outputPath = path.join(outputPath, artistFolder)
         }

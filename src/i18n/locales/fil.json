@@ -410,6 +410,7 @@
     "createPlaylistStructure": "Gumawa ng artist at album folder sa loob ng mga playlist",
     "createSinglesStructure": "Gumawa ng artist at album folder para sa mga indibidwal na kanta",
     "createShortReleaseFolder": "Gumawa ng folder para sa mga release na may 1 o 2 kanta",
+    "topTracksInArtistFolder": "I-save ang top tracks ng artist sa iisang folder ng artist",
     "availableTemplateVars": "Mga available na template variable:",
     "examplePath": "Halimbawa ng path:",
     "tracknameTemplate": "Template ng trackname",
@@ -855,7 +856,9 @@
     "downloading": "Nagda-download...",
     "inQueue": "Nasa queue na",
     "alreadyDownloaded": "Na-download Na",
-    "loadingTracks": "Nilo-load ang mga track..."
+    "loadingTracks": "Nilo-load ang mga track...",
+    "csvExported": "Na-export ang {count} track sa CSV",
+    "csvFailed": "Hindi ma-export ang playlist"
   },
   "downloadPanel": {
     "downloads": "Mga Download",
@@ -1204,7 +1207,8 @@
     "paste": "I-paste",
     "pasteLink": "I-paste ang Link",
     "pasteToken": "I-paste ang Token",
-    "pasted": "Na-paste"
+    "pasted": "Na-paste",
+    "exportCsv": "I-export sa CSV"
   },
   "app": {
     "loadingSettings": "Nilo-load ang mga setting...",

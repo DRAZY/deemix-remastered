@@ -434,6 +434,7 @@
     "createPlaylistStructure": "สร้างโฟลเดอร์ศิลปินและอัลบั้มภายในเพลย์ลิสต์",
     "createSinglesStructure": "สร้างโฟลเดอร์ศิลปินและอัลบั้มสำหรับเพลงเดี่ยว",
     "createShortReleaseFolder": "สร้างโฟลเดอร์สำหรับผลงานที่มี 1 หรือ 2 เพลง",
+    "topTracksInArtistFolder": "บันทึกเพลงยอดนิยมของศิลปินไว้ในโฟลเดอร์ศิลปินเดียว",
     "availableTemplateVars": "ตัวแปรเทมเพลตที่ใช้ได้:",
     "examplePath": "เส้นทางตัวอย่าง:",
     "tracknameTemplate": "เทมเพลตชื่อเพลง",
@@ -872,7 +873,9 @@
     "inQueue": "อยู่ในคิวแล้ว",
     "alreadyDownloaded": "ดาวน์โหลดแล้ว",
     "tracksCount": "{count} เพลง, {duration}",
-    "loadingTracks": "กำลังโหลดเพลง..."
+    "loadingTracks": "กำลังโหลดเพลง...",
+    "csvExported": "ส่งออก {count} เพลงเป็น CSV แล้ว",
+    "csvFailed": "ไม่สามารถส่งออกเพลย์ลิสต์ได้"
   },
   "downloadPanel": {
     "downloads": "ดาวน์โหลด",
@@ -1204,7 +1207,8 @@
     "paste": "วาง",
     "pasteLink": "วางลิงก์",
     "pasteToken": "วางโทเคน",
-    "pasted": "วางแล้ว"
+    "pasted": "วางแล้ว",
+    "exportCsv": "ส่งออกเป็น CSV"
   },
   "app": {
     "loadingSettings": "กำลังโหลดการตั้งค่า...",

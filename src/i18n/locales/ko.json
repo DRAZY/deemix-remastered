@@ -410,6 +410,7 @@
     "createPlaylistStructure": "플레이리스트 안에 아티스트 및 앨범 폴더 생성",
     "createSinglesStructure": "개별 트랙에 아티스트 및 앨범 폴더 생성",
     "createShortReleaseFolder": "트랙이 1~2개인 릴리스에 폴더 생성",
+    "topTracksInArtistFolder": "아티스트의 인기 트랙을 하나의 아티스트 폴더에 저장",
     "availableTemplateVars": "사용 가능한 템플릿 변수:",
     "examplePath": "예시 경로:",
     "tracknameTemplate": "트랙명 템플릿",
@@ -855,7 +856,9 @@
     "downloading": "다운로드 중...",
     "inQueue": "이미 대기열에 있음",
     "alreadyDownloaded": "이미 다운로드됨",
-    "loadingTracks": "트랙 로딩 중..."
+    "loadingTracks": "트랙 로딩 중...",
+    "csvExported": "{count}곡을 CSV로 내보냈습니다",
+    "csvFailed": "플레이리스트를 내보낼 수 없습니다"
   },
   "downloadPanel": {
     "downloads": "다운로드",
@@ -1204,7 +1207,8 @@
     "paste": "붙여넣기",
     "pasteLink": "링크 붙여넣기",
     "pasteToken": "토큰 붙여넣기",
-    "pasted": "붙여넣음"
+    "pasted": "붙여넣음",
+    "exportCsv": "CSV로 내보내기"
   },
   "app": {
     "loadingSettings": "설정 불러오는 중...",

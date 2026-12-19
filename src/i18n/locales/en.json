@@ -532,6 +532,7 @@
     "createPlaylistStructure": "Create artist and album folders inside playlists",
     "createSinglesStructure": "Create artist and album folders for individual tracks",
     "createShortReleaseFolder": "Create a folder for releases with 1 or 2 tracks",
+    "topTracksInArtistFolder": "Save an artist's top tracks in one artist folder",
     "availableTemplateVars": "Available template variables:",
     "examplePath": "Example path:",
     "tracknameTemplate": "Trackname template",
@@ -884,7 +885,8 @@
     "paste": "Paste",
     "pasteLink": "Paste Link",
     "pasteToken": "Paste Token",
-    "pasted": "Pasted"
+    "pasted": "Pasted",
+    "exportCsv": "Export to CSV"
   },
   "trackCard": {
     "stop": "Stop",
@@ -946,7 +948,9 @@
     "inQueue": "Already in queue",
     "alreadyDownloaded": "Already Downloaded",
     "tracksCount": "{count} tracks, {duration}",
-    "loadingTracks": "Loading tracks..."
+    "loadingTracks": "Loading tracks...",
+    "csvExported": "Exported {count} tracks to CSV",
+    "csvFailed": "Couldn't export the playlist"
   },
   "downloadPanel": {
     "downloads": "Downloads",

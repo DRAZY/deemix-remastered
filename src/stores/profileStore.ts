@@ -11,7 +11,7 @@ type ProfileSettingsKeys =
   | 'createPlaylistFile' | 'createAlbumPlaylistFile' | 'clearQueueOnClose'
   | 'createPlaylistFolder' | 'createArtistFolder' | 'createAlbumFolder'
   | 'createCDFolder' | 'createPlaylistStructure' | 'createSinglesStructure'
-  | 'createShortReleaseFolder'
+  | 'createShortReleaseFolder' | 'topTracksInArtistFolder'
   | 'playlistFolderTemplate' | 'albumFolderTemplate' | 'artistFolderTemplate'
   | 'trackNameTemplate' | 'albumTrackTemplate' | 'playlistTrackTemplate'
   | 'saveArtwork' | 'embedArtwork' | 'saveLyrics' | 'syncedLyrics' | 'preferSyncedLyrics' | 'deleteSupersededLyrics'
@@ -40,7 +40,7 @@ const PROFILE_SETTINGS_KEYS: ProfileSettingsKeys[] = [
   'createPlaylistFile', 'createAlbumPlaylistFile', 'clearQueueOnClose',
   'createPlaylistFolder', 'createArtistFolder', 'createAlbumFolder',
   'createCDFolder', 'createPlaylistStructure', 'createSinglesStructure',
-  'createShortReleaseFolder',
+  'createShortReleaseFolder', 'topTracksInArtistFolder',
   'playlistFolderTemplate', 'albumFolderTemplate', 'artistFolderTemplate',
   'trackNameTemplate', 'albumTrackTemplate', 'playlistTrackTemplate',
   'saveArtwork', 'embedArtwork', 'saveLyrics', 'syncedLyrics', 'preferSyncedLyrics', 'deleteSupersededLyrics',
