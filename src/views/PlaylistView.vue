@@ -13,6 +13,8 @@ import ErrorState from '../components/ErrorState.vue'
 import ContextMenu from '../components/ContextMenu.vue'
 import { useContextMenu } from '../composables/useContextMenu'
 import { publicLink } from '../utils/sourceLinks'
+import { buildPlaylistCsv, playlistCsvFileName } from '../utils/playlistCsv'
+import { useToastStore } from '../stores/toastStore'
 import type { Playlist, Track } from '../types'
 
 const { t } = useI18n()
@@ -20,6 +22,7 @@ const { t } = useI18n()
 const route = useRoute()
 const favoritesStore = useFavoritesStore()
 const downloadStore = useDownloadStore()
+const toastStore = useToastStore()
 
 const playlist = ref<Playlist | null>(null)
 const tracks = ref<Track[]>([])
@@ -178,6 +181,43 @@ async function refreshPlaylistTags() {
   }
 }
 
+// #188: export the track list to CSV without downloading anything. The page
+// shows at most 2,000 tracks, so the export fetches the whole playlist again.
+// A Favourite tracks playlist reads the user endpoint instead: the playlist
+// endpoint stops at 5,000 and the user one carries the date each was liked.
+const isExportingCsv = ref(false)
+
+async function exportCsv() {
+  if (!playlist.value || isExportingCsv.value) return
+  isExportingCsv.value = true
+  try {
+    const p: any = playlist.value
+    let rows: any[] = tracks.value
+    if (p.source !== 'qobuz') {
+      rows = []
+      if (p.is_loved_track && p.creator?.id) {
+        rows = await deezerAPI.getUserTracks(p.creator.id).catch(() => [])
+      }
+      if (rows.length === 0) rows = await deezerAPI.getPlaylistTracks(p.id, Infinity)
+    }
+    const blob = new Blob([buildPlaylistCsv(rows)], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = playlistCsvFileName(p.title)
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    toastStore.success(t('playlistView.csvExported', { count: rows.length }))
+  } catch (error) {
+    console.error('Failed to export playlist CSV:', error)
+    toastStore.error(t('playlistView.csvFailed'))
+  } finally {
+    isExportingCsv.value = false
+  }
+}
+
 // Context menu
 const { menuState, openMenu, closeMenu, copyToClipboard } = useContextMenu()
 
@@ -204,6 +244,12 @@ const contextMenuItems = computed(() => {
       icon: 'copy',
       action: () => copyToClipboard(playlist.value!.creator?.name || '', t('contextMenu.creator')),
       disabled: !playlist.value!.creator?.name
+    },
+    {
+      label: t('contextMenu.exportCsv'),
+      icon: 'download',
+      action: exportCsv,
+      disabled: isExportingCsv.value || isLoadingTracks.value || tracks.value.length === 0
     }
   ]
 })

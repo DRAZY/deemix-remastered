@@ -856,7 +856,9 @@
     "downloading": "Preuzimanje...",
     "inQueue": "Već u redu",
     "alreadyDownloaded": "Već preuzeto",
-    "loadingTracks": "Učitavanje pjesama..."
+    "loadingTracks": "Učitavanje pjesama...",
+    "csvExported": "Izvezeno {count} pjesama u CSV",
+    "csvFailed": "Popis za reprodukciju nije moguće izvesti"
   },
   "downloadPanel": {
     "downloads": "Preuzimanja",
@@ -1205,7 +1207,8 @@
     "paste": "Zalijepi",
     "pasteLink": "Zalijepi poveznicu",
     "pasteToken": "Zalijepi token",
-    "pasted": "Zalijepljeno"
+    "pasted": "Zalijepljeno",
+    "exportCsv": "Izvezi u CSV"
   },
   "app": {
     "loadingSettings": "Učitavanje postavki...",

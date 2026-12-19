@@ -873,7 +873,9 @@
     "inQueue": "อยู่ในคิวแล้ว",
     "alreadyDownloaded": "ดาวน์โหลดแล้ว",
     "tracksCount": "{count} เพลง, {duration}",
-    "loadingTracks": "กำลังโหลดเพลง..."
+    "loadingTracks": "กำลังโหลดเพลง...",
+    "csvExported": "ส่งออก {count} เพลงเป็น CSV แล้ว",
+    "csvFailed": "ไม่สามารถส่งออกเพลย์ลิสต์ได้"
   },
   "downloadPanel": {
     "downloads": "ดาวน์โหลด",
@@ -1205,7 +1207,8 @@
     "paste": "วาง",
     "pasteLink": "วางลิงก์",
     "pasteToken": "วางโทเคน",
-    "pasted": "วางแล้ว"
+    "pasted": "วางแล้ว",
+    "exportCsv": "ส่งออกเป็น CSV"
   },
   "app": {
     "loadingSettings": "กำลังโหลดการตั้งค่า...",

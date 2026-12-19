@@ -873,7 +873,9 @@
     "inQueue": "Већ у реду",
     "alreadyDownloaded": "Већ преузето",
     "tracksCount": "{count} песама, {duration}",
-    "loadingTracks": "Учитавање песама..."
+    "loadingTracks": "Учитавање песама...",
+    "csvExported": "Извезено {count} песама у CSV",
+    "csvFailed": "Плејлисту није могуће извести"
   },
   "downloadPanel": {
     "downloads": "Преузимања",
@@ -1205,7 +1207,8 @@
     "paste": "Налепи",
     "pasteLink": "Налепи линк",
     "pasteToken": "Налепи токен",
-    "pasted": "Налепљено"
+    "pasted": "Налепљено",
+    "exportCsv": "Извези у CSV"
   },
   "app": {
     "loadingSettings": "Учитавање подешавања...",

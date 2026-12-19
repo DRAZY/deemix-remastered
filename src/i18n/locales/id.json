@@ -1156,7 +1156,8 @@
     "paste": "Tempel",
     "pasteLink": "Tempel Tautan",
     "pasteToken": "Tempel Token",
-    "pasted": "Ditempel"
+    "pasted": "Ditempel",
+    "exportCsv": "Ekspor ke CSV"
   },
   "trackCard": {
     "stop": "Berhenti",
@@ -1186,7 +1187,9 @@
     "inQueue": "Sudah ada di antrean",
     "alreadyDownloaded": "Sudah Diunduh",
     "tracksCount": "{count} lagu, {duration}",
-    "loadingTracks": "Memuat lagu..."
+    "loadingTracks": "Memuat lagu...",
+    "csvExported": "{count} lagu diekspor ke CSV",
+    "csvFailed": "Tidak dapat mengekspor playlist"
   },
   "downloadPanel": {
     "downloads": "Unduhan",

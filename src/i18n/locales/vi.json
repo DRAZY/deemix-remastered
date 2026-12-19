@@ -873,7 +873,9 @@
     "inQueue": "Đã trong hàng đợi",
     "alreadyDownloaded": "Đã tải xuống",
     "tracksCount": "{count} bài hát, {duration}",
-    "loadingTracks": "Đang tải bài hát..."
+    "loadingTracks": "Đang tải bài hát...",
+    "csvExported": "Đã xuất {count} bài hát ra CSV",
+    "csvFailed": "Không thể xuất danh sách phát"
   },
   "downloadPanel": {
     "downloads": "Tải xuống",
@@ -1205,7 +1207,8 @@
     "paste": "Dán",
     "pasteLink": "Dán liên kết",
     "pasteToken": "Dán token",
-    "pasted": "Đã dán"
+    "pasted": "Đã dán",
+    "exportCsv": "Xuất ra CSV"
   },
   "app": {
     "loadingSettings": "Đang tải cài đặt...",

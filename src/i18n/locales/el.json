@@ -856,7 +856,9 @@
     "downloading": "Λήψη...",
     "inQueue": "Ήδη στην ουρά",
     "alreadyDownloaded": "Έχει Ήδη Ληφθεί",
-    "loadingTracks": "Φόρτωση τραγουδιών..."
+    "loadingTracks": "Φόρτωση τραγουδιών...",
+    "csvExported": "Εξήχθησαν {count} κομμάτια σε CSV",
+    "csvFailed": "Δεν ήταν δυνατή η εξαγωγή της λίστας"
   },
   "downloadPanel": {
     "downloads": "Λήψεις",
@@ -1205,7 +1207,8 @@
     "paste": "Επικόλληση",
     "pasteLink": "Επικόλληση Συνδέσμου",
     "pasteToken": "Επικόλληση Token",
-    "pasted": "Επικολλήθηκε"
+    "pasted": "Επικολλήθηκε",
+    "exportCsv": "Εξαγωγή σε CSV"
   },
   "app": {
     "loadingSettings": "Φόρτωση ρυθμίσεων...",

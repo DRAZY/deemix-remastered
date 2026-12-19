@@ -885,7 +885,8 @@
     "paste": "Coller",
     "pasteLink": "Coller le lien",
     "pasteToken": "Coller le jeton",
-    "pasted": "Collé"
+    "pasted": "Collé",
+    "exportCsv": "Exporter en CSV"
   },
   "trackCard": {
     "stop": "Arrêter",
@@ -947,7 +948,9 @@
     "inQueue": "Déjà dans la file d’attente",
     "alreadyDownloaded": "Déjà téléchargée",
     "tracksCount": "{count} titres, {duration}",
-    "loadingTracks": "Chargement des titres..."
+    "loadingTracks": "Chargement des titres...",
+    "csvExported": "{count} titres exportés en CSV",
+    "csvFailed": "Impossible d'exporter la playlist"
   },
   "downloadPanel": {
     "downloads": "Téléchargements",

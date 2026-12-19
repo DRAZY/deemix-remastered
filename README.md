@@ -46,7 +46,8 @@
 - **Genres:** a dual-service genre browser with full Qobuz catalogs per genre plus Deezer editorial picks and charts
 - **Album & Playlist Views:** track listings with metadata, selective downloads, and audio previews
 - **Link Analyzer:** paste one Deezer, Spotify, or Qobuz URL, or a whole list of them, to view details and download directly
-- **Favorites Import:** pull your liked tracks, albums, artists, and playlists from Deezer
+- **Favorites Import:** pull your liked tracks, albums, artists, and playlists from Deezer, sorted newest or oldest by the date you liked them, or by name, artist or album
+- **Playlist to CSV:** right-click a playlist header to save its track list (position, IDs, ISRC, date added) as a CSV, without downloading anything
 
 ### Downloading
 

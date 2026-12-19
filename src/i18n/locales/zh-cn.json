@@ -856,7 +856,9 @@
     "downloading": "下载中...",
     "inQueue": "已在队列中",
     "alreadyDownloaded": "已下载",
-    "loadingTracks": "正在加载歌曲..."
+    "loadingTracks": "正在加载歌曲...",
+    "csvExported": "已将 {count} 首曲目导出为 CSV",
+    "csvFailed": "无法导出播放列表"
   },
   "downloadPanel": {
     "downloads": "下载",
@@ -1205,7 +1207,8 @@
     "paste": "粘贴",
     "pasteLink": "粘贴链接",
     "pasteToken": "粘贴令牌",
-    "pasted": "已粘贴"
+    "pasted": "已粘贴",
+    "exportCsv": "导出为 CSV"
   },
   "app": {
     "loadingSettings": "正在加载设置...",

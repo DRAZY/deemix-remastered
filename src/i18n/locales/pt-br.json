@@ -856,7 +856,9 @@
     "downloading": "Baixando...",
     "inQueue": "Já está na fila",
     "alreadyDownloaded": "Já baixado",
-    "loadingTracks": "Carregando faixas..."
+    "loadingTracks": "Carregando faixas...",
+    "csvExported": "{count} faixas exportadas para CSV",
+    "csvFailed": "Não foi possível exportar a playlist"
   },
   "downloadPanel": {
     "downloads": "Downloads",
@@ -1205,7 +1207,8 @@
     "paste": "Colar",
     "pasteLink": "Colar link",
     "pasteToken": "Colar token",
-    "pasted": "Colado"
+    "pasted": "Colado",
+    "exportCsv": "Exportar para CSV"
   },
   "app": {
     "loadingSettings": "Carregando configurações...",

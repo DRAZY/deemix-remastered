@@ -856,7 +856,9 @@
     "downloading": "다운로드 중...",
     "inQueue": "이미 대기열에 있음",
     "alreadyDownloaded": "이미 다운로드됨",
-    "loadingTracks": "트랙 로딩 중..."
+    "loadingTracks": "트랙 로딩 중...",
+    "csvExported": "{count}곡을 CSV로 내보냈습니다",
+    "csvFailed": "플레이리스트를 내보낼 수 없습니다"
   },
   "downloadPanel": {
     "downloads": "다운로드",
@@ -1205,7 +1207,8 @@
     "paste": "붙여넣기",
     "pasteLink": "링크 붙여넣기",
     "pasteToken": "토큰 붙여넣기",
-    "pasted": "붙여넣음"
+    "pasted": "붙여넣음",
+    "exportCsv": "CSV로 내보내기"
   },
   "app": {
     "loadingSettings": "설정 불러오는 중...",

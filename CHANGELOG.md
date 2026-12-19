@@ -13,6 +13,7 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 ### Added
 - **Keep an artist's top tracks in one folder.** Download Top Tracks files each song under the artist who owns its album, so one click could create a dozen folders. A new setting under the folder options puts them all in the folder of the artist whose page you're on. Off by default, and tags are not changed (requested by @adoniasalmeida on #194).
 - **Sort Favorites by when you liked them.** "Date Added" sorted by the order the app imported things, so songs liked later sat at the bottom. Favorites now sort newest or oldest first by the date you liked each one on Deezer, and by artist or album too (requested by @Angeldead2105 on #196).
+- **Export a playlist to CSV.** Right-click a playlist's header and choose Export to CSV to save its track list without downloading anything: position, track ID, title, artist, album, length, ISRC, date added and link, in playlist order with duplicates kept. A Favourite tracks list exports in full, past the 5,000 the playlist view can reach, with the date each song was liked (requested by @GravuTrad on #188).
 
 ### Fixed
 - **Retag finds Qobuz matches again.** Since 2.6.0, a file Deezer couldn't match was always reported as having no Qobuz match either, even with Qobuz connected.

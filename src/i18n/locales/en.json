@@ -885,7 +885,8 @@
     "paste": "Paste",
     "pasteLink": "Paste Link",
     "pasteToken": "Paste Token",
-    "pasted": "Pasted"
+    "pasted": "Pasted",
+    "exportCsv": "Export to CSV"
   },
   "trackCard": {
     "stop": "Stop",
@@ -947,7 +948,9 @@
     "inQueue": "Already in queue",
     "alreadyDownloaded": "Already Downloaded",
     "tracksCount": "{count} tracks, {duration}",
-    "loadingTracks": "Loading tracks..."
+    "loadingTracks": "Loading tracks...",
+    "csvExported": "Exported {count} tracks to CSV",
+    "csvFailed": "Couldn't export the playlist"
   },
   "downloadPanel": {
     "downloads": "Downloads",

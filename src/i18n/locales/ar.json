@@ -856,7 +856,9 @@
     "downloading": "جارٍ التنزيل...",
     "inQueue": "موجود بالفعل في قائمة الانتظار",
     "alreadyDownloaded": "تم تنزيله بالفعل",
-    "loadingTracks": "جارٍ تحميل المقاطع..."
+    "loadingTracks": "جارٍ تحميل المقاطع...",
+    "csvExported": "تم تصدير {count} مقطع إلى CSV",
+    "csvFailed": "تعذّر تصدير قائمة التشغيل"
   },
   "downloadPanel": {
     "downloads": "التنزيلات",
@@ -1205,7 +1207,8 @@
     "paste": "لصق",
     "pasteLink": "لصق الرابط",
     "pasteToken": "لصق الرمز",
-    "pasted": "تم اللصق"
+    "pasted": "تم اللصق",
+    "exportCsv": "تصدير إلى CSV"
   },
   "app": {
     "loadingSettings": "جارٍ تحميل الإعدادات...",

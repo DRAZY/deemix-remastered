@@ -856,7 +856,9 @@
     "downloading": "Pobieranie...",
     "inQueue": "Już w kolejce",
     "alreadyDownloaded": "Już pobrano",
-    "loadingTracks": "Wczytywanie utworów..."
+    "loadingTracks": "Wczytywanie utworów...",
+    "csvExported": "Wyeksportowano {count} utworów do CSV",
+    "csvFailed": "Nie udało się wyeksportować playlisty"
   },
   "downloadPanel": {
     "downloads": "Pobieranie",
@@ -1205,7 +1207,8 @@
     "paste": "Wklej",
     "pasteLink": "Wklej link",
     "pasteToken": "Wklej token",
-    "pasted": "Wklejono"
+    "pasted": "Wklejono",
+    "exportCsv": "Eksportuj do CSV"
   },
   "app": {
     "loadingSettings": "Ładowanie ustawień...",

@@ -1156,7 +1156,8 @@
     "paste": "Вставить",
     "pasteLink": "Вставить ссылку",
     "pasteToken": "Вставить токен",
-    "pasted": "Вставлено"
+    "pasted": "Вставлено",
+    "exportCsv": "Экспорт в CSV"
   },
   "trackCard": {
     "stop": "Стоп",
@@ -1186,7 +1187,9 @@
     "inQueue": "Уже в очереди",
     "alreadyDownloaded": "Уже загружено",
     "tracksCount": "{count} треков, {duration}",
-    "loadingTracks": "Загрузка треков..."
+    "loadingTracks": "Загрузка треков...",
+    "csvExported": "Экспортировано треков в CSV: {count}",
+    "csvFailed": "Не удалось экспортировать плейлист"
   },
   "downloadPanel": {
     "downloads": "Загрузки",

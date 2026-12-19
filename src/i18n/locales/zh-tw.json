@@ -873,7 +873,9 @@
     "inQueue": "已在佇列中",
     "alreadyDownloaded": "已下載",
     "tracksCount": "{count} 首曲目，{duration}",
-    "loadingTracks": "載入曲目中..."
+    "loadingTracks": "載入曲目中...",
+    "csvExported": "已將 {count} 首曲目匯出為 CSV",
+    "csvFailed": "無法匯出播放清單"
   },
   "downloadPanel": {
     "downloads": "下載",
@@ -1205,7 +1207,8 @@
     "paste": "貼上",
     "pasteLink": "貼上連結",
     "pasteToken": "貼上權杖",
-    "pasted": "已貼上"
+    "pasted": "已貼上",
+    "exportCsv": "匯出為 CSV"
   },
   "app": {
     "loadingSettings": "正在載入設定...",

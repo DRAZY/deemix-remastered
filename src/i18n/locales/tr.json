@@ -856,7 +856,9 @@
     "downloading": "İndiriliyor...",
     "inQueue": "Zaten kuyrukta",
     "alreadyDownloaded": "Zaten İndirildi",
-    "loadingTracks": "Şarkılar yükleniyor..."
+    "loadingTracks": "Şarkılar yükleniyor...",
+    "csvExported": "{count} parça CSV'ye aktarıldı",
+    "csvFailed": "Çalma listesi dışa aktarılamadı"
   },
   "downloadPanel": {
     "downloads": "İndirmeler",
@@ -1205,7 +1207,8 @@
     "paste": "Yapıştır",
     "pasteLink": "Bağlantıyı Yapıştır",
     "pasteToken": "Token'ı Yapıştır",
-    "pasted": "Yapıştırıldı"
+    "pasted": "Yapıştırıldı",
+    "exportCsv": "CSV'ye aktar"
   },
   "app": {
     "loadingSettings": "Ayarlar yükleniyor...",
