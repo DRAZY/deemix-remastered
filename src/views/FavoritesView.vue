@@ -15,6 +15,7 @@ import ArtistCard from '../components/ArtistCard.vue'
 import EmptyState from '../components/EmptyState.vue'
 import type { Playlist, Artist, Album, Track } from '../types'
 import { sortFavorites, readFavoritesSort, type FavoritesSort } from '../utils/favoritesSort'
+import { saveCsvFile } from '../utils/playlistCsv'
 
 const { t } = useI18n()
 const favoritesStore = useFavoritesStore()
@@ -50,6 +51,17 @@ const sortedTracks = computed(() => sortFavorites<Track>(entriesOf('track'), sor
 const sortedAlbums = computed(() => sortFavorites<Album>(entriesOf('album'), sortOrder.value))
 const sortedArtists = computed(() => sortFavorites<Artist>(entriesOf('artist'), sortOrder.value))
 const sortedPlaylists = computed(() => sortFavorites<Playlist>(entriesOf('playlist'), sortOrder.value))
+
+// #188: liked songs to CSV, in the order the list is sorted on screen.
+function exportTracksCsv() {
+  try {
+    saveCsvFile(sortedTracks.value, t('favorites.tracks'))
+    toastStore.success(t('playlistView.csvExported', { count: sortedTracks.value.length }))
+  } catch (error) {
+    console.error('Failed to export favourites CSV:', error)
+    toastStore.error(t('playlistView.csvFailed'))
+  }
+}
 
 const tabs = computed(() => [
   { id: 'tracks', label: t('favorites.tracks'), count: () => favoritesStore.favoriteTracks.length, loading: () => favoritesStore.importingSections.track },
@@ -544,6 +556,16 @@ async function importFromDeezer() {
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
           </svg>
           {{ isDownloading ? t('downloads.status.downloading') : t('favorites.downloadAllOf', { type: t('common.' + activeTab) }) }}
+        </button>
+        <button
+          v-if="activeTab === 'tracks' && sortedTracks.length > 0"
+          @click="exportTracksCsv"
+          class="flex items-center gap-2 px-4 py-2 font-mono text-[10.5px] tracking-[0.1em] uppercase border bg-white/[0.04] text-foreground-muted border-white/[0.12] hover:text-foreground hover:bg-white/[0.08] transition-colors"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          {{ t('contextMenu.exportCsv') }}
         </button>
         <button
           v-if="activeTab === 'playlists' && favoritesStore.favoritePlaylists.length > 0"

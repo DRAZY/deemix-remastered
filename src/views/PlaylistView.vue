@@ -13,7 +13,7 @@ import ErrorState from '../components/ErrorState.vue'
 import ContextMenu from '../components/ContextMenu.vue'
 import { useContextMenu } from '../composables/useContextMenu'
 import { publicLink } from '../utils/sourceLinks'
-import { buildPlaylistCsv, playlistCsvFileName } from '../utils/playlistCsv'
+import { saveCsvFile } from '../utils/playlistCsv'
 import { useToastStore } from '../stores/toastStore'
 import type { Playlist, Track } from '../types'
 
@@ -200,15 +200,7 @@ async function exportCsv() {
       }
       if (rows.length === 0) rows = await deezerAPI.getPlaylistTracks(p.id, Infinity)
     }
-    const blob = new Blob([buildPlaylistCsv(rows)], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = playlistCsvFileName(p.title)
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    saveCsvFile(rows, p.title)
     toastStore.success(t('playlistView.csvExported', { count: rows.length }))
   } catch (error) {
     console.error('Failed to export playlist CSV:', error)

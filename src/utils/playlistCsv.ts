@@ -56,3 +56,16 @@ export function playlistCsvFileName(title: string | undefined): string {
     .slice(0, 120)
   return `${base || 'playlist'}.csv`
 }
+
+/** Hands the CSV to the browser download path; Electron asks where to save it. */
+export function saveCsvFile(tracks: any[], title: string | undefined): void {
+  const blob = new Blob([buildPlaylistCsv(tracks)], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = playlistCsvFileName(title)
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
