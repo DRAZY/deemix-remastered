@@ -6,7 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Entries use a compact format, short bullets, one line each. Full per-version detail and release notes live on the [GitHub Releases page](https://github.com/DRAZY/deemix-remastered/releases).
 
-> **Releasing:** add entries under `## [Unreleased]
+> **Releasing:** add entries under `## [Unreleased]` as you work. At release time, rename that heading to `## [X.Y.Z] - <date>` (the hyphen matters, the About page parser keys on it), add a fresh empty `## [Unreleased]` above it, then run `scripts/release-notes.sh X.Y.Z` to emit that version's notes for `gh release create --notes-file`.
+
+## [Unreleased]
+
+## [2.6.9] - 2026-12-25
+
+### Security
+- **Web pages can no longer control the app.** While Deemix was running, a website open in your browser could send it commands, such as pausing the queue, and read its settings. The app's local server now only answers the app's own window. Your saved Deezer and Qobuz logins were never exposed (reported by @radialmonster).
+- **Browser logins no longer leave a copy of your Deezer token on disk.** Logging in through the Deezer or Qobuz window kept an unencrypted copy of the login in that window's cookies, even after logging out. Login windows now keep nothing on disk, and the copies older versions left are deleted the first time 2.6.9 starts. The app's own saved login was always encrypted and is unchanged (reported by @radialmonster).
+
+### Fixed
+- **Portable Windows updates install and restart.** From 2.6.6 to 2.6.8 the portable version downloaded an update and then said it could not be installed. It now closes, swaps in the new version and starts it again. Because the fix is in the new version, portable users on 2.6.8 or older need to download 2.6.9 by hand once; updates after that install themselves.
+- **Portable updates download at full speed.** The in-app download of the Windows portable took more than half an hour on some machines; on the same laptop it now takes seconds.
+- **A failed single track always says why.** A single track that failed could show FAILED with no reason under it, and the download history lost the reason too. The reason now shows on the row and stays in history, and a failure with no reason from the server still reads "Download failed" (reported by @alex5908 in Discussions #105).
+- **FLAC tags are written safely.** Tagging a FLAC rewrote the file in place, so a crash or sleep at that moment could damage the track. Tags are now written to a temporary copy that replaces the file only when complete, as MP3s and covers already were.
 
 ## [2.6.8] - 2026-12-18
 
