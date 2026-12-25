@@ -867,7 +867,7 @@ export class Downloader extends EventEmitter {
         const progress = this.activeDownloads.get(next.id)
         if (progress) {
           progress.status = 'error'
-          progress.error = error.message
+          progress.error = error?.message || String(error)
 
           // Create detailed error information
           progress.errorDetails = this.createErrorDetails(error.message, {
@@ -1149,7 +1149,7 @@ export class Downloader extends EventEmitter {
       }
       console.error(`[Downloader] Qobuz download error for ${downloadId}:`, error.message)
       progress.status = 'error'
-      progress.error = error.message
+      progress.error = error?.message || String(error)
       this.emit('error', progress)
       // This catch swallows the error (the queue wrapper's error path never
       // runs for Qobuz), so mirror its bookkeeping here: keep the M3U tracker

@@ -1,11 +1,14 @@
 import { app, autoUpdater as nativeUpdater, BrowserWindow, powerMonitor, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
-import { execFile } from 'child_process'
+import { execFile, spawn } from 'child_process'
 import { createHash } from 'crypto'
-import { createWriteStream, existsSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'fs'
+import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'fs'
 import { dirname, join, resolve } from 'path'
 import { promisify } from 'util'
-import { installMode, isDeveloperIdSigned, newer, parkedExePath, portableAsset, verifyDigest, type InstallMode, type ManualReason, type ReleaseAsset } from './updatePlan'
+import {
+  installMode, isDeveloperIdSigned, newer, parkedExePath, portableApplyCommandLine, PORTABLE_APPLY_FILE, PORTABLE_APPLY_SCRIPT, PORTABLE_UPDATE_DIR,
+  portableAsset, portableOutcome, portableOutcomeMessage, verifyDigest, type InstallMode, type ManualReason, type ReleaseAsset
+} from './updatePlan'
 
 /**
  * App updates, from GitHub Releases. A check 15 s after launch, then on the schedule the user picked in Settings,
@@ -244,8 +247,10 @@ async function downloadPortable(): Promise<void> {
   const exe = portableExe as string
   const asset = portableAsset(latestAssets, process.arch)
   if (!asset) throw new Error('the release has no portable build for this machine')
-  const staging = join(dirname(exe), `.${asset.name}.download`)
-  rmSync(staging, { force: true })
+  const work = join(dirname(exe), PORTABLE_UPDATE_DIR)
+  rmSync(work, { recursive: true, force: true })
+  mkdirSync(work, { recursive: true })
+  const staging = join(work, `${asset.name}.download`)
   console.log(`[Update] portable: downloading ${asset.name}`)
   const res = await fetch(asset.browser_download_url, { headers: { 'User-Agent': `DeemixRemastered/${app.getVersion()}` }, redirect: 'follow' })
   if (!res.ok || !res.body) throw new Error(`download ${res.status} for ${asset.name}`)
@@ -270,49 +275,88 @@ async function downloadPortable(): Promise<void> {
     console.log(`[Update] portable: ${asset.name} verified, sha256 ${sha}`)
   } catch (e) {
     out.destroy()
-    rmSync(staging, { force: true })
+    rmSync(work, { recursive: true, force: true })
     throw e
   }
-  pendingRestart = () => swapPortableAndRelaunch(exe, staging)
+  writeFileSync(join(work, 'version'), status.latest ?? '')
+  pendingRestart = () => applyPortableAndRelaunch(exe, work, staging)
   downloaded(status.latest ?? '')
 }
 
-function swapPortableAndRelaunch(exe: string, staging: string): void {
-  const parked = parkedExePath(exe)
-  try {
-    rmSync(parked, { force: true })
-    renameSync(exe, parked) // Windows lets a running exe be renamed, not overwritten
-    try {
-      renameSync(staging, exe)
-    } catch (e) {
-      renameSync(parked, exe) // put the working exe back
-      throw e
-    }
-  } catch (e) {
+/**
+ * Hands the swap to PORTABLE_APPLY_SCRIPT and quits. The portable exe cannot be renamed while its launcher waits for
+ * Deemix to close, so the script retries after everything has closed, then starts the new exe (see updatePlan.ts).
+ */
+function applyPortableAndRelaunch(exe: string, work: string, staged: string): void {
+  const log = join(work, 'apply.log')
+  const cmdExe = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe')
+  let settled = false
+  const failed = (e: Error) => {
+    if (settled) return
+    settled = true
     pendingRestart = undefined
-    rmSync(staging, { force: true })
-    failInPlace(e as Error)
-    return
+    rmSync(work, { recursive: true, force: true })
+    failInPlace(e)
   }
-  console.log(`[Update] portable: ${exe} replaced; relaunching`)
-  app.relaunch({ execPath: exe })
-  app.quit()
+  pendingRestart = () => {} // a second click must not start a second script
+  try {
+    writeFileSync(join(work, PORTABLE_APPLY_FILE), PORTABLE_APPLY_SCRIPT)
+    const launcher = spawn(cmdExe, [portableApplyCommandLine(cmdExe, staged, exe, log)], {
+      stdio: 'ignore',
+      windowsHide: true,
+      windowsVerbatimArguments: true,
+      cwd: work
+    })
+    launcher.on('error', failed)
+    // Windows ends the launcher together with Deemix, so Deemix stays until the launcher has started the script.
+    launcher.on('exit', (code) => {
+      if (code !== 0) return failed(new Error(`could not start the update script (cmd exited ${code ?? '?'})`))
+      if (settled) return
+      settled = true
+      console.log(`[Update] portable: swapping in ${staged} once Deemix exits, then relaunching`)
+      app.quit()
+    })
+  } catch (e) {
+    failed(e as Error)
+  }
 }
 
-/** Portable build: delete the exe parked by the last self-update. */
+/**
+ * Portable build, at start: report how the last swap went (a failure is shown in the update dialog once the window
+ * is up), then delete the parked exe and the working folder. The old launcher and the script can hold their files
+ * for a few seconds after the relaunch, so deletion retries.
+ */
 export function cleanupPortableUpdate(): void {
   if (!portableExe) return
-  const parked = parkedExePath(portableExe)
-  const attempt = (left: number) => {
-    if (!existsSync(parked)) return
+  const work = join(dirname(portableExe), PORTABLE_UPDATE_DIR)
+  const log = join(work, 'apply.log')
+  if (existsSync(join(work, PORTABLE_APPLY_FILE))) {
     try {
-      rmSync(parked, { force: true })
+      const text = existsSync(log) ? readFileSync(log, 'utf8').trim() : ''
+      const outcome = portableOutcome(text)
+      console.log(`[Update] portable: last update ${outcome} (${text || 'no log'}); running ${app.getVersion()}`)
+      if (outcome !== 'applied') {
+        const versionFile = join(work, 'version')
+        const version = existsSync(versionFile) ? readFileSync(versionFile, 'utf8').trim() : ''
+        setTimeout(() => {
+          set({ latest: version || undefined })
+          failInPlace(new Error(portableOutcomeMessage(outcome)))
+        }, 5000)
+      }
     } catch {
-      // the old launcher can hold its file for a few seconds after the relaunch
-      if (left > 0) setTimeout(() => attempt(left - 1), 10_000)
+      /* the log is informational */
     }
   }
-  attempt(6)
+  const removeLater = (path: string, recursive: boolean, left: number) => {
+    if (!existsSync(path)) return
+    try {
+      rmSync(path, { recursive, force: true })
+    } catch {
+      if (left > 0) setTimeout(() => removeLater(path, recursive, left - 1), 10_000)
+    }
+  }
+  removeLater(parkedExePath(portableExe), false, 6)
+  removeLater(work, true, 6)
 }
 
 /**

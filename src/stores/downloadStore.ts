@@ -1283,6 +1283,21 @@ export const useDownloadStore = defineStore('downloads', () => {
       item.progress = serverItem.progress
       changed = true
     }
+    // Copy the reason before the status: a failure is written to history the moment the status flips, and the
+    // history entry has to carry it (MyLife #18).
+    if (serverItem.error && item.error !== serverItem.error) {
+      item.error = serverItem.error
+      changed = true
+    }
+    if (serverItem.errorDetails && item.errorDetails !== serverItem.errorDetails) {
+      item.errorDetails = serverItem.errorDetails
+      changed = true
+    }
+    // A failure the server sent no reason for still gets a reason line, as album rows do.
+    if (serverItem.status === 'error' && !item.error) {
+      item.error = i18n.global.t('downloads.downloadFailed')
+      changed = true
+    }
     if (item.status !== serverItem.status) {
       const previousStatus = item.status
       item.status = serverItem.status
@@ -1304,14 +1319,6 @@ export const useDownloadStore = defineStore('downloads', () => {
           recordHistory(item)
         }
       }
-    }
-    if (serverItem.error && item.error !== serverItem.error) {
-      item.error = serverItem.error
-      changed = true
-    }
-    if (serverItem.errorDetails && item.errorDetails !== serverItem.errorDetails) {
-      item.errorDetails = serverItem.errorDetails
-      changed = true
     }
     // Capture download speed and bytes (if server provides them)
     if (typeof serverItem.speed === 'number' && item.speed !== serverItem.speed) {
