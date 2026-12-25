@@ -129,13 +129,15 @@ export async function fetchDeezerPublicJson<T = any>(
 }
 
 // Convenience: follow Deezer's `next` pagination, accumulating `.data`.
+// Stops after the page that reaches `maxItems`; rejects if any page fails.
 export async function fetchDeezerPublicPaginated<T = any>(
   firstUrl: string,
-  label?: string
+  label?: string,
+  maxItems = Infinity
 ): Promise<T[]> {
   const items: T[] = []
   let url: string | null = firstUrl
-  while (url) {
+  while (url && items.length < maxItems) {
     const page: any = await fetchDeezerPublicJson<any>(url, { label })
     for (const item of page.data || []) items.push(item)
     url = page.next || null
