@@ -30,6 +30,10 @@ function loginErrorMessage(data: { error?: string; code?: string }, fallback: st
   return data.error || fallback
 }
 
+/** First wait before trying a saved login again after it failed without being rejected; doubles up to the maximum. */
+export const LOGIN_RETRY_MS = 30_000
+const LOGIN_RETRY_MAX_MS = 5 * 60_000
+
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<DeezerUser | null>(null)
   const isAuthenticated = ref(false)
@@ -80,12 +84,28 @@ export const useAuthStore = defineStore('auth', () => {
 
     if (savedArl) {
       console.log('[AuthStore] Auto-logging in with saved ARL...')
-      await login(savedArl, true)
+      if (!(await login(savedArl, true))) retrySavedLogin(savedArl)
     } else {
       console.log('[AuthStore] No saved ARL, checking auth status...')
       // Check current auth status
       await checkAuthStatus()
     }
+  }
+
+  /**
+   * Deezer couldn't be reached at startup (offline, slow, rate limited): keep trying the saved ARL in the background.
+   * Stops once logged in, or when the saved ARL is gone or replaced (rejected, logged out, being edited in Settings).
+   */
+  function retrySavedLogin(savedArl: string, delay = LOGIN_RETRY_MS) {
+    const settingsStore = useSettingsStore()
+    const stop = () => isAuthenticated.value || settingsStore.settings.arl !== savedArl
+    if (stop()) return
+    setTimeout(async () => {
+      if (stop()) return
+      // Another login is running: leave it alone and look again later.
+      if (!isLoading.value && (await login(savedArl, true))) return
+      retrySavedLogin(savedArl, Math.min(delay * 2, LOGIN_RETRY_MAX_MS))
+    }, delay)
   }
 
   /**
@@ -104,7 +124,7 @@ export const useAuthStore = defineStore('auth', () => {
    * Handle authentication expiration
    * This is called when the backend detects that the ARL token has expired
    */
-  async function handleAuthExpired(reason: string) {
+  function handleAuthExpired(reason: string) {
     console.log('[AuthStore] Handling auth expiration:', reason)
 
     // Set the expiration state
@@ -115,9 +135,8 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated.value = false
     user.value = null
 
-    // Clear stored ARL
-    const settingsStore = useSettingsStore()
-    await settingsStore.setArl('')
+    // The saved ARL stays: the backend also reports expiry when Deezer answers oddly (rate limits, a missing license
+    // token). If it really is dead, the next login with it is rejected and login() removes it.
 
     // Set a user-friendly error message
     error.value = i18n.global.t('login.sessionExpired')
@@ -190,7 +209,7 @@ export const useAuthStore = defineStore('auth', () => {
       }
 
       if (!response.ok) {
-        throw new Error(loginErrorMessage(data, 'Login failed'))
+        throw Object.assign(new Error(loginErrorMessage(data, 'Login failed')), { code: data.code })
       }
 
       if (data.success && data.user) {
@@ -222,8 +241,11 @@ export const useAuthStore = defineStore('auth', () => {
       }
       isAuthenticated.value = false
       user.value = null
+      // Only forget the saved ARL when Deezer refused it. A timeout or no connection says nothing about it.
       const settingsStore = useSettingsStore()
-      await settingsStore.setArl('')
+      if (e.code === 'ARL_REJECTED' && settingsStore.settings.arl === arl) {
+        await settingsStore.setArl('')
+      }
       return false
     } finally {
       isLoading.value = false
@@ -292,8 +314,6 @@ export const useAuthStore = defineStore('auth', () => {
       error.value = e.message || i18n.global.t('login.loginFailed')
       isAuthenticated.value = false
       user.value = null
-      const settingsStore = useSettingsStore()
-      await settingsStore.setArl('')
       return false
     } finally {
       isLoading.value = false

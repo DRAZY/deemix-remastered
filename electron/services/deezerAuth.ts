@@ -484,7 +484,8 @@ export class DeezerAuth extends EventEmitter {
 
       if (userData.results.USER?.USER_ID === 0 || !userData.results.USER?.USER_ID) {
         console.log('[DeezerAuth] USER_ID is 0 or missing - ARL invalid or expired')
-        throw new Error('Invalid or expired ARL token')
+        // The code tells the renderer that Deezer refused this ARL, as opposed to not being reachable.
+        throw Object.assign(new Error('Invalid or expired ARL token'), { code: 'ARL_REJECTED' })
       }
 
       const user = userData.results.USER
