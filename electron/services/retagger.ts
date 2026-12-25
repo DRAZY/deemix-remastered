@@ -733,28 +733,43 @@ function norm(s: string): string {
   return s.toLowerCase().replace(/\s+/g, ' ').trim()
 }
 
+/** Files directly in this folder that have an ISRC, scanned once per run. */
+const folderFilesCache = new Map<string, Promise<ScannedFile[]>>()
+function folderFiles(folder: string): Promise<ScannedFile[]> {
+  let p = folderFilesCache.get(folder)
+  if (!p) {
+    p = scanFolder(folder).then(files => files.filter(f => f.isrc && path.dirname(f.path) === folder))
+    folderFilesCache.set(folder, p)
+    p.finally(() => setTimeout(() => folderFilesCache.delete(folder), 120000))
+  }
+  return p
+}
+
 /**
- * Determine the ONE Deezer album an album-folder belongs to, and map each file's
+ * The album a file is matched against: the one most files in its own folder
+ * carry, or the file's own album tag when the folder holds a mix.
+ */
+function albumToMatch(files: ScannedFile[], ownAlbum: string): string {
+  const counts = new Map<string, number>()
+  for (const f of files) if (f.album) counts.set(norm(f.album), (counts.get(norm(f.album)) || 0) + 1)
+  for (const [album, count] of counts) if (count > files.length / 2) return album
+  return norm(ownAlbum)
+}
+
+/**
+ * Find the Deezer album `targetAlbum` a folder's files belong to, and map each file's
  * ISRC to that album's track ids. This defeats the ISRC→single ambiguity: tracks
  * pre-released as singles resolve (via /track/isrc) to the single, but they ARE
  * present in the real album's tracklist at their correct positions.
  */
-async function resolveFolderAlbum(folder: string): Promise<FolderAlbumContext> {
-  let p = folderAlbumCache.get(folder)
+async function resolveFolderAlbum(folder: string, targetAlbum: string): Promise<FolderAlbumContext> {
+  const key = `${folder}\n${targetAlbum}`
+  let p = folderAlbumCache.get(key)
   if (p) return p
   p = (async (): Promise<FolderAlbumContext> => {
     const empty: FolderAlbumContext = { isrcToTrackId: new Map() }
-    const files = await scanFolder(folder) // one scan per folder (cache miss only)
-    const matched = files.filter(f => f.isrc)
-    if (matched.length === 0) return empty
-
-    // Dominant existing ALBUM tag = the album we're trying to match.
-    const counts = new Map<string, number>()
-    for (const f of matched) if (f.album) counts.set(norm(f.album), (counts.get(norm(f.album)) || 0) + 1)
-    let targetAlbum = ''
-    let best = 0
-    for (const [a, c] of counts) if (c > best) { best = c; targetAlbum = a }
     if (!targetAlbum) return empty
+    const matched = (await folderFiles(folder)).filter(f => norm(f.album) === targetAlbum)
 
     // Find the real album id: the first track whose ISRC resolves to an album
     // whose title matches the dominant ALBUM tag (album-exclusive tracks do this;
@@ -780,27 +795,28 @@ async function resolveFolderAlbum(folder: string): Promise<FolderAlbumContext> {
     } catch { /* partial map still useful */ }
     return { isrcToTrackId }
   })()
-  folderAlbumCache.set(folder, p)
-  p.finally(() => setTimeout(() => folderAlbumCache.delete(folder), 120000))
+  folderAlbumCache.set(key, p)
+  p.finally(() => setTimeout(() => folderAlbumCache.delete(key), 120000))
   return p
 }
 
 /**
- * Album-aware retag: resolve the file against the folder's authoritative album
+ * Album-aware retag: resolve the file against its own folder's authoritative album
  * (correct track position/total/UPC for every track), falling back to per-file
  * ISRC lookup when the file isn't part of that album or no album was determined.
  */
-export async function retagFileInFolder(filePath: string, folder: string, fields: RetagFields, dryRun: boolean): Promise<RetagResult> {
+export async function retagFileInFolder(filePath: string, fields: RetagFields, dryRun: boolean): Promise<RetagResult> {
   const fmt = formatOf(filePath)
   if (!fmt) return { path: filePath, status: 'skipped', changes: [], reason: 'unsupported format' }
 
-  let tags: { isrc: string | null }
+  let tags: { isrc: string | null; album: string }
   try { tags = await readTags(filePath) } catch { return { path: filePath, status: 'failed', changes: [], error: 'could not read file tags' } }
   if (!tags.isrc) return { path: filePath, status: 'skipped', changes: [], reason: 'no ISRC in file' }
 
   let meta: ResolvedMeta | null = null
   try {
-    const ctx = await resolveFolderAlbum(folder)
+    const folder = path.dirname(filePath)
+    const ctx = await resolveFolderAlbum(folder, albumToMatch(await folderFiles(folder), tags.album))
     const albumTrackId = ctx.isrcToTrackId.get(tags.isrc)
     meta = albumTrackId ? await resolveTrackById(albumTrackId) : await resolveByIsrc(tags.isrc)
   } catch (e: any) {

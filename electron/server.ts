@@ -3351,10 +3351,10 @@ export class DeemixServer extends EventEmitter {
         this.sendJSON(res, { error: 'path is required' }, 400)
         return
       }
-      // Album-aware when a folder is supplied (resolves the whole folder against
-      // its one authoritative Deezer album); per-file ISRC lookup otherwise.
+      // Album-aware when a folder is supplied (matches the file against the album
+      // of the folder it is in); per-file ISRC lookup otherwise.
       const result = folder && typeof folder === 'string'
-        ? await retagFileInFolder(filePath, folder, (fields || {}) as RetagFields, dryRun === true)
+        ? await retagFileInFolder(filePath, (fields || {}) as RetagFields, dryRun === true)
         : await retagFile(filePath, (fields || {}) as RetagFields, dryRun === true)
       this.sendJSON(res, result)
     } catch (error: any) {
