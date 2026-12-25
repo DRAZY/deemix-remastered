@@ -180,7 +180,9 @@ export const useProfileStore = defineStore('profiles', () => {
     if (!profile) return false
     const settingsStore = useSettingsStore()
     const currentProfileSettings = extractProfileSettings(settingsStore.settings)
-    return JSON.stringify(currentProfileSettings) !== JSON.stringify(profile.settings)
+    // A profile without a download folder leaves the current one in place.
+    const downloadPath = profile.settings.downloadPath || currentProfileSettings.downloadPath
+    return JSON.stringify(currentProfileSettings) !== JSON.stringify({ ...profile.settings, downloadPath })
   })
 
   async function loadProfiles() {
@@ -224,11 +226,7 @@ export const useProfileStore = defineStore('profiles', () => {
 
     const settingsStore = useSettingsStore()
     const merged = deepMerge(settingsStore.settings, profile.settings as Partial<Settings>)
-    // Preserve credentials and personal prefs
-    merged.arl = settingsStore.settings.arl
-    merged.spotifyClientId = settingsStore.settings.spotifyClientId
-    merged.spotifyClientSecret = settingsStore.settings.spotifyClientSecret
-    merged.spotifyUsername = settingsStore.settings.spotifyUsername
+    // Personal prefs are not part of a profile; replaceSettings keeps the logins
     merged.theme = settingsStore.settings.theme
     merged.colorTheme = settingsStore.settings.colorTheme
     merged.language = settingsStore.settings.language
@@ -236,9 +234,8 @@ export const useProfileStore = defineStore('profiles', () => {
     merged.previewVolume = settingsStore.settings.previewVolume
     merged.updateCheckEvery = settingsStore.settings.updateCheckEvery
 
-    settingsStore.settings = merged
+    settingsStore.replaceSettings(merged)
     activeProfileId.value = id
-    settingsStore.saveSettings()
     saveProfiles()
   }
 
