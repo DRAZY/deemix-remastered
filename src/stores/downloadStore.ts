@@ -372,13 +372,11 @@ export const useDownloadStore = defineStore('downloads', () => {
         // to resume except deleting and re-adding the link (issue #81). Flip it
         // to `error` so the existing per-item retry control appears and
         // retryDownload()/retryFailedTracks() can re-run it (already-downloaded
-        // files are skipped, so it effectively resumes). Refresh (retag) items
-        // are skipped — retrying one routes through addAlbumDownload WITHOUT the
-        // refresh flag, which would re-download instead of re-tag.
+        // files are skipped, so it effectively resumes).
         let interrupted = 0
         const interruptedIds: string[] = []
         for (const d of downloads.value) {
-          if ((d.status === 'downloading' || d.status === 'pending') && !d.refresh) {
+          if (d.status === 'downloading' || d.status === 'pending') {
             d.status = 'error'
             d.error = i18n.global.t('downloads.interrupted')
             d.speed = 0
@@ -1114,7 +1112,13 @@ export const useDownloadStore = defineStore('downloads', () => {
       completedTracks: 0,
       failedTracks: [],
       trackIds: [],
-      catalogTrackIds: config.tracks.map(t => t.id)
+      catalogTrackIds: config.tracks.map(t => t.id),
+      batchConfig: {
+        trackIds: config.tracks.map(t => t.id),
+        tracks: config.tracks,
+        playlistName: config.playlistName,
+        cover: config.cover
+      }
     }
 
     downloads.value = [item, ...downloads.value]
@@ -1462,6 +1466,8 @@ export const useDownloadStore = defineStore('downloads', () => {
           failedTracks.push({
             id: trackId,
             trackId: serverItem.trackId || trackId,
+            source: serverItem.source,
+            position: serverItem.playlistPosition,
             title: serverItem.trackTitle || serverItem.title || i18n.global.t('common.unknownTrack'),
             artist: serverItem.trackArtist || serverItem.artist,
             albumTitle: serverItem.albumTitle,
@@ -1720,7 +1726,7 @@ export const useDownloadStore = defineStore('downloads', () => {
         if (data.error) {
           throw new Error(data.error)
         }
-        await addAlbumDownload(item.album, data.tracks || [])
+        await addAlbumDownload(item.album, data.tracks || [], item.refresh)
       } catch (e) {
         console.error('[DownloadStore] Failed to retry album:', e)
         toastStore.error(i18n.global.t('notifications.retryFailed', { title: item.title }))
@@ -1728,13 +1734,10 @@ export const useDownloadStore = defineStore('downloads', () => {
     } else if (item.type === 'playlist' && item.batchConfig) {
       // Batch download (converted Spotify playlist from Link Analyzer)
       toastStore.info(i18n.global.t('notifications.retrying', { title: item.title }))
-      await addBatchDownload({
-        trackIds: item.batchConfig.trackIds,
-        playlistName: item.batchConfig.playlistName,
-        title: item.title,
-        cover: item.batchConfig.cover,
-        totalTracks: item.batchConfig.trackIds.length
-      })
+      const { trackIds, tracks, playlistName, cover } = item.batchConfig
+      const batch = { playlistName, title: item.title, cover, totalTracks: trackIds.length }
+      if (tracks) await addMixedBatchDownload({ ...batch, tracks })
+      else await addBatchDownload({ ...batch, trackIds, service: item.source })
     } else if (item.type === 'playlist' && item.playlist) {
       toastStore.info(i18n.global.t('notifications.retryingPlaylist', { title: item.title }))
       // Fetch fresh track list for the playlist using correct endpoint
@@ -1744,7 +1747,7 @@ export const useDownloadStore = defineStore('downloads', () => {
         if (data.error) {
           throw new Error(data.error)
         }
-        await addPlaylistDownload(item.playlist, data.tracks || [])
+        await addPlaylistDownload(item.playlist, data.tracks || [], item.refresh)
       } catch (e) {
         console.error('[DownloadStore] Failed to retry playlist:', e)
         toastStore.error(i18n.global.t('notifications.retryFailed', { title: item.title }))
@@ -1763,6 +1766,8 @@ export const useDownloadStore = defineStore('downloads', () => {
   async function retryFailedTracks(id: string) {
     const item = downloads.value.find(d => d.id === id)
     if (!item || !item.failedTracks || item.failedTracks.length === 0) return
+    // A tag refresh is one request for the whole album or playlist.
+    if (item.refresh) return retryDownload(id)
 
     const toastStore = useToastStore()
     const failedCount = item.failedTracks.length
@@ -1775,12 +1780,19 @@ export const useDownloadStore = defineStore('downloads', () => {
     // the server treats the retried track as a standalone single. Album items send
     // albumId (server rebuilds the authoritative album context); playlist items send
     // playlistName (server recreates the playlist folder).
-    const retryContext: Record<string, unknown> = {}
-    if (item.type === 'album' && item.album?.id) {
-      retryContext.albumId = item.album.id
-    } else if (item.type === 'playlist') {
-      const playlistName = item.batchConfig?.playlistName || item.playlist?.title
-      if (playlistName) retryContext.playlistName = playlistName
+    // Qobuz playlists are album rows with qobuzType 'playlist'.
+    const album = item.album as any
+    const playlistName = item.type === 'playlist'
+      ? item.batchConfig?.playlistName || item.playlist?.title
+      : album?.qobuzType === 'playlist' ? item.title : undefined
+    const retryRequest = (failed: FailedTrack) => {
+      const trackId = failed.trackId || failed.id
+      const isQobuz = (failed.source ?? item.source ?? album?.source) === 'qobuz'
+      const context = playlistName ? { playlistName, playlistPosition: failed.position }
+        : item.type !== 'album' || !album?.id ? {}
+        : isQobuz ? { partOfAlbum: true, album: { title: album.title ?? item.title, artist: item.artist, totalTracks: item.originalTotalTracks || item.totalTracks } }
+        : { albumId: album.id }
+      return { path: isQobuz ? '/api/qobuz/download' : '/api/download', body: { trackId, ...context } }
     }
 
     // Queue each failed track on the server and collect the new download IDs.
@@ -1791,16 +1803,16 @@ export const useDownloadStore = defineStore('downloads', () => {
       const trackId = failed.trackId || failed.id
       if (!trackId) continue
       try {
-        const response = await fetch(`http://127.0.0.1:${serverPort.value}/api/download`, {
+        const { path, body } = retryRequest(failed)
+        const response = await fetch(`http://127.0.0.1:${serverPort.value}${path}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ trackId, ...retryContext })
+          body: JSON.stringify(body)
         })
         if (!response.ok) continue
         const data = await response.json()
-        if (data.id) {
-          newTrackIds.push(data.id)
-        }
+        const newId = data.id || data.downloadId
+        if (newId) newTrackIds.push(newId)
       } catch (e) {
         console.error(`[DownloadStore] Failed to retry track ${trackId}:`, e)
       }

@@ -209,6 +209,7 @@ export interface DownloadProgress {
   // source chip, and lets mixed-source (Link Analyzer "both") rows show each
   // track's real origin.
   source?: 'deezer' | 'qobuz'
+  playlistPosition?: number  // Lets a retry of this one track keep its number
   progress: number
   speed: number
   downloaded: number
@@ -802,6 +803,7 @@ export class Downloader extends EventEmitter {
       id: downloadId,
       trackId: options.trackId,
       source: options.service === 'qobuz' ? 'qobuz' : 'deezer',
+      playlistPosition: options.playlistPosition,
       progress: 0,
       speed: 0,
       downloaded: 0,

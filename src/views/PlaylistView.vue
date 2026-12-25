@@ -323,7 +323,9 @@ const contextMenuItems = computed(() => {
               </svg>
               {{ playlistDownloadState === 'downloading' ? t('playlistView.inQueue') : playlistDownloadState === 'completed' ? t('playlistView.alreadyDownloaded') : t('playlistView.downloadPlaylist') }}
             </button>
+            <!-- Qobuz files are retagged from the Retag page -->
             <button
+              v-if="(playlist as any).source !== 'qobuz'"
               @click="refreshPlaylistTags"
               class="btn btn-secondary flex items-center gap-2"
               :title="t('retag.refreshTagsHint')"

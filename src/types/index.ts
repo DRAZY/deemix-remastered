@@ -97,7 +97,9 @@ export interface ErrorDetails {
 
 export interface FailedTrack {
   id: string
-  trackId?: string | number  // Deezer track ID for lookup
+  trackId?: string | number  // Track ID on `source`, for lookup
+  source?: 'deezer' | 'qobuz'
+  position?: number          // Place in its playlist, so a retry gets the same file name
   title: string
   artist?: string
   albumTitle?: string
@@ -174,6 +176,7 @@ export interface DownloadItem {
   // Batch download context (for retry of converted Spotify playlists)
   batchConfig?: {
     trackIds: number[]
+    tracks?: { id: number; service: 'deezer' | 'qobuz' }[]  // Mixed-service batches only
     playlistName: string
     cover?: string
   }

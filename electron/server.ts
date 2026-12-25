@@ -1629,6 +1629,7 @@ export class DeemixServer extends EventEmitter {
     // a standalone single. This enables playlist folder creation and playlist
     // track naming templates from the user's settings.
     const playlistName = typeof body.playlistName === 'string' ? body.playlistName.trim() : ''
+    const playlistPosition = validateNumericId(body.playlistPosition) ?? undefined
     // Optional album context — the "Retry failed tracks" path for an album (#94)
     // sends the parent albumId so the retried track returns to its original album
     // folder instead of the root download folder. Playlist context takes precedence.
@@ -1690,6 +1691,7 @@ export class DeemixServer extends EventEmitter {
         topTracksArtist,
         isFromPlaylist: isPlaylistTrack || undefined,
         playlistName: playlistName || undefined,
+        playlistPosition: isPlaylistTrack ? playlistPosition : undefined,
         savePlaylistAsCompilation: isPlaylistTrack ? this.settings.savePlaylistAsCompilation : undefined,
         folderSettings: {
           createPlaylistFolder: this.settings.createPlaylistFolder,
@@ -3792,6 +3794,9 @@ export class DeemixServer extends EventEmitter {
         this.buildQobuzDownloadOptions(trackId, {
           partOfAlbum: body.partOfAlbum === true,
           album: body.album,
+          // A track retried from a playlist goes back to its place there
+          playlistName: typeof body.playlistName === 'string' ? body.playlistName.trim() : undefined,
+          playlistPosition: validateNumericId(body.playlistPosition) ?? undefined,
           topTracksArtist: validateFolderArtist(body.topTracksArtist)
         })
       )
