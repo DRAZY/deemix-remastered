@@ -18,6 +18,7 @@ import { libraryIndex } from './services/libraryIndex'
 import { buildAlbumContext } from './services/albumContext'
 import { fetchDeezerPublicJson, fetchDeezerPublicPaginated } from './services/deezerPublicApi'
 import { logSafe } from './services/logSafe'
+import { API_TOKEN_HEADER, createApiToken, isLocalHostHeader, isPublicPath, isValidToken } from './apiGuard'
 
 // File-based cache for discography (persists across app restarts)
 const DISCOGRAPHY_FILE_CACHE_TTL = 24 * 60 * 60 * 1000 // 24 hours
@@ -559,6 +560,9 @@ export class DeemixServer extends EventEmitter {
   private discographyResponseCache = new Map<string, { data: any; timestamp: number }>()
   private readonly DISCOGRAPHY_CACHE_TTL = 5 * 60 * 1000 // 5 minutes
 
+  /** Per-launch secret every API request must carry; see apiGuard.ts. */
+  private readonly apiToken = createApiToken()
+
   constructor(host: string, port: number) {
     super()
     this.host = host
@@ -633,6 +637,10 @@ export class DeemixServer extends EventEmitter {
     }
   }
 
+  getApiToken(): string {
+    return this.apiToken
+  }
+
   getPort(): number {
     return this.port
   }
@@ -671,8 +679,15 @@ export class DeemixServer extends EventEmitter {
       return
     }
 
-    // Enable CORS - restrict to known localhost origins only
-    // This prevents DNS rebinding attacks even though we restrict to localhost connections
+    // Security: a rebound DNS name reaches us from localhost too, but names itself in Host
+    if (!isLocalHostHeader(req.headers.host, this.port)) {
+      console.warn('[Security] Blocked request with unexpected Host:', logSafe(String(req.headers.host)))
+      res.writeHead(403)
+      res.end('Forbidden')
+      return
+    }
+
+    // CORS lets the app window read replies. It is not the access control: the API token checked below is.
     // Note: Electron file:// sends Origin: "null" (string) or no origin header
     const origin = req.headers.origin || ''
     const allowedOrigins = [
@@ -685,7 +700,7 @@ export class DeemixServer extends EventEmitter {
       res.setHeader('Access-Control-Allow-Origin', origin)
     } else if (origin === '' || origin === 'null' || origin.startsWith('file://')) {
       // Electron production mode: file:// pages send "null" or empty origin
-      // Safe because localhost binding already restricts access
+      // Any website can send "null" as well (sandboxed iframe), so this alone grants nothing
       res.setHeader('Access-Control-Allow-Origin', '*')
     }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS')
@@ -707,6 +722,14 @@ export class DeemixServer extends EventEmitter {
 
     const url = new URL(req.url || '/', `http://${this.host}:${this.port}`)
     const path = url.pathname
+
+    // Security: only the app's own window has the token (GHSA-2qx4-j9jx-6rm6). Checked before rate limiting so a
+    // website's rejected requests cannot use up the app's allowance.
+    if (!isPublicPath(req.method, path) && !isValidToken(req.headers[API_TOKEN_HEADER.toLowerCase()], this.apiToken)) {
+      console.warn('[Security] Blocked request without a valid API token:', logSafe(path))
+      this.sendJSON(res, { error: 'Forbidden' }, 403)
+      return
+    }
 
     // Security: Per-operation rate limiting
     const operationType = this.getOperationType(path)

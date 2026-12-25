@@ -1,8 +1,10 @@
 import { app, BrowserWindow, ipcMain, shell, dialog, Menu, session, safeStorage, clipboard } from 'electron'
 import { join, normalize, resolve } from 'path'
 import { rm, stat, readFile, writeFile, mkdir, rename } from 'fs/promises'
-import { existsSync } from 'fs'
+import { existsSync, rmSync } from 'fs'
 import { DeemixServer } from './server'
+import { API_TOKEN_HEADER, isApiUrl } from './apiGuard'
+import { DEEZER_LOGIN_PARTITION, QOBUZ_LOGIN_PARTITION, isDeezerCookieDomain, oldLoginPartitionDirs } from './loginPartitions'
 import { playlistSync } from './services/playlistSync'
 import { artistSync } from './services/artistSync'
 import { spotifyAPI } from './services/spotifyAPI'
@@ -259,6 +261,20 @@ function createWindow() {
     }
     return { action: 'deny' }
   })
+
+  // Security: sign the app's own requests to the local API (apiGuard.ts, GHSA-2qx4-j9jx-6rm6). Only this window's
+  // top frame gets the token, never an embedded page such as the Deezer captcha.
+  mainWindow.webContents.session.webRequest.onBeforeSendHeaders(
+    { urls: ['http://127.0.0.1/*', 'http://localhost/*'] },
+    (details, callback) => {
+      const fromApp = !!mainWindow && !mainWindow.isDestroyed() &&
+        details.webContentsId === mainWindow.webContents.id && details.frame?.parent === null
+      if (server && fromApp && isApiUrl(details.url, server.getPort())) {
+        details.requestHeaders[API_TOKEN_HEADER] = server.getApiToken()
+      }
+      callback({ requestHeaders: details.requestHeaders })
+    }
+  )
 
   // Security: Set Content Security Policy
   mainWindow.webContents.session.webRequest.onHeadersReceived((details, callback) => {
@@ -588,6 +604,8 @@ async function initServer() {
 }
 
 app.whenReady().then(async () => {
+  removeOldLoginPartitions()
+
   // Load window state before creating window
   windowState = await loadWindowState()
 
@@ -838,6 +856,22 @@ let loginWindow: BrowserWindow | null = null
 let cookieCheckInterval: NodeJS.Timeout | null = null
 let cookieChangeHandler: ((event: Electron.Event, cookie: Electron.Cookie, cause: string, removed: boolean) => void) | null = null
 
+/** Versions up to 2.6.8 used persistent login partitions: delete what they left on disk (loginPartitions.ts). */
+function removeOldLoginPartitions() {
+  for (const dir of oldLoginPartitionDirs(app.getPath('userData'))) {
+    try {
+      rmSync(dir, { recursive: true, force: true })
+    } catch (error: any) {
+      console.warn(`[Security] Could not delete old login data at ${dir}:`, error.message)
+    }
+  }
+}
+
+/** Drop everything a login window's in-memory session holds once it is done with. */
+function clearLoginSession(s: Electron.Session) {
+  s.clearStorageData().catch(() => { /* in-memory only; it goes with the app anyway */ })
+}
+
 ipcMain.handle('deezer:openLoginWindow', async () => {
   if (loginWindow) {
     loginWindow.focus()
@@ -845,7 +879,7 @@ ipcMain.handle('deezer:openLoginWindow', async () => {
   }
 
   // Get the session with our partition
-  const loginSession = session.fromPartition('persist:deezer-login')
+  const loginSession = session.fromPartition(DEEZER_LOGIN_PARTITION)
 
   // Clear any existing cookies first
   await loginSession.clearStorageData({ storages: ['cookies'] })
@@ -876,6 +910,7 @@ ipcMain.handle('deezer:openLoginWindow', async () => {
         loginWindow.close()
         loginWindow = null
       }
+      clearLoginSession(loginSession)
 
       resolve({ success: true, arl })
     }
@@ -892,7 +927,7 @@ ipcMain.handle('deezer:openLoginWindow', async () => {
         nodeIntegration: false,
         contextIsolation: true,
         sandbox: true,
-        partition: 'persist:deezer-login' // Use persistent partition for cookies
+        partition: DEEZER_LOGIN_PARTITION // in memory only, see above
       }
     })
 
@@ -906,7 +941,7 @@ ipcMain.handle('deezer:openLoginWindow', async () => {
     // Listen for cookie changes - most reliable method
     cookieChangeHandler = (_event, cookie, _cause, removed) => {
       if (removed) return
-      if (cookie.name === 'arl' && cookie.domain.includes('deezer') && cookie.value && cookie.value.length > 50) {
+      if (cookie.name === 'arl' && isDeezerCookieDomain(cookie.domain) && cookie.value && cookie.value.length > 50) {
         console.log('[DeezerLogin] ARL cookie detected via change event')
         handleArlFound(cookie.value)
       }
@@ -922,7 +957,7 @@ ipcMain.handle('deezer:openLoginWindow', async () => {
         const allCookies = await loginSession.cookies.get({})
         const arlCookie = allCookies.find(c =>
           c.name === 'arl' &&
-          c.domain.endsWith('.deezer.com') &&
+          isDeezerCookieDomain(c.domain) &&
           c.value &&
           c.value.length > 50
         )
@@ -986,7 +1021,7 @@ ipcMain.handle('qobuz:openLoginWindow', async () => {
   }
 
   // Force a fresh login so the user/login request happens (and CDP can catch it).
-  const qSession = session.fromPartition('persist:qobuz-login')
+  const qSession = session.fromPartition(QOBUZ_LOGIN_PARTITION)
   await qSession.clearStorageData({ storages: ['cookies', 'localstorage'] })
 
   return new Promise((resolve) => {
@@ -1004,6 +1039,7 @@ ipcMain.handle('qobuz:openLoginWindow', async () => {
         qobuzLoginWindow.close()
         qobuzLoginWindow = null
       }
+      clearLoginSession(qSession)
       resolve(result)
     }
 
@@ -1022,7 +1058,7 @@ ipcMain.handle('qobuz:openLoginWindow', async () => {
         nodeIntegration: false,
         contextIsolation: true,
         sandbox: true,
-        partition: 'persist:qobuz-login',
+        partition: QOBUZ_LOGIN_PARTITION,
       },
     })
 
