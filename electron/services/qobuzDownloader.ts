@@ -63,7 +63,7 @@ function httpsStreamToFile(
           resolve()
         }
       })
-      res.on('error', (e) => { if (stall) clearTimeout(stall); reject(e) })
+      res.on('error', (e) => { if (stall) clearTimeout(stall); out.destroy(); reject(e) })
       out.on('error', (e) => { if (stall) clearTimeout(stall); reject(e) })
     })
     req.on('timeout', () => { req.destroy(new Error('connection timeout')) })
@@ -79,6 +79,7 @@ export interface QobuzDownloadResult {
   bitDepth?: number
   samplingRate?: number
   mimeType?: string
+  existing?: boolean // nothing was downloaded: `path` is a file that was already there
 }
 
 // Map the app's quality setting to a Qobuz format_id. Qobuz negotiates down to
@@ -106,7 +107,10 @@ export async function downloadQobuzTrack(
   outputPath: string,
   onProgress?: (bytes: number, total: number) => void,
   bitrateFallback: boolean = true,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  // Picks the file to write when Qobuz delivers MP3 instead of FLAC. Null keeps
+  // the MP3 that is already there.
+  mp3PathFor: (mp3Path: string) => Promise<string | null> = async p => p
 ): Promise<QobuzDownloadResult> {
   if (!qobuzAuth.isLoggedIn()) throw new Error('Qobuz: not connected — link your account in Settings')
 
@@ -150,7 +154,10 @@ export async function downloadQobuzTrack(
     }
     // Keep the file honest: swap the templated .flac extension for .mp3.
     if (outputPath.toLowerCase().endsWith('.flac')) {
-      outputPath = outputPath.slice(0, -5) + '.mp3'
+      const mp3Path = outputPath.slice(0, -5) + '.mp3'
+      const target = await mp3PathFor(mp3Path)
+      if (target === null) return { path: mp3Path, formatId: file.formatId, bytes: 0, existing: true }
+      outputPath = target
     }
   }
 
@@ -162,6 +169,9 @@ export async function downloadQobuzTrack(
   const STREAM_ATTEMPTS = 3
   const isNetworkError = (e: any) =>
     /terminated|aborted|ECONNRESET|ETIMEDOUT|EPIPE|socket|network|fetch failed|premature close|stalled|incomplete stream|connection timeout/i.test(e?.message || String(e))
+  // Stream next to the target and swap it in once complete, so a failed or
+  // cancelled download never costs the user the file that was there before.
+  const partPath = `${outputPath}.${trackId}.part`
   let lastStreamError: any
   let streamed = false
   let steppedDown = false
@@ -185,10 +195,11 @@ export async function downloadQobuzTrack(
     }
     try {
       try {
-        await httpsStreamToFile(file.url, outputPath, onProgress, signal)
+        await httpsStreamToFile(file.url, partPath, onProgress, signal)
+        fs.renameSync(partPath, outputPath)
       } catch (err) {
         // Never leave a truncated file behind.
-        try { fs.unlinkSync(outputPath) } catch { /* ignore */ }
+        try { fs.unlinkSync(partPath) } catch { /* ignore */ }
         throw err
       }
       streamed = true

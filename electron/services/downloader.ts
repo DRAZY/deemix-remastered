@@ -304,7 +304,7 @@ export class Downloader extends EventEmitter {
   private albumInfoCache: Map<string, Promise<{ explicit: boolean, artist: string, isCompilation: boolean, recordType: string, upc: string, label: string }>> = new Map()
   // Reserved paths: tracks output paths currently being used by in-progress downloads
   // This prevents concurrent downloads from overwriting each other's files
-  private reservedPaths: Set<string> = new Set()
+  private reservedPaths: Map<string, { released: Promise<void>; release: () => void }> = new Map()
   // Playlist folders that already had their cover artwork saved (avoid saving per-track)
   private playlistCoverSaved: Set<string> = new Set()
   // Cover paths claimed by a playlist. savePlaylistCover has to fetch its image
@@ -931,7 +931,7 @@ export class Downloader extends EventEmitter {
     // Same lifecycle guarantees as the Deezer path: the reservation is always
     // released and the abort controller is registered so pause/cancel can kill
     // the in-flight stream instead of letting it run to completion.
-    let reservedPathForCleanup: string | null = null
+    const reservedForCleanup: string[] = []
     const abortController = new AbortController()
     this.downloadAborts.set(downloadId, abortController)
     try {
@@ -1007,7 +1007,7 @@ export class Downloader extends EventEmitter {
       // the best expectation available at skip time — which is the right basis
       // anyway: "you asked for 320 and this file is 128" is what should override
       // the skip.
-      const outputPath = this.reserveOutputPath(initialOutputPath, options.trackId, options.overwriteMode, options.quality)
+      const outputPath = await this.reserveOutputPath(initialOutputPath, options.trackId, options.overwriteMode, options.quality)
       if (outputPath === null) {
         progress.status = 'completed'
         progress.progress = 100
@@ -1020,7 +1020,7 @@ export class Downloader extends EventEmitter {
         this.emit('complete', { ...progress })
         return
       }
-      reservedPathForCleanup = outputPath
+      reservedForCleanup.push(outputPath)
       fs.mkdirSync(path.dirname(outputPath), { recursive: true })
 
       // Pace the actual CDN fetch (issue #86) — past the skip checks so existing
@@ -1058,8 +1058,24 @@ export class Downloader extends EventEmitter {
         progress.progress = total ? Math.floor((recv / total) * 100) : 0
         progress.speed = recv / ((Date.now() - dlStartTime) / 1000)
         this.emitProgressThrottled(progress)
-      }, options.bitrateFallback !== false, abortController.signal)
+      }, options.bitrateFallback !== false, abortController.signal, async (mp3Path) => {
+        // Different file than the one reserved above, so the overwrite setting
+        // has to be asked again.
+        const target = await this.reserveOutputPath(mp3Path, options.trackId, options.overwriteMode, 'MP3_320')
+        if (target) reservedForCleanup.push(target)
+        return target
+      })
       progress.speed = 0
+      if (result.existing) {
+        progress.status = 'completed'
+        progress.progress = 100
+        recordM3U(result.path)
+        libraryIndex.add(shim.ISRC, result.path)
+        this.emit('progress', progress)
+        progress.path = result.path
+        this.emit('complete', { ...progress })
+        return
+      }
 
       // The delivered format is authoritative — a FLAC request on a lossy-only
       // plan legitimately comes back MP3 (with the extension already corrected).
@@ -1168,7 +1184,7 @@ export class Downloader extends EventEmitter {
       }
     } finally {
       this.downloadAborts.delete(downloadId)
-      if (reservedPathForCleanup) this.releaseOutputPath(reservedPathForCleanup)
+      reservedForCleanup.forEach(p => this.releaseOutputPath(p))
       // Cancel marker consumed by the catch on abort; clear any leftover from
       // a cancel that landed after the network phase (too late to stop).
       this.cancelledDownloadIds.delete(downloadId)
@@ -1553,7 +1569,7 @@ export class Downloader extends EventEmitter {
     // Returns null if overwrite mode is 'no' and file already exists (skip download)
     // actualFormat, not options.quality: if Deezer only has this track at 128
     // there is nothing to upgrade to, so an existing 128 file should still skip.
-    const outputPath = this.reserveOutputPath(initialOutputPath, trackInfo.SNG_ID, options.overwriteMode, actualFormat)
+    const outputPath = await this.reserveOutputPath(initialOutputPath, trackInfo.SNG_ID, options.overwriteMode, actualFormat)
     if (outputPath === null) {
       // File exists and overwrite mode is 'no' — mark as completed and skip
       progress.status = 'completed'
@@ -2334,16 +2350,19 @@ export class Downloader extends EventEmitter {
    *   unconditional skip.
    * @returns The reserved path, or null to signal "skip this download"
    */
-  private reserveOutputPath(basePath: string, trackId: string | number, overwriteMode?: string, expectedFormat?: string): string | null {
+  private async reserveOutputPath(basePath: string, trackId: string | number, overwriteMode?: string, expectedFormat?: string): Promise<string | null> {
     const normalizedPath = path.normalize(basePath)
 
-    // Check for collision with another in-progress download
-    if (this.reservedPaths.has(normalizedPath)) {
-      console.warn(`[Downloader] PATH COLLISION for track ${trackId}: ${normalizedPath}`)
+    // Another download is writing this file. Take the next free name in 'rename'
+    // mode; otherwise wait, so the overwrite rules below see the finished file.
+    let holder: { released: Promise<void> } | undefined
+    while (overwriteMode !== 'rename' && (holder = this.reservedPaths.get(this.pathKey(normalizedPath)))) {
+      console.log(`[Downloader] Track ${trackId} waits for another download of the same file: ${normalizedPath}`)
+      await holder.released
     }
 
     // Check for existing file and handle based on overwrite mode
-    if (fs.existsSync(normalizedPath)) {
+    if (fs.existsSync(normalizedPath) || this.reservedPaths.has(this.pathKey(normalizedPath))) {
       const mode = overwriteMode || 'overwrite'
       if (mode === 'no' && isLowerTier(normalizedPath, expectedFormat)) {
         // Fall through to overwrite: skipping here would keep a file that is
@@ -2359,20 +2378,32 @@ export class Downloader extends EventEmitter {
         const base = normalizedPath.slice(0, -ext.length)
         let counter = 1
         let newPath = `${base} (${counter})${ext}`
-        while (fs.existsSync(newPath)) {
+        while (fs.existsSync(newPath) || this.reservedPaths.has(this.pathKey(newPath))) {
           counter++
           newPath = `${base} (${counter})${ext}`
         }
         console.log(`[Downloader] Renaming track ${trackId} to avoid overwrite: ${newPath}`)
-        this.reservedPaths.add(path.normalize(newPath))
+        this.holdPath(newPath)
         return newPath
       }
       // mode === 'overwrite' — proceed normally
       console.log(`[Downloader] Overwriting existing file for track ${trackId}: ${normalizedPath}`)
     }
 
-    this.reservedPaths.add(normalizedPath)
+    this.holdPath(normalizedPath)
     return normalizedPath
+  }
+
+  /** Windows and macOS treat names that differ only in case as one file. */
+  private pathKey(p: string): string {
+    const normalized = path.normalize(p)
+    return process.platform === 'linux' ? normalized : normalized.toLowerCase()
+  }
+
+  private holdPath(p: string): void {
+    let release = () => {}
+    const released = new Promise<void>(resolve => { release = resolve })
+    this.reservedPaths.set(this.pathKey(p), { released, release })
   }
 
   /**
@@ -2382,9 +2413,12 @@ export class Downloader extends EventEmitter {
    * @param reservedPath - The path that was returned by reserveOutputPath
    */
   private releaseOutputPath(reservedPath: string): void {
-    const normalized = path.normalize(reservedPath)
-    if (this.reservedPaths.delete(normalized)) {
-      console.log(`[Downloader] Released path: ${normalized}`)
+    const key = this.pathKey(reservedPath)
+    const held = this.reservedPaths.get(key)
+    if (held) {
+      this.reservedPaths.delete(key)
+      held.release()
+      console.log(`[Downloader] Released path: ${reservedPath}`)
     }
   }
 
@@ -4725,6 +4759,7 @@ export class Downloader extends EventEmitter {
     this.activeDownloads.clear()
     this.currentDownloads = 0
     this._isPaused = false
+    for (const held of this.reservedPaths.values()) held.release()
     this.reservedPaths.clear()
     this.albumInfoCache.clear()
     this.playlistCoverSaved.clear()
