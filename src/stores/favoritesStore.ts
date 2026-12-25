@@ -12,6 +12,8 @@ interface FavoriteItem {
   addedAt: string
 }
 
+const isQobuzFavorite = (f: FavoriteItem) => (f.data as any)?.source === 'qobuz'
+
 export const useFavoritesStore = defineStore('favorites', () => {
   const favorites = ref<FavoriteItem[]>([])
 
@@ -42,6 +44,12 @@ export const useFavoritesStore = defineStore('favorites', () => {
           console.log(`[FavoritesStore] Migrated ${migrated} favourites from localStorage to IndexedDB`)
           stored = await readFavorites<FavoriteItem>()
         }
+      }
+      // Up to 2.6.8 a Qobuz artist was saved without its source, which made it look
+      // like a Deezer artist. Its picture still tells them apart.
+      for (const f of stored ?? []) {
+        const data = f.data as any
+        if (f.type === 'artist' && !data?.source && /\.qobuz\.com\//.test(data?.picture_medium || '')) data.source = 'qobuz'
       }
       favorites.value = stored ?? []
     } catch (e) {
@@ -173,9 +181,9 @@ export const useFavoritesStore = defineStore('favorites', () => {
         }
 
         // Prune: anything in our local cache of this type whose ID is no
-        // longer in the Deezer response.
+        // longer in the Deezer response. Qobuz favorites are never in it.
         const before = favorites.value.length
-        favorites.value = favorites.value.filter(f => f.type !== type || ids.has(String((f.data as any).id)))
+        favorites.value = favorites.value.filter(f => f.type !== type || isQobuzFavorite(f) || ids.has(String((f.data as any).id)))
         sectionPruned = before - favorites.value.length
         if (sectionPruned > 0) changed = true
 

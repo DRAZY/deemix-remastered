@@ -190,6 +190,7 @@ async function loadArtist(artistId: string) {
       }
       artist.value = {
         id: a.id, name: a.name,
+        source: 'qobuz', qobuzId: a.id,
         picture_medium: image?.medium || image?.small || a.picture || '',
         picture_big: image?.large || image?.medium || a.picture || '',
         nb_album: a.albums_count,
