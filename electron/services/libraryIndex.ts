@@ -29,6 +29,7 @@ const AUDIO_EXTS = new Set(['.mp3', '.flac'])
 class LibraryIndex {
   private state: LibraryIndexState = { version: 1, byIsrc: {} }
   private loaded = false
+  private loading: Promise<void> | null = null
   private savePromise: Promise<void> = Promise.resolve()
 
   private getPath(): string {
@@ -40,8 +41,11 @@ class LibraryIndex {
   }
 
   /** Load the index from disk once. Safe to call repeatedly. */
-  async ensureLoaded(): Promise<void> {
-    if (this.loaded) return
+  ensureLoaded(): Promise<void> {
+    return (this.loading ??= this.load())
+  }
+
+  private async load(): Promise<void> {
     try {
       const data = await readFile(this.getPath(), 'utf-8')
       const parsed = JSON.parse(data)
@@ -88,6 +92,11 @@ class LibraryIndex {
   /** Record an ISRC -> path mapping. Keeps the first still-on-disk entry we saw. */
   add(isrc: string | null | undefined, filePath: string): void {
     if (!isrc || !filePath) return
+    // Saving before the saved index is loaded would replace it with this one song.
+    if (!this.loaded) {
+      this.ensureLoaded().then(() => this.add(isrc, filePath))
+      return
+    }
     const key = this.norm(isrc)
     const existing = this.state.byIsrc[key]
     if (existing && fs.existsSync(existing.path)) return // already tracked and valid
