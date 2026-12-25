@@ -266,17 +266,10 @@ export class Downloader extends EventEmitter {
   // Queue pause state - when paused, no new downloads start AND in-flight downloads
   // are aborted and re-queued so they resume from the queue (true mid-download pause).
   private _isPaused = false
-  // Abort handles for in-flight CDN fetches, keyed by downloadId — lets pauseQueue
-  // actually stop a download mid-stream. Populated in downloadFromUrl, cleared in
-  // processDownload's finally.
+  // Stop handle of every started download, keyed by downloadId. Set by processQueue
+  // for the whole run, so pause, cancel and clear also reach a song that is still
+  // being prepared. What happens to a stopped song is decided in finishStopped.
   private downloadAborts: Map<string, AbortController> = new Map()
-  // Downloads that were aborted specifically by a pause (so their catch re-queues
-  // them for resume instead of marking them failed).
-  private pausedDownloadIds: Set<string> = new Set()
-  // Marks in-flight downloads killed by cancelDownload (#118) so the abort
-  // catch exits quietly (no error event, no errors.txt, no resume re-queue) —
-  // distinguishing user cancel from pause and from real failures.
-  private cancelledDownloadIds: Set<string> = new Set()
   // Download pacing (issue #86): a tiered opt-in. 'off' (default) is a true no-op —
   // the gate is fully bypassed and the queue drains exactly as it always has.
   // 'balanced'/'cautious' space out the rate of NEW download starts with a jittered
@@ -364,12 +357,11 @@ export class Downloader extends EventEmitter {
       this._isPaused = true
       console.log('[Downloader] Queue paused')
       // Actually stop in-flight downloads mid-stream. Each aborted download is
-      // re-queued for resume by its own catch in processDownload, so resuming
+      // re-queued for resume by finishStopped, so resuming
       // restarts it. Without this, pause only blocked NEW downloads while the
       // active track streamed to completion.
       const inFlight = Array.from(this.downloadAborts.entries())
       for (const [id, controller] of inFlight) {
-        this.pausedDownloadIds.add(id)
         try { controller.abort() } catch (e) {}
       }
       if (inFlight.length) console.log(`[Downloader] Paused — aborted ${inFlight.length} in-flight download(s) for resume`)
@@ -863,8 +855,14 @@ export class Downloader extends EventEmitter {
 
     console.log(`[Downloader] processQueue: starting download ${next.id}`)
     this.currentDownloads++
-    this.processDownload(next.id, next.options)
+    const abortController = new AbortController()
+    this.downloadAborts.set(next.id, abortController)
+    this.processDownload(next.id, next.options, abortController.signal)
       .catch(error => {
+        if (abortController.signal.aborted) {
+          this.finishStopped(next)
+          return
+        }
         console.error(`[Downloader] processDownload error for ${logSafe(next.id)}:`, logSafe(error.message))
         const progress = this.activeDownloads.get(next.id)
         if (progress) {
@@ -904,6 +902,7 @@ export class Downloader extends EventEmitter {
       })
       .finally(() => {
         console.log(`[Downloader] processDownload finished for ${next.id}`)
+        this.downloadAborts.delete(next.id)
         // Never below zero: clearAll() resets the counter to 0 while aborted
         // in-flight downloads are still unwinding toward this decrement.
         this.currentDownloads = Math.max(0, this.currentDownloads - 1)
@@ -916,6 +915,23 @@ export class Downloader extends EventEmitter {
     }
   }
 
+  /** A paused song goes back to the front of the queue. A cancelled or cleared one is done, without an error. */
+  private finishStopped(stopped: { id: string; options: DownloadOptions }): void {
+    const progress = this.activeDownloads.get(stopped.id)
+    if (progress && progress.status !== 'error') {
+      progress.status = 'pending'
+      progress.progress = 0
+      progress.downloaded = 0
+      progress.speed = 0
+      this.downloadQueue.unshift(stopped)
+      this.emit('progress', progress)
+      console.log(`[Downloader] Download ${stopped.id} paused — re-queued for resume`)
+      return
+    }
+    console.log(`[Downloader] Download ${stopped.id} cancelled`)
+    if (stopped.options._m3uTrackerId) this.recordM3UFailure(stopped.options._m3uTrackerId)
+  }
+
   /**
    * Qobuz download path — flows through the same queue/events as Deezer so it
    * shows in the Transfer Rack with live progress, but skips the entire Deezer
@@ -926,16 +942,13 @@ export class Downloader extends EventEmitter {
   private async processQobuzDownload(
     downloadId: string,
     options: DownloadOptions,
-    progress: DownloadProgress
+    progress: DownloadProgress,
+    signal: AbortSignal
   ): Promise<void> {
     progress.status = 'downloading'
     this.emit('start', progress)
-    // Same lifecycle guarantees as the Deezer path: the reservation is always
-    // released and the abort controller is registered so pause/cancel can kill
-    // the in-flight stream instead of letting it run to completion.
+    // Same lifecycle guarantee as the Deezer path: the reservations are always released.
     const reservedForCleanup: string[] = []
-    const abortController = new AbortController()
-    this.downloadAborts.set(downloadId, abortController)
     try {
       // #112: album/playlist queues pass the listing's track metadata through —
       // skip the per-track track/get round-trip when it carries the essentials
@@ -947,6 +960,7 @@ export class Downloader extends EventEmitter {
         (cached.performer?.name || cached.album?.artist?.name) &&
         cached.album?.title && cached.album?.image && 'isrc' in cached)
       const meta = cachedUsable ? cached : await qobuzAuth.getTrack(options.trackId)
+      signal.throwIfAborted()
       const artist = meta?.performer?.name || meta?.album?.artist?.name || 'Unknown Artist'
       const title = meta?.title || `track-${options.trackId}`
       progress.trackTitle = title
@@ -1028,6 +1042,7 @@ export class Downloader extends EventEmitter {
       // Pace the actual CDN fetch (issue #86) — past the skip checks so existing
       // files never wait; no-op when pacing is 'off'. Same gate as Deezer.
       await this.awaitPacingSlot()
+      signal.throwIfAborted()
 
       // Folder context on the progress object — same fields the Deezer path sets.
       // The renderer derives item.path from these for "open folder" and Delete
@@ -1060,7 +1075,7 @@ export class Downloader extends EventEmitter {
         progress.progress = total ? Math.floor((recv / total) * 100) : 0
         progress.speed = recv / ((Date.now() - dlStartTime) / 1000)
         this.emitProgressThrottled(progress)
-      }, options.bitrateFallback !== false, abortController.signal, async (mp3Path) => {
+      }, options.bitrateFallback !== false, signal, async (mp3Path) => {
         // Different file than the one reserved above, so the overwrite setting
         // has to be asked again.
         const target = await this.reserveOutputPath(mp3Path, options.trackId, options.overwriteMode, 'MP3_320')
@@ -1154,17 +1169,8 @@ export class Downloader extends EventEmitter {
       progress.path = result.path
       this.emit('complete', { ...progress })
     } catch (error: any) {
-      // Aborted by cancel (#118): downloadQobuzTrack already removed the
-      // partial file; status is error/'Cancelled'. Exit without the error
-      // event / errors.txt (M3U failure bookkeeping still runs below so a
-      // partially-cancelled playlist's tracker completes and generates).
-      if (this.cancelledDownloadIds.delete(downloadId)) {
-        console.log(`[Downloader] Qobuz download ${downloadId} cancelled mid-stream`)
-        if (options._m3uTrackerId) {
-          this.recordM3UFailure(options._m3uTrackerId || options.playlistName || '')
-        }
-        return
-      }
+      // Paused or cancelled: not a failure, processQueue deals with it.
+      if (signal.aborted) throw error
       console.error(`[Downloader] Qobuz download error for ${downloadId}:`, error.message)
       progress.status = 'error'
       progress.error = error?.message || String(error)
@@ -1185,11 +1191,7 @@ export class Downloader extends EventEmitter {
         )
       }
     } finally {
-      this.downloadAborts.delete(downloadId)
       reservedForCleanup.forEach(p => this.releaseOutputPath(p))
-      // Cancel marker consumed by the catch on abort; clear any leftover from
-      // a cancel that landed after the network phase (too late to stop).
-      this.cancelledDownloadIds.delete(downloadId)
     }
     // NOTE: concurrency (currentDownloads--) and queue re-processing are handled
     // by the processQueue() wrapper's .finally(); do not touch them here.
@@ -1236,7 +1238,7 @@ export class Downloader extends EventEmitter {
     }
   }
 
-  private async processDownload(downloadId: string, options: DownloadOptions): Promise<void> {
+  private async processDownload(downloadId: string, options: DownloadOptions, signal: AbortSignal): Promise<void> {
     console.log(`[Downloader] processDownload starting for ${downloadId}, track: ${options.trackId}`)
     console.log(`[Downloader] Requested quality: ${options.quality}`)
 
@@ -1248,7 +1250,7 @@ export class Downloader extends EventEmitter {
 
     // Qobuz downloads use a completely separate, decryption-free path.
     if (options.service === 'qobuz') {
-      return this.processQobuzDownload(downloadId, options, progress)
+      return this.processQobuzDownload(downloadId, options, progress, signal)
     }
 
     progress.status = 'downloading'
@@ -1483,6 +1485,7 @@ export class Downloader extends EventEmitter {
     // Build output path using the ACTUAL format and resolved track info
     const initialOutputPath = this.buildOutputPath(trackInfo, options, actualFormat)
     console.log(`[Downloader] Initial output path: ${initialOutputPath}`)
+    signal.throwIfAborted()
 
     // Refresh-tags mode: never download. If the file already exists, merge-rewrite
     // its tags from the authoritative track + album data we already hold (exact IDs,
@@ -1600,6 +1603,7 @@ export class Downloader extends EventEmitter {
       // already-existing files never wait here — only genuinely-new downloads are
       // spaced out. No-op when pacing is 'off'.
       await this.awaitPacingSlot()
+      signal.throwIfAborted()
 
       // Download the encrypted file
       // Use track ID in encrypted filename to prevent collisions when downloading
@@ -1609,7 +1613,7 @@ export class Downloader extends EventEmitter {
       console.log(`[Downloader] Encrypted path: ${encryptedPath}`)
       console.log(`[Downloader] Download URL: ${downloadUrl.substring(0, 100)}...`)
       try {
-        await this.downloadFromUrl(downloadUrl, encryptedPath, progress)
+        await this.downloadFromUrl(downloadUrl, encryptedPath, progress, signal)
         console.log(`[Downloader] Encrypted file downloaded`)
       } catch (error: any) {
         console.error(`[Downloader] Download file error:`, logSafe(error.message))
@@ -1619,27 +1623,6 @@ export class Downloader extends EventEmitter {
             fs.unlinkSync(encryptedPath)
           }
         } catch (e) {}
-        // Aborted by cancel (#118): status is already error/'Cancelled' and the
-        // partial file was cleaned above — exit without an error event, an
-        // errors.txt entry, or a resume re-queue.
-        if (this.cancelledDownloadIds.delete(downloadId)) {
-          console.log(`[Downloader] Download ${downloadId} cancelled mid-stream`)
-          return
-        }
-        // If this download was aborted by a queue pause, re-queue it for resume
-        // instead of failing it. The finally block releases the reserved path, so
-        // resume re-reserves and re-downloads cleanly.
-        if (this.pausedDownloadIds.has(downloadId)) {
-          this.pausedDownloadIds.delete(downloadId)
-          progress.status = 'pending'
-          progress.progress = 0
-          progress.downloaded = 0
-          progress.speed = 0
-          this.downloadQueue.unshift({ id: downloadId, options })
-          this.emit('progress', progress)
-          console.log(`[Downloader] Download ${downloadId} paused mid-stream — re-queued for resume`)
-          return // exit cleanly (finally releases path + cleans partial); no error emitted
-        }
         throw new Error(`Download error: ${error.message}`)
       }
 
@@ -1796,10 +1779,6 @@ export class Downloader extends EventEmitter {
     } finally {
       // Always release the reserved path when done (success or failure)
       this.releaseOutputPath(outputPath)
-      // Drop the abort handle for this download (no longer in-flight)
-      this.downloadAborts.delete(downloadId)
-      // Clear any cancel marker that landed too late to abort the stream
-      this.cancelledDownloadIds.delete(downloadId)
 
       // Clean up encrypted file if it still exists (in case of error before cleanup)
       if (encryptedPath && fs.existsSync(encryptedPath)) {
@@ -2393,15 +2372,12 @@ export class Downloader extends EventEmitter {
   private async downloadFromUrl(
     url: string,
     outputPath: string,
-    progress: DownloadProgress
+    progress: DownloadProgress,
+    signal: AbortSignal
   ): Promise<void> {
     console.log(`[Downloader] Starting HTTPS download from URL...`)
     console.log(`[Downloader] Output path: ${outputPath}`)
     console.log(`[Downloader] URL: ${url.substring(0, 100)}...`)
-
-    // Register an abort handle so pauseQueue can stop this fetch mid-stream.
-    const abortController = new AbortController()
-    this.downloadAborts.set(progress.id, abortController)
 
     return new Promise((resolve, reject) => {
       let file: fs.WriteStream
@@ -2438,7 +2414,7 @@ export class Downloader extends EventEmitter {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
         },
         timeout: 30000, // 30s connection timeout
-        signal: abortController.signal // pauseQueue can abort mid-stream
+        signal // pauseQueue can abort mid-stream
       }, (response) => {
         console.log(`[Downloader] Response status: ${response.statusCode}`)
 
@@ -2449,7 +2425,7 @@ export class Downloader extends EventEmitter {
           if (redirectUrl) {
             const redirectReq = https.get(redirectUrl, {
               timeout: 30000,
-              signal: abortController.signal // pauseQueue can abort mid-stream
+              signal // pauseQueue can abort mid-stream
             }, (redirectResponse) => {
               console.log(`[Downloader] Redirect response status: ${redirectResponse.statusCode}`)
               // Check redirect response status
@@ -4660,7 +4636,6 @@ export class Downloader extends EventEmitter {
       // tracks while the active one streamed to completion (#118).
       const controller = this.downloadAborts.get(downloadId)
       if (controller) {
-        this.cancelledDownloadIds.add(downloadId)
         try { controller.abort() } catch (e) { /* already settled */ }
       }
       this.emit('cancelled', progress)
@@ -4713,9 +4688,8 @@ export class Downloader extends EventEmitter {
   clearAll(): void {
     // Abort every in-flight stream first (#118) — clearing the maps alone let
     // active downloads run to completion headless, the same defect as the old
-    // cancelDownload. The cancelled marker makes each abort catch exit quietly.
-    for (const [id, controller] of this.downloadAborts) {
-      this.cancelledDownloadIds.add(id)
+    // cancelDownload. finishStopped then ends each one quietly.
+    for (const controller of this.downloadAborts.values()) {
       try { controller.abort() } catch (e) { /* already settled */ }
     }
     this.downloadQueue = []
