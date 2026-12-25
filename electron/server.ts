@@ -2849,21 +2849,6 @@ export class DeemixServer extends EventEmitter {
     try {
       console.log(`[Server] Fetching Deezer favorites for user ${userId}`)
 
-      // Paginated fetch — Deezer API returns max 200 per request.
-      // Follow the 'next' URL until all favorites are fetched.
-      const fetchAllPages = async (endpoint: string): Promise<any[]> => {
-        const allItems: any[] = []
-        let url = `${endpoint}${endpoint.includes('?') ? '&' : '?'}limit=200`
-        while (url) {
-          const response = await this.deezerPublicAPI(url.replace('https://api.deezer.com', ''))
-          if (response?.data) {
-            allItems.push(...response.data)
-          }
-          url = response?.next || null
-        }
-        return allItems
-      }
-
       const sections = ['tracks', 'albums', 'artists', 'playlists'] as const
       type Section = typeof sections[number]
       const requested = url.searchParams.get('type')
@@ -2873,7 +2858,9 @@ export class DeemixServer extends EventEmitter {
       }
 
       const fetchSection = async (section: Section): Promise<any[]> => {
-        const items = await fetchAllPages(`/user/${userId}/${section}`)
+        // Throws when Deezer answers with an error (private profile, rate limit).
+        // Read as an empty list, that made the import remove every saved favorite.
+        const items = await fetchDeezerPublicPaginated<any>(`https://api.deezer.com/user/${userId}/${section}?limit=200`, `favorite ${section}`)
         return section === 'playlists' ? items.filter((p: any) => !p.is_loved_track) : items
       }
 
