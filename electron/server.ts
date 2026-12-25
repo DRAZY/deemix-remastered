@@ -3,7 +3,7 @@ import * as http from 'http'
 import { EventEmitter } from 'events'
 import * as https from 'https'
 import * as fs from 'fs'
-import { normalize, resolve, join, dirname } from 'path'
+import { normalize, resolve, join, dirname, posix } from 'path'
 import { app } from 'electron'
 import { deezerAuth, DeezerSession } from './services/deezerAuth'
 import { urlHasHost } from './utils/urlHost'
@@ -4030,8 +4030,8 @@ export class DeemixServer extends EventEmitter {
 
   private async handleStaticFile(path: string, res: ServerResponse): Promise<void> {
     // Security: Prevent directory traversal
-    const safePath = normalize(path).replace(/^(\.\.(\/|\\|$))+/, '')
-    if (safePath !== path || path.includes('..')) {
+    // posix: this is a URL path. The platform normalize() turns / into \ on Windows, which refused every file.
+    if (posix.normalize(path) !== path || path.includes('..')) {
       res.writeHead(403)
       res.end('Forbidden')
       return
