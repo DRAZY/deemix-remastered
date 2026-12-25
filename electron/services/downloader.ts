@@ -2190,7 +2190,7 @@ export class Downloader extends EventEmitter {
         .replace(/%bpm%/gi, bpm)
         .replace(/%label%/gi, label)
         .replace(/%isrc%/gi, isrc)
-        .replace(/%upc%/gi, upc)
+        .replace(/%(upc|barcode)%/gi, upc)
         .replace(/%explicit%/gi, explicit)
         .replace(/%track_id%/gi, trackId)
         .replace(/%album_id%/gi, albumId)

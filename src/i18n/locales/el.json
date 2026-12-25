@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "Αποθήκευση των κορυφαίων τραγουδιών ενός καλλιτέχνη σε έναν φάκελο καλλιτέχνη",
     "availableTemplateVars": "Διαθέσιμες μεταβλητές προτύπου:",
     "examplePath": "Παράδειγμα διαδρομής:",
+    "exampleFilename": "Παράδειγμα ονόματος αρχείου:",
     "tracknameTemplate": "Πρότυπο ονόματος τραγουδιού",
     "availableTracknameVars": "Διαθέσιμες μεταβλητές",
     "albumTrackTemplate": "Πρότυπο τραγουδιού άλμπουμ",

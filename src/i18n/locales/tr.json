@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "Bir sanatçının en iyi şarkılarını tek bir sanatçı klasörüne kaydet",
     "availableTemplateVars": "Mevcut şablon değişkenleri:",
     "examplePath": "Örnek yol:",
+    "exampleFilename": "Örnek dosya adı:",
     "tracknameTemplate": "Şarkı adı şablonu",
     "availableTracknameVars": "Mevcut değişkenler",
     "albumTrackTemplate": "Albüm şarkı şablonu",

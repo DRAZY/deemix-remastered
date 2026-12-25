@@ -535,6 +535,7 @@
     "topTracksInArtistFolder": "Enregistrer les meilleurs titres d’un artiste dans un seul dossier artiste",
     "availableTemplateVars": "Variables de modèle disponibles :",
     "examplePath": "Exemple de chemin :",
+    "exampleFilename": "Exemple de nom de fichier :",
     "tracknameTemplate": "Modèle de nom de piste",
     "availableTracknameVars": "Variables disponibles",
     "albumTrackTemplate": "Modèle des pistes d’album",

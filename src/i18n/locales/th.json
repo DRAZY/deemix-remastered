@@ -437,6 +437,7 @@
     "topTracksInArtistFolder": "บันทึกเพลงยอดนิยมของศิลปินไว้ในโฟลเดอร์ศิลปินเดียว",
     "availableTemplateVars": "ตัวแปรเทมเพลตที่ใช้ได้:",
     "examplePath": "เส้นทางตัวอย่าง:",
+    "exampleFilename": "ตัวอย่างชื่อไฟล์:",
     "tracknameTemplate": "เทมเพลตชื่อเพลง",
     "availableTracknameVars": "ตัวแปรที่ใช้ได้",
     "albumTrackTemplate": "เทมเพลตเพลงอัลบั้ม",

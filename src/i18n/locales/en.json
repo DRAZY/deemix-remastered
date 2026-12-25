@@ -535,6 +535,7 @@
     "topTracksInArtistFolder": "Save an artist's top tracks in one artist folder",
     "availableTemplateVars": "Available template variables:",
     "examplePath": "Example path:",
+    "exampleFilename": "Example file name:",
     "tracknameTemplate": "Trackname template",
     "availableTracknameVars": "Available variables",
     "albumTrackTemplate": "Album track template",
