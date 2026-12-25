@@ -2431,9 +2431,9 @@ export class Downloader extends EventEmitter {
       })
 
       const req = https.get(url, {
+        // No cookies: the address is already signed, and the file server has no use for the user's ARL.
         headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-          'Cookie': deezerAuth.getCookieString()
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
         },
         timeout: 30000, // 30s connection timeout
         signal: abortController.signal // pauseQueue can abort mid-stream
