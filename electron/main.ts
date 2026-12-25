@@ -603,6 +603,23 @@ async function initServer() {
   }
 }
 
+// Two copies would share one profile and overwrite each other's queue, settings
+// and sync state. exit() instead of quit(): the quit handler saves the sync state,
+// which this copy never loaded.
+if (!app.requestSingleInstanceLock()) {
+  console.log('[Main] Already running; showing that window instead')
+  app.exit(0)
+}
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+  } else if (app.isReady()) {
+    createWindow()
+  }
+})
+
 app.whenReady().then(async () => {
   removeOldLoginPartitions()
 
