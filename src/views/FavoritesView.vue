@@ -100,6 +100,9 @@ onMounted(async () => {
   artistSyncStore.init().catch(e => console.error('[Favorites] artistSyncStore.init failed:', e))
 })
 
+// Sync only knows Deezer ids, so Qobuz favorites can't be synced.
+const canSync = (item: Playlist | Artist) => (item as any).source !== 'qobuz'
+
 // Lookup of synced Deezer playlists keyed by sourcePlaylistId for O(1) badge/button state.
 const syncedDeezerById = computed<Map<string, SyncedPlaylist>>(() => {
   const m = new Map<string, SyncedPlaylist>()
@@ -215,7 +218,7 @@ async function syncAllFavorites() {
     // to dedupe across 300 entries — and we know the skipped count up front.
     const toAdd: Playlist[] = []
     let skipped = 0
-    for (const playlist of favoritesStore.favoritePlaylists) {
+    for (const playlist of favoritesStore.favoritePlaylists.filter(canSync)) {
       if (getSyncEntry(playlist.id)) {
         skipped++
         continue
@@ -343,7 +346,7 @@ async function confirmPinMode() {
 // modal if there's nothing to add. The actual bulk add runs in doSyncAllFavoriteArtists.
 function syncAllFavoriteArtists() {
   if (isBulkSyncing.value) return
-  const anyToAdd = favoritesStore.favoriteArtists.some(a => !getArtistSyncEntry(a.id))
+  const anyToAdd = favoritesStore.favoriteArtists.filter(canSync).some(a => !getArtistSyncEntry(a.id))
   if (!anyToAdd) {
     toastStore.info(t('favorites.artistSyncAllNoneAdded'))
     return
@@ -360,7 +363,7 @@ async function doSyncAllFavoriteArtists(mode: FirstSyncMode, date: string) {
   try {
     const toAdd: Artist[] = []
     let skipped = 0
-    for (const artist of favoritesStore.favoriteArtists) {
+    for (const artist of favoritesStore.favoriteArtists.filter(canSync)) {
       if (getArtistSyncEntry(artist.id)) {
         skipped++
         continue
@@ -759,6 +762,7 @@ async function importFromDeezer() {
           <!-- Per-card Pin toggle — click to pin, click again to unpin.
                Unpinning keeps the artist favorited; only the sync entry is removed. -->
           <button
+            v-if="canSync(artist)"
             @click="toggleSyncArtist(artist)"
             :disabled="artistSyncStore.isLoading"
             class="w-full px-2 py-1 font-mono text-[10px] tracking-[0.1em] uppercase border transition-colors group"
@@ -793,6 +797,7 @@ async function importFromDeezer() {
         >
           <AlbumCard
             :album="{
+              ...((playlist as any).source === 'qobuz' ? playlist : {}),
               id: playlist.id,
               title: playlist.title,
               cover_medium: playlist.picture_medium,
@@ -854,6 +859,7 @@ async function importFromDeezer() {
           <!-- Per-card Sync toggle — click to add, click again to unsync.
                Unsync keeps the playlist favorited; it only stops syncing it. -->
           <button
+            v-if="canSync(playlist)"
             @click="toggleSyncPlaylist(playlist)"
             :disabled="syncStore.isLoading"
             class="w-full px-2 py-1 font-mono text-[10px] tracking-[0.1em] uppercase border transition-colors group"
