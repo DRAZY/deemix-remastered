@@ -1,14 +1,14 @@
-import { app, autoUpdater as nativeUpdater, BrowserWindow, powerMonitor, shell } from 'electron'
+import { app, autoUpdater as nativeUpdater, BrowserWindow, net, powerMonitor, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { execFile, spawn } from 'child_process'
-import { createHash } from 'crypto'
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'fs'
 import { dirname, join, resolve } from 'path'
 import { promisify } from 'util'
 import {
   installMode, isDeveloperIdSigned, newer, parkedExePath, portableApplyCommandLine, PORTABLE_APPLY_FILE, PORTABLE_APPLY_SCRIPT, PORTABLE_UPDATE_DIR,
   portableAsset, portableOutcome, portableOutcomeMessage, verifyDigest, type InstallMode, type ManualReason, type ReleaseAsset
 } from './updatePlan'
+import { streamToFile } from './streamToFile'
 
 /**
  * App updates, from GitHub Releases. A check 15 s after launch, then on the schedule the user picked in Settings,
@@ -109,6 +109,20 @@ function updateInstallMode(): Promise<InstallMode> {
     console.log(`[Update] install mode: ${mode.kind}${mode.kind === 'manual' ? ` (${mode.reason})` : ''}`)
     return mode
   })())
+}
+
+/** Appends one line to userData/logs/update.log (kept under 200 KB) and the console. Never throws. */
+function updateLog(line: string): void {
+  console.log(`[Update] ${line}`)
+  try {
+    const dir = join(app.getPath('userData'), 'logs')
+    mkdirSync(dir, { recursive: true })
+    const file = join(dir, 'update.log')
+    if (existsSync(file) && statSync(file).size > 200_000) rmSync(file, { force: true })
+    appendFileSync(file, `${new Date().toISOString()} ${app.getVersion()} ${line}\n`)
+  } catch {
+    /* the log is a convenience */
+  }
 }
 
 function set(next: Partial<UpdateStatus>): void {
@@ -252,29 +266,22 @@ async function downloadPortable(): Promise<void> {
   mkdirSync(work, { recursive: true })
   const staging = join(work, `${asset.name}.download`)
   console.log(`[Update] portable: downloading ${asset.name}`)
-  const res = await fetch(asset.browser_download_url, { headers: { 'User-Agent': `DeemixRemastered/${app.getVersion()}` }, redirect: 'follow' })
+  // Chromium's network stack, the same one the browser uses: Node's fetch was far slower on Windows (see streamToFile.ts).
+  const started = Date.now()
+  const res = await net.fetch(asset.browser_download_url, { headers: { 'User-Agent': `DeemixRemastered/${app.getVersion()}` } })
   if (!res.ok || !res.body) throw new Error(`download ${res.status} for ${asset.name}`)
   const total = Number(res.headers.get('content-length')) || asset.size || 0
-  const hash = createHash('sha256')
-  const out = createWriteStream(staging)
-  let got = 0
   let lastPct = -1
   try {
-    const reader = (res.body as ReadableStream<Uint8Array>).getReader()
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      hash.update(value)
-      if (!out.write(value)) await new Promise<void>((r) => out.once('drain', () => r()))
-      got += value.length
+    const result = await streamToFile(res.body as ReadableStream<Uint8Array>, staging, (got) => {
       const pct = total ? Math.min(99, Math.floor((got / total) * 100)) : 0
       if (pct !== lastPct) set({ state: 'downloading', progress: (lastPct = pct) })
-    }
-    await new Promise<void>((ok, fail) => out.end((err?: Error | null) => (err ? fail(err) : ok())))
-    const sha = verifyDigest(hash.digest('hex'), asset.name, asset.digest)
+    })
+    const secs = Math.max(0.001, (Date.now() - started) / 1000)
+    updateLog(`portable: downloaded ${asset.name}, ${(result.bytes / 1e6).toFixed(1)} MB in ${secs.toFixed(1)} s (${(result.bytes / 1e6 / secs).toFixed(1)} MB/s, ${result.writes} writes)`)
+    const sha = verifyDigest(result.sha256, asset.name, asset.digest)
     console.log(`[Update] portable: ${asset.name} verified, sha256 ${sha}`)
   } catch (e) {
-    out.destroy()
     rmSync(work, { recursive: true, force: true })
     throw e
   }
@@ -334,7 +341,7 @@ export function cleanupPortableUpdate(): void {
     try {
       const text = existsSync(log) ? readFileSync(log, 'utf8').trim() : ''
       const outcome = portableOutcome(text)
-      console.log(`[Update] portable: last update ${outcome} (${text || 'no log'}); running ${app.getVersion()}`)
+      updateLog(`portable: last update ${outcome} (${text || 'no log'})`)
       if (outcome !== 'applied') {
         const versionFile = join(work, 'version')
         const version = existsSync(versionFile) ? readFileSync(versionFile, 'utf8').trim() : ''
