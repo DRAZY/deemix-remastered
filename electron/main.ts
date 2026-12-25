@@ -6,6 +6,7 @@ import { DeemixServer } from './server'
 import { API_TOKEN_HEADER, isApiUrl } from './apiGuard'
 import { DEEZER_LOGIN_PARTITION, QOBUZ_LOGIN_PARTITION, isDeezerCookieDomain, oldLoginPartitionDirs } from './loginPartitions'
 import { playlistSync } from './services/playlistSync'
+import { readCredential } from './services/storedCredential'
 import { artistSync } from './services/artistSync'
 import { spotifyAPI } from './services/spotifyAPI'
 import { qobuzAuth } from './services/qobuzAuth'
@@ -374,17 +375,7 @@ async function initServer() {
     try {
       const credentialsPath = getCredentialsPath()
       const credData = JSON.parse(await readFile(credentialsPath, 'utf-8'))
-      const decodeField = (stored: any): string => {
-        if (!stored || !stored.data) return ''
-        if (stored.encrypted && safeStorage.isEncryptionAvailable()) {
-          // Encrypted but unreadable (keychain access denied): no credential, never the ciphertext.
-          try { return safeStorage.decryptString(Buffer.from(stored.data, 'base64')) } catch { return '' }
-        }
-        if (stored.obfuscated) {
-          try { return Buffer.from(stored.data.split('').reverse().join(''), 'base64').toString('utf-8') } catch { /* fall through */ }
-        }
-        return stored.data || ''
-      }
+      const decodeField = (stored: any): string => readCredential(stored, safeStorage) || ''
       const spotifyClientId = decodeField(credData.spotifyClientId)
       const spotifyClientSecret = decodeField(credData.spotifyClientSecret)
       if (spotifyClientId && spotifyClientSecret) {
@@ -837,18 +828,7 @@ ipcMain.handle('safeStorage:encrypt', (_, plaintext: string) => {
 })
 
 ipcMain.handle('safeStorage:decrypt', (_, encryptedBase64: string, isEncrypted: boolean) => {
-  if (!isEncrypted || !safeStorage.isEncryptionAvailable()) {
-    // Data was stored as plaintext, return as-is
-    return encryptedBase64
-  }
-  try {
-    const buffer = Buffer.from(encryptedBase64, 'base64')
-    return safeStorage.decryptString(buffer)
-  } catch (error) {
-    console.error('[Security] Decryption failed:', error)
-    // Encrypted but unreadable (keychain access denied): no credential, never the ciphertext.
-    return ''
-  }
+  return readCredential({ data: encryptedBase64, encrypted: isEncrypted }, safeStorage) || ''
 })
 
 // Deezer browser-based login
@@ -1257,33 +1237,7 @@ ipcMain.handle('storage:loadCredentials', async () => {
     const fileData = await readFile(credentialsPath, 'utf-8')
     const data = JSON.parse(fileData)
 
-    // Helper to decode credential based on storage format
-    const decodeCredential = (stored: { data: string; encrypted?: boolean; obfuscated?: boolean } | undefined): string | undefined => {
-      if (!stored || !stored.data) return undefined
-
-      // Encrypted with safeStorage
-      if (stored.encrypted && safeStorage.isEncryptionAvailable()) {
-        try {
-          const buffer = Buffer.from(stored.data, 'base64')
-          return safeStorage.decryptString(buffer)
-        } catch {
-          // Fall through to other methods
-        }
-      }
-
-      // Obfuscated (base64 reversed) - fallback when encryption wasn't available
-      if (stored.obfuscated) {
-        try {
-          const deobfuscated = stored.data.split('').reverse().join('')
-          return Buffer.from(deobfuscated, 'base64').toString('utf-8')
-        } catch {
-          // Fall through to plaintext
-        }
-      }
-
-      // Legacy plaintext storage
-      return stored.data
-    }
+    const decodeCredential = (stored: any) => readCredential(stored, safeStorage)
 
     const result: { arl?: string; spotifyClientId?: string; spotifyClientSecret?: string; spotifyUsername?: string; qobuzUserId?: string; qobuzToken?: string; qobuzAppId?: string; qobuzAppSecret?: string } = {}
     result.arl = decodeCredential(data.arl)
