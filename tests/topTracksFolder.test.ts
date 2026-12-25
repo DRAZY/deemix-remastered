@@ -32,7 +32,8 @@ async function folderOf(options: any) {
     trackId: 1, outputPath: '/music', quality: 'MP3_320', isSingle: true, folderSettings: folders(),
     trackTemplates: { trackNameTemplate: '%artist% - %title%' }, ...options
   }, 'MP3_320')
-  return file.split('/').slice(0, -1).join('/')
+  // Windows builds the same path with backslashes.
+  return file.replaceAll('\\', '/').split('/').slice(0, -1).join('/')
 }
 
 describe('Download Top Tracks into one artist folder (#194)', () => {
