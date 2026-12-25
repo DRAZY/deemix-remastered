@@ -3706,9 +3706,10 @@ export class Downloader extends EventEmitter {
       const audioData = flacData.slice(audioDataOffset)
       chunks.push(audioData)
 
-      // Write the new FLAC file
+      // Write the new FLAC file through a temp file and a rename, as MP3 tags and cover art already are: writing
+      // straight over the only copy could leave a damaged track if the app or the machine stops mid-write.
       const outputBuffer = Buffer.concat(chunks)
-      fs.writeFileSync(filePath, outputBuffer)
+      await this.writeFileAtomic(filePath, outputBuffer)
 
       console.log(`[Downloader] FLAC tags written successfully (${comments.length} fields, picture: ${pictureData ? 'yes' : 'no'})`)
     } catch (error) {
