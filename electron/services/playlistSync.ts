@@ -5,6 +5,7 @@ import { readFile, writeFile, mkdir, rename } from 'fs/promises'
 import { spotifyAPI, describeSpotifyError } from './spotifyAPI'
 import { spotifyConverter } from './spotifyConverter'
 import { deezerAuth } from './deezerAuth'
+import { SyncScheduler } from './syncSchedule'
 import { downloader, type DownloadOptions, type FolderSettings, type TrackTemplates, type MetadataSettings } from './downloader'
 import { fetchDeezerPublicJson } from './deezerPublicApi'
 import { logSafe } from './logSafe'
@@ -161,7 +162,13 @@ export async function runPool<T, R>(
 class PlaylistSyncEngine extends EventEmitter {
   private state: SyncState = { playlists: [] }
   private activeSyncs = new Map<string, boolean>()
-  private schedulerInterval: NodeJS.Timeout | null = null
+  private scheduler = new SyncScheduler({
+    entries: () => this.state.playlists,
+    isActive: id => this.activeSyncs.has(id),
+    hasFreeSlot: () => this.activeSyncs.size < 3,
+    sync: id => this.syncPlaylist(id),
+    intervals: SCHEDULE_INTERVALS
+  })
   private isInitialized = false
   private settingsProvider: SettingsProvider | null = null
 
@@ -180,7 +187,6 @@ class PlaylistSyncEngine extends EventEmitter {
 
   async init(): Promise<void> {
     await this.loadState()
-    this.startScheduler()
     this.isInitialized = true
 
     // Parallel sync attaches up to maxConcurrentDownloads × 3 listeners on
@@ -191,22 +197,11 @@ class PlaylistSyncEngine extends EventEmitter {
       (downloader as any).setMaxListeners(400)
     }
 
-    // Trigger launch syncs
-    const launchPlaylists = this.state.playlists.filter(
-      p => p.enabled && p.schedule === 'launch'
-    )
-    for (const playlist of launchPlaylists) {
-      this.syncPlaylist(playlist.id).catch(err =>
-        console.error(`[PlaylistSync] Launch sync failed for ${playlist.id}:`, err)
-      )
-    }
+    this.scheduler.start()
   }
 
   async shutdown(): Promise<void> {
-    if (this.schedulerInterval) {
-      clearInterval(this.schedulerInterval)
-      this.schedulerInterval = null
-    }
+    this.scheduler.stop()
     await this.saveState()
   }
 
@@ -255,25 +250,6 @@ class PlaylistSyncEngine extends EventEmitter {
       }
     })
     return this.savePromise
-  }
-
-  private startScheduler(): void {
-    // Check every 60 seconds which playlists are due for sync
-    this.schedulerInterval = setInterval(() => {
-      const now = Date.now()
-      for (const playlist of this.state.playlists) {
-        if (!playlist.enabled || playlist.schedule === 'manual' || playlist.schedule === 'launch') continue
-        if (this.activeSyncs.has(playlist.id)) continue
-
-        const interval = SCHEDULE_INTERVALS[playlist.schedule]
-        const lastSync = playlist.lastSyncAt ? new Date(playlist.lastSyncAt).getTime() : 0
-        if (now - lastSync >= interval) {
-          this.syncPlaylist(playlist.id).catch(err =>
-            console.error(`[PlaylistSync] Scheduled sync failed for ${playlist.id}:`, err)
-          )
-        }
-      }
-    }, 60000)
   }
 
   // CRUD Operations
@@ -898,6 +874,7 @@ class PlaylistSyncEngine extends EventEmitter {
       return result
     } finally {
       this.activeSyncs.delete(id)
+      this.scheduler.check()
     }
   }
 

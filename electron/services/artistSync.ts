@@ -3,6 +3,7 @@ import { app } from 'electron'
 import { join } from 'path'
 import { readFile } from 'fs/promises'
 import { deezerAuth } from './deezerAuth'
+import { SyncScheduler } from './syncSchedule'
 import { downloader, type DownloadOptions, type FolderSettings, type TrackTemplates, type MetadataSettings } from './downloader'
 import { runPool, safeWriteJson, quarantineCorruptFile } from './playlistSync'
 import { fetchDeezerPublicJson, fetchDeezerPublicPaginated } from './deezerPublicApi'
@@ -66,6 +67,9 @@ export interface SyncedArtist {
   lastSyncAt: string | null
   lastSyncStatus: 'success' | 'partial' | 'error' | null
   lastSyncError: string | null
+  // The first sync failed before it could look at the discography, so
+  // firstSyncMode still has to be applied.
+  firstSyncPending?: boolean
   knownAlbumIds: string[]
   failedAlbums: Array<{
     sourceAlbumId: string
@@ -157,7 +161,13 @@ class ArtistSyncEngine extends EventEmitter {
   private state: SyncState = { artists: [] }
   private activeSyncs = new Map<string, boolean>()
   private cancelRequested = new Set<string>()
-  private schedulerInterval: NodeJS.Timeout | null = null
+  private scheduler = new SyncScheduler({
+    entries: () => this.state.artists,
+    isActive: id => this.activeSyncs.has(id),
+    hasFreeSlot: () => this.activeSyncs.size < 3,
+    sync: id => this.syncArtist(id),
+    intervals: SCHEDULE_INTERVALS
+  })
   private isInitialized = false
   private settingsProvider: ArtistSettingsProvider | null = null
 
@@ -171,22 +181,12 @@ class ArtistSyncEngine extends EventEmitter {
 
   async init(): Promise<void> {
     await this.loadState()
-    this.startScheduler()
     this.isInitialized = true
-
-    const launchArtists = this.state.artists.filter(a => a.enabled && a.schedule === 'launch')
-    for (const artist of launchArtists) {
-      this.syncArtist(artist.id).catch(err =>
-        console.error(`[ArtistSync] Launch sync failed for ${artist.id}:`, err)
-      )
-    }
+    this.scheduler.start()
   }
 
   async shutdown(): Promise<void> {
-    if (this.schedulerInterval) {
-      clearInterval(this.schedulerInterval)
-      this.schedulerInterval = null
-    }
+    this.scheduler.stop()
     await this.saveState()
   }
 
@@ -235,24 +235,6 @@ class ArtistSyncEngine extends EventEmitter {
       }
     })
     return this.savePromise
-  }
-
-  private startScheduler(): void {
-    this.schedulerInterval = setInterval(() => {
-      const now = Date.now()
-      for (const artist of this.state.artists) {
-        if (!artist.enabled || artist.schedule === 'manual' || artist.schedule === 'launch') continue
-        if (this.activeSyncs.has(artist.id)) continue
-
-        const interval = SCHEDULE_INTERVALS[artist.schedule]
-        const lastSync = artist.lastSyncAt ? new Date(artist.lastSyncAt).getTime() : 0
-        if (now - lastSync >= interval) {
-          this.syncArtist(artist.id).catch(err =>
-            console.error(`[ArtistSync] Scheduled sync failed for ${artist.id}:`, err)
-          )
-        }
-      }
-    }, 60000)
   }
 
   // CRUD
@@ -414,6 +396,7 @@ class ArtistSyncEngine extends EventEmitter {
         lastSyncAt: raw.lastSyncAt ?? null,
         lastSyncStatus: raw.lastSyncStatus ?? null,
         lastSyncError: raw.lastSyncError ?? null,
+        firstSyncPending: raw.firstSyncPending === true,
         knownAlbumIds: Array.isArray(raw.knownAlbumIds) ? raw.knownAlbumIds.map(String) : [],
         failedAlbums: Array.isArray(raw.failedAlbums) ? raw.failedAlbums : [],
         partialAlbums: Array.isArray(raw.partialAlbums) ? raw.partialAlbums : [],
@@ -503,6 +486,7 @@ class ArtistSyncEngine extends EventEmitter {
     artist.totalTracksDownloaded = 0
     artist.lastSyncStatus = null
     artist.lastSyncError = null
+    artist.firstSyncPending = false
     await this.saveState()
     this.emit('artists:changed', this.state.artists)
     return true
@@ -598,6 +582,7 @@ class ArtistSyncEngine extends EventEmitter {
     this.activeSyncs.set(id, true)
     this.cancelRequested.delete(id)
     this.emit('sync:start', id)
+    const isFirstSync = artist.lastSyncAt === null || artist.firstSyncPending === true
     console.log(`[ArtistSync] Starting sync for "${artist.sourceArtistName}" (deezer:${artist.sourceArtistId})`)
 
     try {
@@ -610,7 +595,6 @@ class ArtistSyncEngine extends EventEmitter {
       // albums that left the filtered discography so they don't retry forever.
       artist.partialAlbums = (artist.partialAlbums || []).filter(p => filteredIds.includes(p.sourceAlbumId))
       const newAlbumIds = filteredIds.filter(aid => !known.has(aid))
-      const isFirstSync = artist.lastSyncAt === null
 
       this.emit('sync:progress', id, { current: 0, total: newAlbumIds.length, phase: 'resolving' })
 
@@ -848,6 +832,7 @@ class ArtistSyncEngine extends EventEmitter {
         artist.partialAlbums = [...partialMap.values()]
       }
 
+      artist.firstSyncPending = false
       artist.failedAlbums = failed
       artist.totalAlbumsDownloaded += downloadedAlbumCount
       artist.totalTracksDownloaded += downloadedTrackCount
@@ -876,6 +861,7 @@ class ArtistSyncEngine extends EventEmitter {
     } catch (err: any) {
       artist.lastSyncAt = new Date().toISOString()
       artist.lastSyncStatus = 'error'
+      artist.firstSyncPending = isFirstSync
       artist.lastSyncError = err.message
       await this.saveState()
       const result: ArtistSyncResult = {
@@ -892,6 +878,7 @@ class ArtistSyncEngine extends EventEmitter {
     } finally {
       this.activeSyncs.delete(id)
       this.cancelRequested.delete(id)
+      this.scheduler.check()
     }
   }
 
