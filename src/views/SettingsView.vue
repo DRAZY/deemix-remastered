@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch, computed } from 'vue'
+import { onMounted, ref, watch, computed, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSettingsStore, type ColorTheme } from '../stores/settingsStore'
 import { useProfileStore } from '../stores/profileStore'
@@ -11,6 +11,7 @@ import FlagIcon from '../components/FlagIcon.vue'
 import ProfileSelector from '../components/ProfileSelector.vue'
 import BackupRestore from '../components/BackupRestore.vue'
 import { useContextMenu } from '../composables/useContextMenu'
+import { effectiveTemplate, exampleTrack, insertAtCursor, previewFilename, type TrackTemplate } from '../utils/templatePreview'
 
 const { t } = useI18n()
 const settingsStore = useSettingsStore()
@@ -468,9 +469,23 @@ function resetTemplates() {
   settingsStore.settings.playlistTrackTemplate = defaultTemplates.playlistTrackTemplate
 }
 
-function insertVariable(template: 'trackNameTemplate' | 'albumTrackTemplate' | 'playlistTrackTemplate', variable: string) {
-  settingsStore.settings[template] += variable
+// The field keeps its cursor position after losing focus to the variable button
+async function insertVariable(template: TrackTemplate, variable: string) {
+  const input = document.getElementById(template) as HTMLInputElement | null
+  const { value, cursor } = insertAtCursor(settingsStore.settings[template], variable, input?.selectionStart ?? null, input?.selectionEnd ?? null)
+  settingsStore.settings[template] = value
   saveNow()
+  await nextTick()
+  input?.focus()
+  input?.setSelectionRange(cursor, cursor)
+}
+
+function templateExample(template: TrackTemplate) {
+  const words = {
+    title: t('analyzer.fields.title'), artist: t('settings.exampleArtistName'), album: t('analyzer.fields.album'),
+    label: t('analyzer.fields.label'), genre: t('settings.tags.genre')
+  }
+  return previewFilename(effectiveTemplate(settingsStore.settings, template), exampleTrack(words, template), settingsStore.settings.quality)
 }
 
 // Explicit save function - call this on every settings change
@@ -1168,11 +1183,17 @@ async function reindexLibrary() {
         <div class="space-y-3">
         <label class="block font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted">{{ t('settings.tracknameTemplate') }}</label>
         <input
+          id="trackNameTemplate"
           v-model="settingsStore.settings.trackNameTemplate"
           type="text"
           placeholder="%artist% - %title%"
           class="w-full px-3 py-2 bg-background-main/60 font-mono text-[13px] border border-white/[0.1] focus:border-primary-500/50 outline-none"
         />
+
+        <div class="p-3 bg-background-main/60 border border-white/[0.06]">
+          <p class="font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted mb-1">{{ t('settings.exampleFilename') }}</p>
+          <code class="text-sm text-primary-400 break-all">{{ templateExample('trackNameTemplate') }}</code>
+        </div>
 
         <!-- Collapsible variables -->
         <button
@@ -1208,11 +1229,17 @@ async function reindexLibrary() {
       <div class="space-y-3">
         <label class="block font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted">{{ t('settings.albumTrackTemplate') }}</label>
         <input
+          id="albumTrackTemplate"
           v-model="settingsStore.settings.albumTrackTemplate"
           type="text"
           placeholder="%tracknumber% - %title%"
           class="w-full px-3 py-2 bg-background-main/60 font-mono text-[13px] border border-white/[0.1] focus:border-primary-500/50 outline-none"
         />
+
+        <div class="p-3 bg-background-main/60 border border-white/[0.06]">
+          <p class="font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted mb-1">{{ t('settings.exampleFilename') }}</p>
+          <code class="text-sm text-primary-400 break-all">{{ templateExample('albumTrackTemplate') }}</code>
+        </div>
 
         <!-- Collapsible variables -->
         <button
@@ -1248,11 +1275,17 @@ async function reindexLibrary() {
       <div class="space-y-3">
         <label class="block font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted">{{ t('settings.playlistTrackTemplate') }}</label>
         <input
+          id="playlistTrackTemplate"
           v-model="settingsStore.settings.playlistTrackTemplate"
           type="text"
           placeholder="%position% - %artist% - %title%"
           class="w-full px-3 py-2 bg-background-main/60 font-mono text-[13px] border border-white/[0.1] focus:border-primary-500/50 outline-none"
         />
+
+        <div class="p-3 bg-background-main/60 border border-white/[0.06]">
+          <p class="font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted mb-1">{{ t('settings.exampleFilename') }}</p>
+          <code class="text-sm text-primary-400 break-all">{{ templateExample('playlistTrackTemplate') }}</code>
+        </div>
 
         <!-- Collapsible variables -->
         <button

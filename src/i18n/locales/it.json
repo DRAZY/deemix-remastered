@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "Salva i brani top di un artista in un'unica cartella artista",
     "availableTemplateVars": "Variabili modello disponibili:",
     "examplePath": "Percorso di esempio:",
+    "exampleFilename": "Nome file di esempio:",
     "tracknameTemplate": "Modello nome brano",
     "availableTracknameVars": "Variabili disponibili",
     "albumTrackTemplate": "Modello brano album",

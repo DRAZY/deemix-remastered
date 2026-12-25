@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "I-save ang top tracks ng artist sa iisang folder ng artist",
     "availableTemplateVars": "Mga available na template variable:",
     "examplePath": "Halimbawa ng path:",
+    "exampleFilename": "Halimbawa ng pangalan ng file:",
     "tracknameTemplate": "Template ng trackname",
     "availableTracknameVars": "Mga available na variable",
     "albumTrackTemplate": "Template ng album track",

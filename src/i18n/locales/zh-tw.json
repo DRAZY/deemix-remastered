@@ -437,6 +437,7 @@
     "topTracksInArtistFolder": "將藝人的熱門曲目儲存到同一個藝人資料夾",
     "availableTemplateVars": "可用的範本變數：",
     "examplePath": "範例路徑：",
+    "exampleFilename": "範例檔案名稱：",
     "tracknameTemplate": "曲目名稱範本",
     "availableTracknameVars": "可用變數",
     "albumTrackTemplate": "專輯曲目範本",

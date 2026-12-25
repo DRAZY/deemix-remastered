@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "Zapisuj najpopularniejsze utwory artysty w jednym folderze artysty",
     "availableTemplateVars": "Dostępne zmienne szablonu:",
     "examplePath": "Przykładowa ścieżka:",
+    "exampleFilename": "Przykładowa nazwa pliku:",
     "tracknameTemplate": "Szablon nazwy utworu",
     "availableTracknameVars": "Dostępne zmienne",
     "albumTrackTemplate": "Szablon utworu albumu",

@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "حفظ أفضل أغاني الفنان في مجلد فنان واحد",
     "availableTemplateVars": "متغيرات القالب المتاحة:",
     "examplePath": "مسار المثال:",
+    "exampleFilename": "مثال لاسم الملف:",
     "tracknameTemplate": "قالب اسم المسار",
     "availableTracknameVars": "المتغيرات المتاحة",
     "albumTrackTemplate": "قالب مسار الألبوم",

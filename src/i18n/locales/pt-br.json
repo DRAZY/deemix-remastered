@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "Salvar as top faixas de um artista em uma única pasta do artista",
     "availableTemplateVars": "Variáveis de modelo disponíveis:",
     "examplePath": "Caminho de exemplo:",
+    "exampleFilename": "Nome de arquivo de exemplo:",
     "tracknameTemplate": "Modelo de nome de faixa",
     "availableTracknameVars": "Variáveis disponíveis",
     "albumTrackTemplate": "Modelo de faixa de álbum",

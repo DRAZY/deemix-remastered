@@ -437,6 +437,7 @@
     "topTracksInArtistFolder": "Lưu các bài hát hàng đầu của nghệ sĩ vào một thư mục nghệ sĩ",
     "availableTemplateVars": "Biến mẫu có sẵn:",
     "examplePath": "Đường dẫn ví dụ:",
+    "exampleFilename": "Tên tệp ví dụ:",
     "tracknameTemplate": "Mẫu tên bài hát",
     "availableTracknameVars": "Biến có sẵn",
     "albumTrackTemplate": "Mẫu bài hát album",
