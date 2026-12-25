@@ -1024,7 +1024,7 @@ const contextMenuItems = computed(() => {
               @click.stop="toggleAlbumSelection(album.id)"
               class="absolute top-2 left-2 z-10 w-7 h-7 rounded-full flex items-center justify-center transition-all shadow-lg"
               :class="selectedAlbums.has(album.id)
-                ? 'bg-primary-500 text-white'
+                ? 'bg-primary-500 text-background-main'
                 : 'bg-black/60 hover:bg-primary-500/80 text-white/80 hover:text-white'"
             >
               <svg v-if="selectedAlbums.has(Number(album.id))" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">

@@ -238,7 +238,7 @@ function exportProfile(id: string) {
         <button
           @click="saveCurrentProfile"
           :disabled="!newProfileName.trim()"
-          class="px-4 py-2 text-sm font-medium rounded-lg bg-primary-500 text-white hover:bg-primary-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="px-4 py-2 text-sm font-medium rounded-lg btn-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {{ t('common.save') }}
         </button>
