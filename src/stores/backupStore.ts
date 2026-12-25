@@ -395,12 +395,17 @@ export const useBackupStore = defineStore('backup', () => {
       if (selected.credentials && file.segments.credentials) {
         try {
           const c = file.segments.credentials
-          // Push into the live settings store so the existing watcher saves
-          // each field through its own secure-storage path.
-          if (typeof c.arl === 'string') settingsStore.settings.arl = c.arl
-          if (typeof c.spotifyClientId === 'string') settingsStore.settings.spotifyClientId = c.spotifyClientId
-          if (typeof c.spotifyClientSecret === 'string') settingsStore.settings.spotifyClientSecret = c.spotifyClientSecret
-          if (typeof c.spotifyUsername === 'string') settingsStore.settings.spotifyUsername = c.spotifyUsername
+          // Through the setters: the settings watcher blanks logins before it
+          // saves, only these write them to secure storage. A login the backup
+          // doesn't have leaves the current one alone.
+          const text = (value: unknown, current: string) => typeof value === 'string' && value ? value : current
+          const now = settingsStore.settings
+          await settingsStore.setArl(text(c.arl, now.arl))
+          await settingsStore.setSpotifyCredentials(
+            text(c.spotifyClientId, now.spotifyClientId),
+            text(c.spotifyClientSecret, now.spotifyClientSecret),
+            text(c.spotifyUsername, now.spotifyUsername)
+          )
           result.credentials = 'ok'
         } catch (e: any) {
           result.credentials = 'error'
