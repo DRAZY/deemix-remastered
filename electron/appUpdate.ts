@@ -1,7 +1,7 @@
 import { app, autoUpdater as nativeUpdater, BrowserWindow, net, powerMonitor, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { execFile, spawn } from 'child_process'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'fs'
+import { closeSync, existsSync, fstatSync, ftruncateSync, mkdirSync, openSync, readFileSync, rmSync, unlinkSync, writeFileSync, writeSync } from 'fs'
 import { dirname, join, resolve } from 'path'
 import { promisify } from 'util'
 import {
@@ -111,17 +111,25 @@ function updateInstallMode(): Promise<InstallMode> {
   })())
 }
 
-/** Appends one line to userData/logs/update.log (kept under 200 KB) and the console. Never throws. */
+/**
+ * Appends one line to userData/logs/update.log and the console. Never throws. The file is opened once and its size
+ * read from that handle, so there is no check-then-act on the path; past 200 KB it is truncated before the write.
+ * Lines are reduced to printable ASCII and 300 characters, since some parts come from a GitHub release or a log.
+ */
 function updateLog(line: string): void {
-  console.log(`[Update] ${line}`)
+  const safe = line.replace(/[^\x20-\x7E]/g, '?').slice(0, 300)
+  console.log(`[Update] ${safe}`)
+  let fd: number | undefined
   try {
     const dir = join(app.getPath('userData'), 'logs')
     mkdirSync(dir, { recursive: true })
-    const file = join(dir, 'update.log')
-    if (existsSync(file) && statSync(file).size > 200_000) rmSync(file, { force: true })
-    appendFileSync(file, `${new Date().toISOString()} ${app.getVersion()} ${line}\n`)
+    fd = openSync(join(dir, 'update.log'), 'a+')
+    if (fstatSync(fd).size > 200_000) ftruncateSync(fd, 0)
+    writeSync(fd, `${new Date().toISOString()} ${app.getVersion()} ${safe}\n`)
   } catch {
     /* the log is a convenience */
+  } finally {
+    if (fd !== undefined) try { closeSync(fd) } catch { /* ignore */ }
   }
 }
 
@@ -278,7 +286,7 @@ async function downloadPortable(): Promise<void> {
       if (pct !== lastPct) set({ state: 'downloading', progress: (lastPct = pct) })
     })
     const secs = Math.max(0.001, (Date.now() - started) / 1000)
-    updateLog(`portable: downloaded ${asset.name}, ${(result.bytes / 1e6).toFixed(1)} MB in ${secs.toFixed(1)} s (${(result.bytes / 1e6 / secs).toFixed(1)} MB/s, ${result.writes} writes)`)
+    updateLog(`portable: downloaded the update, ${(result.bytes / 1e6).toFixed(1)} MB in ${secs.toFixed(1)} s (${(result.bytes / 1e6 / secs).toFixed(1)} MB/s, ${result.writes} writes)`)
     const sha = verifyDigest(result.sha256, asset.name, asset.digest)
     console.log(`[Update] portable: ${asset.name} verified, sha256 ${sha}`)
   } catch (e) {
