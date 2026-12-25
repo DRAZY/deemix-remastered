@@ -95,6 +95,7 @@ declare global {
         loadCredentials: () => Promise<ElectronCredentialsLoadResult>
         loadDownloadsState: () => Promise<{ downloads: any[]; downloadHistory: any[] } | null>
         saveDownloadsState: (state: { downloads: any[]; downloadHistory: any[] }) => Promise<ElectronStorageResult>
+        saveDownloadsStateNow?: (state: { downloads: any[]; downloadHistory: any[] }) => ElectronStorageResult
         saveSettings: (settings: object) => Promise<ElectronStorageResult>
         loadSettings: () => Promise<ElectronSettingsLoadResult>
         saveProfiles: (data: object) => Promise<ElectronStorageResult>

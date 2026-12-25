@@ -334,6 +334,7 @@ export const useDownloadStore = defineStore('downloads', () => {
     }
   }
 
+  let isLoaded = false
   async function init() {
     if (window.electronAPI) {
       serverPort.value = await window.electronAPI.getServerPort()
@@ -402,6 +403,7 @@ export const useDownloadStore = defineStore('downloads', () => {
         console.error('Failed to load downloads:', e)
       }
     }
+    isLoaded = true
     // Ensure the on-disk copy exists/reflects whatever we just loaded — this is
     // what completes the one-time localStorage → file migration.
     persistStateToDisk()
@@ -1900,15 +1902,16 @@ export const useDownloadStore = defineStore('downloads', () => {
   // update-proof state-of-record). localStorage writes stay alongside as the
   // dev/browser fallback.
   let diskPersistTimer: ReturnType<typeof setTimeout> | null = null
+  const stateForDisk = () => ({
+    downloads: JSON.parse(JSON.stringify(downloads.value)),
+    downloadHistory: JSON.parse(JSON.stringify(downloadHistory.value))
+  })
   function persistStateToDisk() {
     if (!window.electronAPI?.storage?.saveDownloadsState) return
     if (diskPersistTimer) clearTimeout(diskPersistTimer)
     diskPersistTimer = setTimeout(() => {
       diskPersistTimer = null
-      window.electronAPI!.storage.saveDownloadsState({
-        downloads: JSON.parse(JSON.stringify(downloads.value)),
-        downloadHistory: JSON.parse(JSON.stringify(downloadHistory.value))
-      }).catch((e: any) => console.error('[DownloadStore] Disk persist failed:', e))
+      window.electronAPI!.storage.saveDownloadsState(stateForDisk()).catch((e: any) => console.error('[DownloadStore] Disk persist failed:', e))
     }, 800)
   }
 
@@ -1943,6 +1946,17 @@ export const useDownloadStore = defineStore('downloads', () => {
     }
     localStorage.setItem('downloads', JSON.stringify(downloads.value))
     persistStateToDisk()
+  }
+
+  /** The window is closing: no timer will fire any more, so write everything now. */
+  function saveOnClose(clearQueue: boolean) {
+    // Not loaded yet means `downloads` is still empty; the saved queue is the real one.
+    if (!isLoaded) return
+    if (clearQueue) clearAll()
+    saveDownloadsImmediate()
+    if (diskPersistTimer) clearTimeout(diskPersistTimer)
+    diskPersistTimer = null
+    window.electronAPI?.storage?.saveDownloadsStateNow?.(stateForDisk())
   }
 
   /**
@@ -2055,7 +2069,7 @@ export const useDownloadStore = defineStore('downloads', () => {
     reorderDownload,
     pauseQueue,
     resumeQueue,
-    saveDownloadsImmediate,
+    saveOnClose,
     isSessionError,
     syncSettingsToServer,
     downloadHistory,

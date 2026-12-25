@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, dialog, Menu, session, safeStorage, clipboard } from 'electron'
 import { join, normalize, resolve } from 'path'
 import { rm, stat, readFile, writeFile, mkdir, rename } from 'fs/promises'
-import { existsSync, rmSync } from 'fs'
+import { existsSync, renameSync, rmSync, writeFileSync } from 'fs'
 import { DeemixServer } from './server'
 import { API_TOKEN_HEADER, isApiUrl } from './apiGuard'
 import { DEEZER_LOGIN_PARTITION, QOBUZ_LOGIN_PARTITION, isDeezerCookieDomain, oldLoginPartitionDirs } from './loginPartitions'
@@ -1231,23 +1231,45 @@ ipcMain.handle('storage:loadDownloadsState', async () => {
   return null
 })
 
-ipcMain.handle('storage:saveDownloadsState', async (_, state: { downloads: unknown[]; downloadHistory: unknown[] }) => {
+type DownloadsState = { downloads: unknown[]; downloadHistory: unknown[] }
+const downloadsStateJson = (state: DownloadsState) => JSON.stringify({
+  downloads: Array.isArray(state.downloads) ? state.downloads : [],
+  downloadHistory: Array.isArray(state.downloadHistory) ? state.downloadHistory : []
+})
+let downloadsStateSaves = 0
+
+ipcMain.handle('storage:saveDownloadsState', async (_, state: DownloadsState) => {
   try {
     if (!state || typeof state !== 'object') return { success: false }
-    const payload = JSON.stringify({
-      downloads: Array.isArray(state.downloads) ? state.downloads : [],
-      downloadHistory: Array.isArray(state.downloadHistory) ? state.downloadHistory : []
-    })
+    const payload = downloadsStateJson(state)
+    const save = ++downloadsStateSaves
     // Atomic write (tmp + rename) so a crash mid-write can never corrupt the
     // only copy of the user's queue and history.
     const target = getDownloadsStatePath()
     const tmp = `${target}.tmp`
     await writeFile(tmp, payload, 'utf-8')
-    await rename(tmp, target)
+    // A newer save has started meanwhile; don't put older data back.
+    if (save === downloadsStateSaves) await rename(tmp, target)
     return { success: true }
   } catch (e: any) {
     console.error('[Main] Failed to save downloads state:', e.message)
     return { success: false }
+  }
+})
+
+// Same, for the closing window: the renderer waits for it, so it can't be cut
+// off by the app quitting. Its own temp file keeps it clear of a save in progress.
+ipcMain.on('storage:saveDownloadsStateNow', (event, state: DownloadsState) => {
+  event.returnValue = { success: false }
+  try {
+    if (!state || typeof state !== 'object') return
+    downloadsStateSaves++
+    const target = getDownloadsStatePath()
+    writeFileSync(`${target}.close.tmp`, downloadsStateJson(state), 'utf-8')
+    renameSync(`${target}.close.tmp`, target)
+    event.returnValue = { success: true }
+  } catch (e: any) {
+    console.error('[Main] Failed to save downloads state on close:', e.message)
   }
 })
 
