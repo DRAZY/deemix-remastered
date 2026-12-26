@@ -10,6 +10,8 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 
 ## [Unreleased]
 
+## [2.6.10] - 2026-12-26
+
 ### Added
 - **See the file name a template makes.** Settings → Templates shows an example file name under each template as you type, a variable you click goes in at the cursor, and `%barcode%` now works in file names like `%upc%` (reported and fixed by @radialmonster).
 

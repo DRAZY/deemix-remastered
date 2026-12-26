@@ -13,6 +13,7 @@ import { probeAudioFile, expectedContainer, isLowerTier, flacSpecLabel } from '.
 import { pinReleaseFields } from './albumContext'
 import { logSafe } from './logSafe'
 import { genresFrom, getPublicAlbum, lookupAlbumInfo, type AlbumInfo } from './albumLookup'
+import { fetchDeezerPublicJson } from './deezerPublicApi'
 
 export interface FolderSettings {
   createPlaylistFolder: boolean
@@ -4092,7 +4093,7 @@ export class Downloader extends EventEmitter {
    * This API reliably returns genre information in the genres.data array
    */
   private async fetchGenresFromPublicApi(albumId: string | number): Promise<string[]> {
-    // Retried like the album lookup (#220): a refused request used to read as "no genres".
+    // Through the shared quota-aware client like the album lookup (#220): a refused request used to read as "no genres".
     try {
       return genresFrom(await getPublicAlbum(String(albumId), (url) => this.getPublicJson(url)))
     } catch (error: any) {
@@ -4102,14 +4103,14 @@ export class Downloader extends EventEmitter {
   }
 
   /**
-   * Album details for a single-track download, shared by every track of the album. A refused or failed lookup is
-   * retried inside lookupAlbumInfo and, if it still fails, dropped from the cache so the next track of that album
+   * Album details for a single-track download, shared by every track of the album. A refused request is retried by
+   * the shared Deezer client; a lookup that still fails is dropped from the cache so the next track of that album
    * asks again instead of reusing an empty answer (#220).
    */
-  private albumInfoFor(albumId: string, retry?: Parameters<typeof lookupAlbumInfo>[2]): Promise<AlbumInfo> {
+  private albumInfoFor(albumId: string): Promise<AlbumInfo> {
     let lookup = this.albumInfoCache.get(albumId)
     if (!lookup) {
-      lookup = lookupAlbumInfo(albumId, (url) => this.getPublicJson(url), retry)
+      lookup = lookupAlbumInfo(albumId, (url) => this.getPublicJson(url))
       lookup.catch((error) => {
         this.albumInfoCache.delete(albumId)
         console.warn(`[Downloader] Album details for ${albumId} unavailable, album-level tags skipped: ${error?.message || error}`)
@@ -4119,17 +4120,9 @@ export class Downloader extends EventEmitter {
     return lookup
   }
 
-  /** GET a public Deezer API URL and parse it as JSON (15 s timeout). */
+  /** GET a public Deezer API URL through the shared paced, retrying client (rejects on a Deezer error answer). */
   private getPublicJson(url: string): Promise<any> {
-    return new Promise((resolve, reject) => {
-      const req = https.get(url, { timeout: 15000 }, (res) => {
-        let data = ''
-        res.on('data', chunk => data += chunk)
-        res.on('end', () => { try { resolve(JSON.parse(data)) } catch { resolve(null) } })
-      })
-      req.on('timeout', () => req.destroy(new Error('Public API request timed out')))
-      req.on('error', reject)
-    })
+    return fetchDeezerPublicJson(url, { label: url })
   }
 
   /** Save a pre-fetched cover buffer as the folder's cover file (Qobuz path —

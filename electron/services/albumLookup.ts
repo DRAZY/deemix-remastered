@@ -1,9 +1,8 @@
 // Album details from Deezer's public API for single-track downloads (#220).
-// Deezer answers a refused request (rate limit, outage) with a normal-looking
-// {"error":{...}} body, which used to be read as an album with no details, so
-// the RELEASETYPE, LABEL and BARCODE tags were silently left out. A refusal is
-// now retried, and a lookup that still fails throws so the caller can skip
-// caching it and try again on the next track.
+// The fetch goes through the shared paced, quota-aware client (deezerPublicApi.ts), which retries a refused
+// request. Before, this lookup used a raw https.get: Deezer's refusal body ({"error":{...}} with HTTP 200) was
+// read as an album with no details, so the RELEASETYPE, LABEL, BARCODE and GENRE tags were silently left out.
+// An answer without an album now throws, so the caller can skip caching it and ask again on the next track.
 
 export interface AlbumInfo {
   explicit: boolean
@@ -16,34 +15,16 @@ export interface AlbumInfo {
 
 export type GetJson = (url: string) => Promise<any>
 
-// Deezer's "no data" (800) means the album really is not there; retrying will not help.
-const NOT_FOUND = 800
-
-type RetryOpts = { attempts?: number; delayMs?: number; sleep?: (ms: number) => Promise<void> }
-
-// Fetches one public-API album, retrying a refusal with growing pauses (1s, 2s, 4s by default).
-export async function getPublicAlbum(albumId: string, getJson: GetJson, opts: RetryOpts = {}): Promise<any> {
-  const attempts = opts.attempts ?? 4
-  const delayMs = opts.delayMs ?? 1000
-  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)))
-  let lastError: unknown
-  for (let i = 0; i < attempts; i++) {
-    if (i > 0) await sleep(delayMs * 2 ** (i - 1))
-    try {
-      const data = await getJson(`https://api.deezer.com/album/${albumId}`)
-      if (data && typeof data === 'object' && !data.error && data.id !== undefined) return data
-      if (data?.error?.code === NOT_FOUND) throw Object.assign(new Error('Album not found'), { final: true })
-      lastError = new Error(`Album lookup refused: ${data?.error?.message || 'empty answer'}`)
-    } catch (error: any) {
-      if (error?.final) throw error
-      lastError = error
-    }
+export async function getPublicAlbum(albumId: string, getJson: GetJson): Promise<any> {
+  const data = await getJson(`https://api.deezer.com/album/${albumId}`)
+  if (!data || typeof data !== 'object' || data.error || data.id === undefined) {
+    throw new Error(`Album lookup returned no album: ${data?.error?.message || 'empty answer'}`)
   }
-  throw lastError instanceof Error ? lastError : new Error(String(lastError))
+  return data
 }
 
-export async function lookupAlbumInfo(albumId: string, getJson: GetJson, opts: RetryOpts = {}): Promise<AlbumInfo> {
-  return toAlbumInfo(await getPublicAlbum(albumId, getJson, opts))
+export async function lookupAlbumInfo(albumId: string, getJson: GetJson): Promise<AlbumInfo> {
+  return toAlbumInfo(await getPublicAlbum(albumId, getJson))
 }
 
 export function genresFrom(albumData: any): string[] {
