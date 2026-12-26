@@ -717,7 +717,7 @@
     "arlExplainer": "Token ARL (Authentication Request Login) adalah cookie dari akun Deezer Anda yang memungkinkan pengunduhan musik. Tersimpan di browser Anda saat Anda masuk ke Deezer.",
     "passwordPlaceholder": "Kata sandi Deezer Anda",
     "loginWithDeezer": "Masuk dengan Deezer",
-    "securityCheckHint": "Jika Deezer menampilkan pemeriksaan keamanan, tunggu hingga selesai lalu masuk sekali lagi di sini.",
+    "securityCheckHint": "Jika Deezer menampilkan pemeriksaan keamanan, tunggu hingga selesai. Jika Anda kembali ke sini, masuk sekali lagi.",
     "openingBrowser": "Membuka login Deezer...",
     "openInExternalBrowser": "Buka di browser eksternal saja",
     "browserLoginHelp": "Cara kerjanya",

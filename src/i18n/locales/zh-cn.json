@@ -717,7 +717,7 @@
     "arlExplainer": "ARL（Authentication Request Login）令牌是来自您的 Deezer 账户、用于下载音乐的 Cookie。登录 Deezer 时会存储在您的浏览器中。",
     "passwordPlaceholder": "您的 Deezer 密码",
     "loginWithDeezer": "使用 Deezer 登录",
-    "securityCheckHint": "如果 Deezer 显示安全检查，请等待其完成，然后在此处再次登录。",
+    "securityCheckHint": "如果 Deezer 显示安全检查，请等待其完成。如果又回到此处，请再次登录。",
     "openingBrowser": "正在打开 Deezer 登录...",
     "openInExternalBrowser": "改为在外部浏览器中打开",
     "browserLoginHelp": "工作原理",

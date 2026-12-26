@@ -727,7 +727,7 @@
     "backToLogin": "返回登入",
     "openDeezerLogin": "在瀏覽器中開啟 Deezer",
     "loginWithDeezer": "使用 Deezer 登入",
-    "securityCheckHint": "如果 Deezer 顯示安全檢查，請等待完成，然後在此處再次登入。",
+    "securityCheckHint": "如果 Deezer 顯示安全檢查，請等待完成。如果又回到此處，請再次登入。",
     "openingBrowser": "正在開啟 Deezer 登入...",
     "openInExternalBrowser": "改在外部瀏覽器中開啟",
     "browserLoginHelp": "運作方式",

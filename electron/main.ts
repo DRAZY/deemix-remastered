@@ -4,6 +4,7 @@ import { rm, stat, readFile, writeFile, mkdir, rename } from 'fs/promises'
 import { existsSync, rmSync } from 'fs'
 import { DeemixServer } from './server'
 import { API_TOKEN_HEADER, isApiUrl } from './apiGuard'
+import { PRESS_LOGIN_AGAIN, finishLoginAfterCheck } from './deezerLoginRetry'
 import { DEEZER_LOGIN_PARTITION, QOBUZ_LOGIN_PARTITION, bannerCss, forgetDeezerLogin, isDeezerCookieDomain, oldLoginPartitionDirs } from './loginPartitions'
 import { playlistSync } from './services/playlistSync'
 import { artistSync } from './services/artistSync'
@@ -887,7 +888,15 @@ ipcMain.handle('deezer:openLoginWindow', async (_, hint?: string) => {
   return new Promise((resolve) => {
     let resolved = false
 
+    const stopWatchingCheck = finishLoginAfterCheck(loginSession, () => {
+      console.log('[DeezerLogin] Security check passed, logging in again')
+      loginWindow?.webContents.executeJavaScript(PRESS_LOGIN_AGAIN)
+        .then((clicked) => console.log('[DeezerLogin] Login sent again:', clicked === true))
+        .catch(() => { /* the page moved on; the user can still log in by hand */ })
+    })
+
     const cleanup = () => {
+      stopWatchingCheck()
       if (cookieCheckInterval) {
         clearInterval(cookieCheckInterval)
         cookieCheckInterval = null

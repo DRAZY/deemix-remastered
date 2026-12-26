@@ -727,7 +727,7 @@
     "backToLogin": "กลับไปหน้าเข้าสู่ระบบ",
     "openDeezerLogin": "เปิด Deezer ในเบราว์เซอร์",
     "loginWithDeezer": "เข้าสู่ระบบด้วย Deezer",
-    "securityCheckHint": "หาก Deezer แสดงการตรวจสอบความปลอดภัย ให้รอจนเสร็จแล้วเข้าสู่ระบบอีกครั้งที่นี่",
+    "securityCheckHint": "หาก Deezer แสดงการตรวจสอบความปลอดภัย ให้รอจนเสร็จ หากกลับมาที่หน้านี้ ให้เข้าสู่ระบบอีกครั้ง",
     "openingBrowser": "กำลังเปิดหน้าเข้าสู่ระบบ Deezer...",
     "openInExternalBrowser": "เปิดในเบราว์เซอร์ภายนอกแทน",
     "browserLoginHelp": "วิธีการทำงาน",
