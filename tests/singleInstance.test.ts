@@ -1,0 +1,27 @@
+import { expect, test } from 'bun:test'
+import { readFileSync } from 'fs'
+import { join } from 'path'
+
+// #225: two running copies wrote over each other's settings, queue and sync files. main.ts can't run outside
+// Electron, so this checks its shape; the RC test plan launches the app twice for the real proof.
+const main = readFileSync(join(import.meta.dir, '../electron/main.ts'), 'utf-8')
+
+test('the app takes the single-instance lock before it starts anything', () => {
+  const lock = main.indexOf('app.requestSingleInstanceLock()')
+  expect(lock).toBeGreaterThan(-1)
+  expect(lock).toBeLessThan(main.indexOf('app.whenReady()'))
+})
+
+test('a second copy leaves with app.exit, which skips the quit handlers that save state', () => {
+  expect(main).toMatch(/if \(!isPrimaryInstance\) \{\s*app\.exit\(0\)/)
+  expect(main).not.toMatch(/if \(!isPrimaryInstance\) \{\s*app\.quit\(\)/)
+})
+
+test('startup and the quit handler do nothing in a second copy', () => {
+  expect(main).toMatch(/app\.whenReady\(\)\.then\(async \(\) => \{\s*if \(!isPrimaryInstance\) return/)
+  expect(main).toMatch(/app\.on\('before-quit', async \(\) => \{\s*if \(!isPrimaryInstance\) return/)
+})
+
+test('the first copy brings its window forward when a second launch is attempted', () => {
+  expect(main).toMatch(/app\.on\('second-instance'[\s\S]{0,300}mainWindow\.focus\(\)/)
+})

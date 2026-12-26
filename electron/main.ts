@@ -102,6 +102,22 @@ const isLinux = process.platform === 'linux'
 // Set the app name for macOS menu (overrides package.json "name" field)
 app.setName('Deemix Remastered')
 
+// One running copy (#225). A second copy would start its own server on the next port and write its own memory
+// over the same settings, queue and sync files, so whichever saved last won. The second copy shows the first one's
+// window and leaves at once with app.exit, which skips before-quit: its sync services never loaded their state,
+// and their shutdown would otherwise save that empty state over the real files.
+const isPrimaryInstance = app.requestSingleInstanceLock()
+if (!isPrimaryInstance) {
+  app.exit(0)
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+  })
+}
+
 const DEFAULT_PORT = 6595
 const HOST = '127.0.0.1'
 
@@ -597,6 +613,7 @@ async function initServer() {
 }
 
 app.whenReady().then(async () => {
+  if (!isPrimaryInstance) return
   removeOldLoginPartitions()
 
   // Load window state before creating window
@@ -632,6 +649,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', async () => {
+  if (!isPrimaryInstance) return
   await playlistSync.shutdown()
   await artistSync.shutdown()
   server?.stop()
