@@ -48,3 +48,12 @@ test('a Qobuz artist favorited in an older version is recognized', async () => {
   await (await store()).importDeezerFavorites(6595)
   expect(saved.filter(f => f.type === 'artist').map(f => [f.id, f.data.source])).toEqual([['artist_51', 'qobuz']])
 })
+
+test('a Qobuz picture is recognised by its host only', async () => {
+  const { isQobuzImage } = await import('../src/stores/favoritesStore')
+  expect(isQobuzImage('https://static.qobuz.com/images/artists/covers/medium/x.jpg')).toBe(true)
+  expect(isQobuzImage('https://evil.example/static.qobuz.com/x.jpg')).toBe(false)
+  expect(isQobuzImage('https://static.qobuz.com.evil.example/x.jpg')).toBe(false)
+  expect(isQobuzImage('https://e-cdns-images.dzcdn.net/images/artist/x.jpg')).toBe(false)
+  expect(isQobuzImage(undefined)).toBe(false)
+})
