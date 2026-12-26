@@ -2049,6 +2049,18 @@ export class DeemixServer extends EventEmitter {
    * playlists. Returns a single set of download IDs that the client tracks as one
    * playlist-like download item, avoiding hundreds of individual API calls.
    */
+  /**
+   * Registers the playlist file (.m3u8) for a named batch, as the playlist download does (#213). The downloader
+   * writes it from the finished files' real paths, so only the name and the track count are needed up front.
+   * Returns the tracker id to put on each track, or undefined when the batch is not a playlist or the setting is off.
+   */
+  private registerBatchPlaylistFile(playlistName: string, trackCount: number): string | undefined {
+    if (!playlistName || !this.settings.createPlaylistFile) return undefined
+    const trackerId = `batch_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    downloader.registerPlaylistForM3U(trackerId, playlistName, this.settings.downloadPath, trackCount, this.settings.m3uNameTemplate)
+    return trackerId
+  }
+
   private async handleDownloadBatch(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!deezerAuth.isLoggedIn()) {
       this.sendJSON(res, { error: 'Authentication required' }, 401)
@@ -2078,10 +2090,12 @@ export class DeemixServer extends EventEmitter {
 
     try {
       const downloadIds: string[] = []
+      const m3uTrackerId = this.registerBatchPlaylistFile(playlistName, trackIds.length)
 
       for (let i = 0; i < trackIds.length; i++) {
         const downloadId = await downloader.download({
           trackId: trackIds[i],
+          _m3uTrackerId: m3uTrackerId,
           outputPath: this.settings.downloadPath,
           quality: this.settings.quality,
           bitrateFallback: this.settings.bitrateFallback,
@@ -2140,10 +2154,6 @@ export class DeemixServer extends EventEmitter {
         })
         downloadIds.push(downloadId)
       }
-
-      // Note: M3U generation skipped for batch downloads — track metadata isn't
-      // available at this point (only track IDs). The actual downloaded files
-      // will have correct names via the downloader's template engine.
 
       this.sendJSON(res, { ids: downloadIds, count: downloadIds.length })
     } catch (error: any) {
@@ -2259,6 +2269,7 @@ export class DeemixServer extends EventEmitter {
 
     try {
       const downloadIds: string[] = []
+      const m3uTrackerId = this.registerBatchPlaylistFile(playlistName, tracks.length)
       for (let i = 0; i < tracks.length; i++) {
         const t = tracks[i]
         const opts = t.service === 'qobuz'
@@ -2272,7 +2283,7 @@ export class DeemixServer extends EventEmitter {
               playlistCoverUrl,
               playlistPosition: i + 1
             })
-        const downloadId = await downloader.download(opts)
+        const downloadId = await downloader.download({ ...opts, _m3uTrackerId: m3uTrackerId })
         downloadIds.push(downloadId)
       }
       this.sendJSON(res, { ids: downloadIds, count: downloadIds.length })
@@ -3774,13 +3785,15 @@ export class DeemixServer extends EventEmitter {
 
     try {
       const downloadIds: string[] = []
+      const m3uTrackerId = this.registerBatchPlaylistFile(playlistName, trackIds.length)
       for (let i = 0; i < trackIds.length; i++) {
-        const downloadId = await downloader.download(
-          this.buildQobuzDownloadOptions(trackIds[i], {
+        const downloadId = await downloader.download({
+          ...this.buildQobuzDownloadOptions(trackIds[i], {
             playlistName: isPlaylist ? playlistName : undefined,
             playlistPosition: isPlaylist ? i + 1 : undefined
-          })
-        )
+          }),
+          _m3uTrackerId: m3uTrackerId
+        })
         downloadIds.push(downloadId)
       }
       this.sendJSON(res, { ids: downloadIds, count: downloadIds.length })
