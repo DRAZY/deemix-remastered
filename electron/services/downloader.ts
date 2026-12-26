@@ -12,6 +12,7 @@ import { downloadQobuzTrack } from './qobuzDownloader'
 import { probeAudioFile, expectedContainer, isLowerTier, flacSpecLabel } from './audioProbe'
 import { pinReleaseFields } from './albumContext'
 import { logSafe } from './logSafe'
+import { genresFrom, getPublicAlbum, lookupAlbumInfo, type AlbumInfo } from './albumLookup'
 
 export interface FolderSettings {
   createPlaylistFolder: boolean
@@ -301,7 +302,7 @@ export class Downloader extends EventEmitter {
   // Album info cache: stores album-level metadata per album ID
   // Fetched from public API once per unique album, prevents duplicate lookups
   // Used for explicit status, album artist (for consistent folder naming), and compilation detection
-  private albumInfoCache: Map<string, Promise<{ explicit: boolean, artist: string, isCompilation: boolean, recordType: string, upc: string, label: string }>> = new Map()
+  private albumInfoCache: Map<string, Promise<AlbumInfo>> = new Map()
   // Reserved paths: tracks output paths currently being used by in-progress downloads
   // This prevents concurrent downloads from overwriting each other's files
   private reservedPaths: Map<string, { released: Promise<void>; release: () => void }> = new Map()
@@ -1433,42 +1434,8 @@ export class Downloader extends EventEmitter {
     // This ensures tracks from the same album use consistent folder naming
     if (!options.albumContext && trackInfo.ALB_ID) {
       const albumId = String(trackInfo.ALB_ID)
-      if (!this.albumInfoCache.has(albumId)) {
-        this.albumInfoCache.set(albumId, (async () => {
-          try {
-            const https = await import('https')
-            const albumData: any = await new Promise((resolve, reject) => {
-              const req = https.default.get(`https://api.deezer.com/album/${albumId}`, { timeout: 15000 }, (res: any) => {
-                let data = ''
-                res.on('data', (chunk: string) => data += chunk)
-                res.on('end', () => { try { resolve(JSON.parse(data)) } catch { resolve({}) } })
-              })
-              req.on('timeout', () => req.destroy(new Error('Album info fetch timed out')))
-              req.on('error', reject)
-            })
-            const status = albumData.explicit_content_lyrics
-            return {
-              // Status 1 = explicit, 4 = partially explicit
-              explicit: status === 1 || status === 4,
-              // Album-level artist from public API (e.g., "Various Artists" for compilations)
-              artist: albumData.artist?.name || '',
-              // Deezer record_type "compile" = compilation/sampler
-              isCompilation: albumData.record_type === 'compile',
-              // Full record_type (album/single/ep/compile) for the RELEASETYPE tag (#82)
-              recordType: typeof albumData.record_type === 'string' ? albumData.record_type : '',
-              // Album UPC/barcode — Deezer's private song.getData omits this field, so
-              // %barcode%/%upc% template substitution + the BARCODE tag rely on this public-API pull.
-              upc: typeof albumData.upc === 'string' ? albumData.upc : '',
-              // Album label — also omitted by private song.getData; the LABEL/publisher tag needs it.
-              label: typeof albumData.label === 'string' ? albumData.label : ''
-            }
-          } catch {
-            return { explicit: false, artist: '', isCompilation: false, recordType: '', upc: '', label: '' }
-          }
-        })())
-      }
       try {
-        const albumInfo = await this.albumInfoCache.get(albumId)
+        const albumInfo = await this.albumInfoFor(albumId)
         options._resolvedAlbumExplicit = albumInfo?.explicit
         options._resolvedAlbumArtist = albumInfo?.artist || undefined
         options._resolvedAlbumIsCompilation = albumInfo?.isCompilation
@@ -4124,42 +4091,44 @@ export class Downloader extends EventEmitter {
    * Fetch genres from the public Deezer API (api.deezer.com)
    * This API reliably returns genre information in the genres.data array
    */
-  private fetchGenresFromPublicApi(albumId: string | number): Promise<string[]> {
-    return new Promise((resolve) => {
-      const url = `https://api.deezer.com/album/${albumId}`
-      console.log(`[Downloader] Fetching genres from public API: ${url}`)
+  private async fetchGenresFromPublicApi(albumId: string | number): Promise<string[]> {
+    // Retried like the album lookup (#220): a refused request used to read as "no genres".
+    try {
+      return genresFrom(await getPublicAlbum(String(albumId), (url) => this.getPublicJson(url)))
+    } catch (error: any) {
+      console.warn(`[Downloader] Genres for album ${albumId} unavailable: ${error?.message || error}`)
+      return []
+    }
+  }
 
+  /**
+   * Album details for a single-track download, shared by every track of the album. A refused or failed lookup is
+   * retried inside lookupAlbumInfo and, if it still fails, dropped from the cache so the next track of that album
+   * asks again instead of reusing an empty answer (#220).
+   */
+  private albumInfoFor(albumId: string, retry?: Parameters<typeof lookupAlbumInfo>[2]): Promise<AlbumInfo> {
+    let lookup = this.albumInfoCache.get(albumId)
+    if (!lookup) {
+      lookup = lookupAlbumInfo(albumId, (url) => this.getPublicJson(url), retry)
+      lookup.catch((error) => {
+        this.albumInfoCache.delete(albumId)
+        console.warn(`[Downloader] Album details for ${albumId} unavailable, album-level tags skipped: ${error?.message || error}`)
+      })
+      this.albumInfoCache.set(albumId, lookup)
+    }
+    return lookup
+  }
+
+  /** GET a public Deezer API URL and parse it as JSON (15 s timeout). */
+  private getPublicJson(url: string): Promise<any> {
+    return new Promise((resolve, reject) => {
       const req = https.get(url, { timeout: 15000 }, (res) => {
         let data = ''
         res.on('data', chunk => data += chunk)
-        res.on('end', () => {
-          try {
-            const albumData = JSON.parse(data)
-            const genres: string[] = []
-
-            // Public API returns genres in lowercase: genres.data[].name
-            if (albumData.genres?.data && albumData.genres.data.length > 0) {
-              for (const genre of albumData.genres.data) {
-                if (genre.name && genre.name.toLowerCase() !== 'all') {
-                  genres.push(genre.name)
-                }
-              }
-            }
-
-            resolve(genres)
-          } catch (e) {
-            console.error(`[Downloader] Failed to parse public API response:`, e)
-            resolve([])
-          }
-        })
+        res.on('end', () => { try { resolve(JSON.parse(data)) } catch { resolve(null) } })
       })
-      req.on('timeout', () => {
-        req.destroy(new Error('Genre fetch timed out'))
-      })
-      req.on('error', (e) => {
-        console.error(`[Downloader] Public API request failed:`, logSafe(e.message))
-        resolve([])
-      })
+      req.on('timeout', () => req.destroy(new Error('Public API request timed out')))
+      req.on('error', reject)
     })
   }
 
