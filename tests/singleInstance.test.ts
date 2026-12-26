@@ -23,5 +23,11 @@ test('startup and the quit handler do nothing in a second copy', () => {
 })
 
 test('the first copy brings its window forward when a second launch is attempted', () => {
-  expect(main).toMatch(/app\.on\('second-instance'[\s\S]{0,300}mainWindow\.focus\(\)/)
+  expect(main).toMatch(/app\.on\('second-instance'[\s\S]{0,800}mainWindow\.focus\(\)/)
+})
+
+// Review of #225: a windowless macOS app swallowed a second launch.
+test('a second launch opens a window when none is open, once startup is done', () => {
+  expect(main).toMatch(/app\.on\('second-instance'[\s\S]{0,400}if \(!mainWindow \|\| mainWindow\.isDestroyed\(\)\) \{\s*(\/\/[^\n]*\n\s*)*if \(startupDone\) createWindow\(\)/)
+  expect(main).toMatch(/createWindow\(\)\s*startupDone = true/)
 })

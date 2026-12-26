@@ -107,11 +107,18 @@ app.setName('Deemix Remastered')
 // window and leaves at once with app.exit, which skips before-quit: its sync services never loaded their state,
 // and their shutdown would otherwise save that empty state over the real files.
 const isPrimaryInstance = app.requestSingleInstanceLock()
+// Set once startup has created the first window, so a second launch can open a new one.
+let startupDone = false
 if (!isPrimaryInstance) {
   app.exit(0)
 } else {
   app.on('second-instance', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return
+    // On macOS the app keeps running with no window after the last one closes; a second launch then opens a
+    // window instead of doing nothing (review of #225).
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      if (startupDone) createWindow()
+      return
+    }
     if (mainWindow.isMinimized()) mainWindow.restore()
     mainWindow.show()
     mainWindow.focus()
@@ -627,6 +634,7 @@ app.whenReady().then(async () => {
   }
 
   createWindow()
+  startupDone = true
 
   cleanupPortableUpdate()
   setUpdateBusyCheck(() => downloader.getAllProgress().some(p => p.status === 'pending' || p.status === 'downloading' || p.status === 'decrypting' || p.status === 'tagging'))
