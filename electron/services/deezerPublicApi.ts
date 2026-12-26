@@ -78,11 +78,12 @@ function quotaFromEnvelope(error: any): boolean {
 function rawGetJson<T = any>(url: string, keepErrors = false, timeoutMs = 20000): Promise<T> {
   return new Promise((resolve, reject) => {
     https.get(url, { timeout: timeoutMs }, (res) => {
-      let data = ''
-      res.on('data', (chunk: any) => (data += chunk))
+      // Raw bytes, decoded once: string concatenation garbled characters split between chunks.
+      const chunks: Buffer[] = []
+      res.on('data', (chunk: Buffer) => chunks.push(chunk))
       res.on('end', () => {
         try {
-          const parsed = JSON.parse(data)
+          const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
           if (parsed && parsed.error) {
             if (quotaFromEnvelope(parsed.error)) {
               reject(new DeezerQuotaError(parsed.error.message || 'Quota limit exceeded'))

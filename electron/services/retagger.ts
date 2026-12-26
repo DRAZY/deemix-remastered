@@ -112,10 +112,12 @@ export interface RetagResult {
 function getJson(url: string): Promise<any> {
   return new Promise((resolve, reject) => {
     const req = https.get(url, { timeout: 15000 }, (res) => {
-      let data = ''
-      res.on('data', (c) => (data += c))
+      // Collect the raw bytes and decode once: adding chunks as strings broke any character split between two
+      // chunks, so non-Latin titles came back garbled.
+      const chunks: Buffer[] = []
+      res.on('data', (c: Buffer) => chunks.push(c))
       res.on('end', () => {
-        try { resolve(JSON.parse(data)) } catch { resolve({}) }
+        try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))) } catch { resolve({}) }
       })
     })
     req.on('timeout', () => req.destroy(new Error('Deezer API request timed out')))
