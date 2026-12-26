@@ -117,6 +117,8 @@ Arabic, Chinese (Simplified & Traditional), Croatian, English, Filipino, French,
 - **Encrypted Credentials:** ARL tokens, Spotify secrets, and the Qobuz token stored via Electron safeStorage, never in settings, exports, or backups
 - **Recoverable Deletes:** "Delete Files" moves to the system Trash, and the download root itself can never be deleted
 - **Hardened I/O:** path-traversal and SSRF protection, URL validation, error sanitization, and sandboxed windows
+- **Locked-Down Local Server:** the app's built-in server only answers its own window, checked by a per-launch token and the request's host, so other programs and web pages on your machine can't drive it or read your downloads
+- **Private Login Windows:** the Deezer, Spotify and Qobuz login windows keep their cookies in memory only and clear them once your login is captured, so nothing from the sign-in page is left on disk
 - **Fused Binary:** Electron's RunAsNode, NODE_OPTIONS and inspector fuses are off and only the integrity-checked `app.asar` is loaded, so the shipped binary cannot be repurposed as a Node interpreter
 
 ---
@@ -244,7 +246,7 @@ The Settings page offers deep customization organized into these categories:
 | **Metadata Tags** | Toggle 21 individual ID3 tag fields (title, artist, album, lyrics, ISRC, BPM, etc.) |
 | **Album Covers** | Save covers, embedded/local artwork size, JPEG quality, PNG option |
 | **Text Processing** | Artist separator, date format, featured artists handling, title/artist casing |
-| **Language** | Choose from 22 supported languages |
+| **Language** | Choose from 21 supported languages |
 | **Account** | Deezer ARL token management |
 | **Spotify** | Client ID, Client Secret, fallback search toggle |
 | **Playlist Sync** | Add Spotify/Deezer playlists, set sync schedule, enable/disable |
