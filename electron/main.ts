@@ -375,17 +375,9 @@ async function initServer() {
     try {
       const credentialsPath = getCredentialsPath()
       const credData = JSON.parse(await readFile(credentialsPath, 'utf-8'))
-      const decodeField = (stored: any): string => {
-        if (!stored || !stored.data) return ''
-        if (stored.encrypted && safeStorage.isEncryptionAvailable()) {
-          // Encrypted but unreadable (keychain access denied): no credential, never the ciphertext.
-          try { return safeStorage.decryptString(Buffer.from(stored.data, 'base64')) } catch { return '' }
-        }
-        if (stored.obfuscated) {
-          try { return Buffer.from(stored.data.split('').reverse().join(''), 'base64').toString('utf-8') } catch { /* fall through */ }
-        }
-        return stored.data || ''
-      }
+      // The same decoder as storage:loadCredentials: an encrypted value that can't be decrypted now is no
+      // credential, never its encrypted text, including when encryption is unavailable (review of #227).
+      const decodeField = (stored: any): string => decodeCredential(stored, safeStorage) ?? ''
       const spotifyClientId = decodeField(credData.spotifyClientId)
       const spotifyClientSecret = decodeField(credData.spotifyClientSecret)
       if (spotifyClientId && spotifyClientSecret) {
@@ -838,10 +830,12 @@ ipcMain.handle('safeStorage:encrypt', (_, plaintext: string) => {
 })
 
 ipcMain.handle('safeStorage:decrypt', (_, encryptedBase64: string, isEncrypted: boolean) => {
-  if (!isEncrypted || !safeStorage.isEncryptionAvailable()) {
+  if (!isEncrypted) {
     // Data was stored as plaintext, return as-is
     return encryptedBase64
   }
+  // Encrypted while encryption is unavailable: no credential, never the encrypted text (review of #227)
+  if (!safeStorage.isEncryptionAvailable()) return ''
   try {
     const buffer = Buffer.from(encryptedBase64, 'base64')
     return safeStorage.decryptString(buffer)

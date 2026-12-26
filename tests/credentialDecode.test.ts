@@ -27,3 +27,13 @@ test('obfuscated and plaintext logins still decode', () => {
   expect(decodeCredential(undefined, working)).toBeUndefined()
   expect(decodeCredential({ data: '' }, working)).toBeUndefined()
 })
+
+// Review of #227: startup restore and the legacy decrypt call kept their own decoders, which still returned the
+// encrypted text when encryption was unavailable.
+test('every credential path in main.ts goes through the shared decoder or refuses encrypted text', async () => {
+  const { readFileSync } = await import('fs')
+  const { join } = await import('path')
+  const main = readFileSync(join(import.meta.dir, '../electron/main.ts'), 'utf-8')
+  expect(main).toContain("const decodeField = (stored: any): string => decodeCredential(stored, safeStorage) ?? ''")
+  expect(main).toMatch(/if \(!isEncrypted\) \{[\s\S]{0,120}return encryptedBase64\s*\}[\s\S]{0,140}if \(!safeStorage\.isEncryptionAvailable\(\)\) return ''/)
+})
