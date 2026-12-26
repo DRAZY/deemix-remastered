@@ -63,4 +63,8 @@ describe('Deezer security check', () => {
   test('the hint cannot break out of its CSS string', () => {
     expect(bannerCss('a"} body{display:none} \\ \n b')).toContain('content: "a} body{display:none}    b"')
   })
+  test('the note pushes the login page down instead of covering its logo', () => {
+    expect(bannerCss('a')).toContain('display: block')
+    expect(bannerCss('a')).not.toMatch(/position: (fixed|absolute)/)
+  })
 })

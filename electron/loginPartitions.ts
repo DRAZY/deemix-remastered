@@ -38,9 +38,9 @@ export async function forgetDeezerLogin(s: Electron.Session): Promise<void> {
   }
 }
 
-/** A line of text across the top of a login page, which is not ours to edit. Clicks go through it. */
+/** A line of text above a login page, which is not ours to edit. It pushes the page down instead of covering it. */
 export function bannerCss(text: string): string {
   const safe = text.replace(/["\\]/g, '').replace(/\s/g, ' ')
-  return `html::before { content: "${safe}"; position: fixed; z-index: 2147483647; top: 0; left: 0; right: 0; padding: 6px 12px;
-    background: #fff3c4; color: #222; font: 13px/1.35 sans-serif; text-align: center; pointer-events: none; }`
+  return `html::before { content: "${safe}"; display: block; padding: 6px 12px;
+    background: #fff3c4; color: #222; font: 13px/1.35 sans-serif; text-align: center; }`
 }
