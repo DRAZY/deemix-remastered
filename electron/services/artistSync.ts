@@ -187,7 +187,9 @@ class ArtistSyncEngine extends EventEmitter {
       clearInterval(this.schedulerInterval)
       this.schedulerInterval = null
     }
-    await this.saveState()
+    // Only save state this engine actually loaded. If startup failed before init(), the state in memory is the
+    // empty default, and saving it on quit replaced the real sync list with nothing.
+    if (this.isInitialized) await this.saveState()
   }
 
   private async loadState(): Promise<void> {
