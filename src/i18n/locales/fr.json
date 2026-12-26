@@ -775,6 +775,7 @@
     "backToLogin": "Retour à la connexion",
     "openDeezerLogin": "Ouvrir Deezer dans le navigateur",
     "loginWithDeezer": "Se connecter avec Deezer",
+    "securityCheckHint": "Si Deezer affiche une vérification de sécurité, attendez la fin puis reconnectez-vous ici.",
     "openingBrowser": "Ouverture de la connexion Deezer...",
     "openInExternalBrowser": "Ouvrir plutôt dans un navigateur externe",
     "browserLoginHelp": "Comment ça marche",

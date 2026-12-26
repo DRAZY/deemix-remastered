@@ -717,6 +717,7 @@
     "arlExplainer": "ARL (Authentication Request Login) token je kolačić s vašeg Deezer računa koji omogućuje preuzimanje glazbe. Sprema se u vašem pregledniku kada se prijavite na Deezer.",
     "passwordPlaceholder": "Vaša Deezer lozinka",
     "loginWithDeezer": "Prijava putem Deezera",
+    "securityCheckHint": "Ako Deezer prikaže sigurnosnu provjeru, pričekajte da završi i ovdje se ponovno prijavite.",
     "openingBrowser": "Otvaranje Deezer prijave...",
     "openInExternalBrowser": "Umjesto toga otvori u vanjskom pregledniku",
     "browserLoginHelp": "Kako to radi",

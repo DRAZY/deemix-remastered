@@ -72,7 +72,7 @@ declare global {
         decrypt: (encryptedBase64: string, isEncrypted: boolean) => Promise<string>
       }
       deezerLogin: {
-        openLoginWindow: () => Promise<{ success: boolean; arl?: string; error?: string }>
+        openLoginWindow: (hint?: string) => Promise<{ success: boolean; arl?: string; error?: string }>
         closeLoginWindow: () => Promise<void>
       }
       qobuzLogin: {

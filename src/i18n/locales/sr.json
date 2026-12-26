@@ -727,6 +727,7 @@
     "backToLogin": "Назад на пријаву",
     "openDeezerLogin": "Отвори Deezer у прегледачу",
     "loginWithDeezer": "Пријава преко Deezer-а",
+    "securityCheckHint": "Ако Deezer прикаже безбедносну проверу, сачекајте да се заврши и пријавите се овде још једном.",
     "openingBrowser": "Отварање Deezer пријаве...",
     "openInExternalBrowser": "Отвори у спољашњем прегледачу",
     "browserLoginHelp": "Како функционише",

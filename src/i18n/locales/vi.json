@@ -727,6 +727,7 @@
     "backToLogin": "Quay lại đăng nhập",
     "openDeezerLogin": "Mở Deezer trong trình duyệt",
     "loginWithDeezer": "Đăng nhập với Deezer",
+    "securityCheckHint": "Nếu Deezer hiển thị bước kiểm tra bảo mật, hãy chờ xong rồi đăng nhập lại tại đây.",
     "openingBrowser": "Đang mở đăng nhập Deezer...",
     "openInExternalBrowser": "Mở trong trình duyệt bên ngoài thay thế",
     "browserLoginHelp": "Cách hoạt động",

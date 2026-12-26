@@ -717,6 +717,7 @@
     "arlExplainer": "ARL(Authentication Request Login) 토큰은 음악 다운로드를 허용하는 Deezer 계정의 쿠키입니다. Deezer에 로그인하면 브라우저에 저장됩니다.",
     "passwordPlaceholder": "Deezer 비밀번호",
     "loginWithDeezer": "Deezer로 로그인",
+    "securityCheckHint": "Deezer에 보안 확인이 표시되면 끝날 때까지 기다린 후 여기에서 다시 로그인하세요.",
     "openingBrowser": "Deezer 로그인 여는 중...",
     "openInExternalBrowser": "대신 외부 브라우저에서 열기",
     "browserLoginHelp": "작동 방식",

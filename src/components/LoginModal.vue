@@ -95,7 +95,7 @@ async function handleBrowserLogin() {
   showNotification(t('login.openingBrowser'), 'info')
 
   try {
-    const result = await window.electronAPI.deezerLogin.openLoginWindow()
+    const result = await window.electronAPI.deezerLogin.openLoginWindow(t('login.securityCheckHint'))
 
     if (result.success && result.arl) {
       // Login with the captured ARL

@@ -717,6 +717,7 @@
     "arlExplainer": "Il token ARL (Authentication Request Login) è un cookie del tuo account Deezer che consente di scaricare musica. Viene salvato nel browser quando accedi a Deezer.",
     "passwordPlaceholder": "La tua password Deezer",
     "loginWithDeezer": "Accedi con Deezer",
+    "securityCheckHint": "Se Deezer mostra un controllo di sicurezza, attendi che finisca e accedi di nuovo qui.",
     "openingBrowser": "Apertura login Deezer...",
     "openInExternalBrowser": "Apri invece nel browser esterno",
     "browserLoginHelp": "Come funziona",

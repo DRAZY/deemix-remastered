@@ -70,7 +70,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Deezer browser-based login
   deezerLogin: {
-    openLoginWindow: () => ipcRenderer.invoke('deezer:openLoginWindow'),
+    openLoginWindow: (hint?: string) => ipcRenderer.invoke('deezer:openLoginWindow', hint),
     closeLoginWindow: () => ipcRenderer.invoke('deezer:closeLoginWindow')
   },
 
@@ -185,7 +185,7 @@ declare global {
         decrypt: (encryptedBase64: string, isEncrypted: boolean) => Promise<string>
       }
       deezerLogin: {
-        openLoginWindow: () => Promise<{ success: boolean; arl?: string; error?: string }>
+        openLoginWindow: (hint?: string) => Promise<{ success: boolean; arl?: string; error?: string }>
         closeLoginWindow: () => Promise<void>
       }
       playlistSync: {

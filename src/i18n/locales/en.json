@@ -775,6 +775,7 @@
     "backToLogin": "Back to Login",
     "openDeezerLogin": "Open Deezer in Browser",
     "loginWithDeezer": "Login with Deezer",
+    "securityCheckHint": "If Deezer shows a security check, wait for it and then log in once more here.",
     "openingBrowser": "Opening Deezer login...",
     "openInExternalBrowser": "Open in external browser instead",
     "browserLoginHelp": "How it works",

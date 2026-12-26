@@ -717,6 +717,7 @@
     "arlExplainer": "ARL (Authentication Request Login) token, Deezer hesabınızdan alınan ve müzik indirmeye izin veren bir çerezdir. Deezer'a giriş yaptığınızda tarayıcınızda saklanır.",
     "passwordPlaceholder": "Deezer şifreniz",
     "loginWithDeezer": "Deezer ile Giriş Yap",
+    "securityCheckHint": "Deezer bir güvenlik kontrolü gösterirse bitmesini bekleyin ve burada bir kez daha giriş yapın.",
     "openingBrowser": "Deezer girişi açılıyor...",
     "openInExternalBrowser": "Bunun yerine harici tarayıcıda aç",
     "browserLoginHelp": "Nasıl çalışır",

@@ -717,6 +717,7 @@
     "arlExplainer": "رمز ARL (Authentication Request Login) هو ملف تعريف ارتباط من حساب Deezer الخاص بك يتيح تنزيل الموسيقى. يُخزَّن في متصفحك عند تسجيل الدخول إلى Deezer.",
     "passwordPlaceholder": "كلمة مرور Deezer الخاصة بك",
     "loginWithDeezer": "تسجيل الدخول باستخدام Deezer",
+    "securityCheckHint": "إذا عرض Deezer فحصًا أمنيًا، فانتظر حتى ينتهي ثم سجّل الدخول هنا مرة أخرى.",
     "openingBrowser": "جارٍ فتح تسجيل الدخول إلى Deezer...",
     "openInExternalBrowser": "فتح في متصفح خارجي بدلاً من ذلك",
     "browserLoginHelp": "كيف يعمل هذا",

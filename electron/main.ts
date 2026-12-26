@@ -4,7 +4,7 @@ import { rm, stat, readFile, writeFile, mkdir, rename } from 'fs/promises'
 import { existsSync, rmSync } from 'fs'
 import { DeemixServer } from './server'
 import { API_TOKEN_HEADER, isApiUrl } from './apiGuard'
-import { DEEZER_LOGIN_PARTITION, QOBUZ_LOGIN_PARTITION, isDeezerCookieDomain, oldLoginPartitionDirs } from './loginPartitions'
+import { DEEZER_LOGIN_PARTITION, QOBUZ_LOGIN_PARTITION, bannerCss, forgetDeezerLogin, isDeezerCookieDomain, oldLoginPartitionDirs } from './loginPartitions'
 import { playlistSync } from './services/playlistSync'
 import { artistSync } from './services/artistSync'
 import { spotifyAPI } from './services/spotifyAPI'
@@ -872,7 +872,7 @@ function clearLoginSession(s: Electron.Session) {
   s.clearStorageData().catch(() => { /* in-memory only; it goes with the app anyway */ })
 }
 
-ipcMain.handle('deezer:openLoginWindow', async () => {
+ipcMain.handle('deezer:openLoginWindow', async (_, hint?: string) => {
   if (loginWindow) {
     loginWindow.focus()
     return { success: false, error: 'Login window already open' }
@@ -881,8 +881,8 @@ ipcMain.handle('deezer:openLoginWindow', async () => {
   // Get the session with our partition
   const loginSession = session.fromPartition(DEEZER_LOGIN_PARTITION)
 
-  // Clear any existing cookies first
-  await loginSession.clearStorageData({ storages: ['cookies'] })
+  // Start without an earlier login
+  await forgetDeezerLogin(loginSession)
 
   return new Promise((resolve) => {
     let resolved = false
@@ -910,7 +910,7 @@ ipcMain.handle('deezer:openLoginWindow', async () => {
         loginWindow.close()
         loginWindow = null
       }
-      clearLoginSession(loginSession)
+      forgetDeezerLogin(loginSession).catch(() => { /* in-memory only; it goes with the app anyway */ })
 
       resolve({ success: true, arl })
     }
@@ -930,6 +930,13 @@ ipcMain.handle('deezer:openLoginWindow', async () => {
         partition: DEEZER_LOGIN_PARTITION // in memory only, see above
       }
     })
+
+    // Deezer's security check ends back on the login page, which looks like a failed login
+    if (typeof hint === 'string' && hint) {
+      loginWindow.webContents.on('dom-ready', () => {
+        loginWindow?.webContents.insertCSS(bannerCss(hint)).catch(() => { /* only a hint */ })
+      })
+    }
 
     // Load Deezer login page
     loginWindow.loadURL('https://www.deezer.com/login')
