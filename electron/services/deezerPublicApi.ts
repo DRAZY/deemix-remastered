@@ -80,7 +80,7 @@ function rawGetJson<T = any>(url: string, keepErrors = false, timeoutMs = 20000)
     https.get(url, { timeout: timeoutMs }, (res) => {
       // Raw bytes, decoded once: string concatenation garbled characters split between chunks.
       const chunks: Buffer[] = []
-      res.on('data', (chunk: Buffer) => chunks.push(chunk))
+      res.on('data', (chunk: Buffer | string) => chunks.push(typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk))
       res.on('end', () => {
         try {
           const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))

@@ -115,7 +115,7 @@ function getJson(url: string): Promise<any> {
       // Collect the raw bytes and decode once: adding chunks as strings broke any character split between two
       // chunks, so non-Latin titles came back garbled.
       const chunks: Buffer[] = []
-      res.on('data', (c: Buffer) => chunks.push(c))
+      res.on('data', (c: Buffer | string) => chunks.push(typeof c === 'string' ? Buffer.from(c, 'utf8') : c))
       res.on('end', () => {
         try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))) } catch { resolve({}) }
       })
