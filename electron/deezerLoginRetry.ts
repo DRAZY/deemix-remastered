@@ -26,7 +26,7 @@ export function finishLoginAfterCheck(s: Electron.Session, retry: () => void): (
 export const PRESS_LOGIN_AGAIN = `new Promise((done) => {
   const started = Date.now()
   const timer = setInterval(() => {
-    const checking = [...document.querySelectorAll('iframe')].some((f) => f.src.includes('/pages/akamai') && f.offsetParent !== null)
+    const checking = [...document.querySelectorAll('iframe')].some((f) => f.src.includes('/pages/akamai') && f.getBoundingClientRect().width > 0)
     const password = [...document.querySelectorAll('form input[name="password"], form input[type="password"]')].find((i) => i.value)
     const button = password && password.form.querySelector('button[type="submit"]')
     const ready = !checking && button && !button.disabled
