@@ -4,6 +4,7 @@ import { join, dirname } from 'path'
 import { readFile, writeFile, mkdir, rename } from 'fs/promises'
 import { spotifyAPI, describeSpotifyError } from './spotifyAPI'
 import { spotifyConverter } from './spotifyConverter'
+import { ytmusicAPI, type YTMusicTrack } from './ytmusicAPI'
 import { deezerAuth } from './deezerAuth'
 import { downloader, type DownloadOptions, type FolderSettings, type TrackTemplates, type MetadataSettings } from './downloader'
 import { fetchDeezerPublicJson } from './deezerPublicApi'
@@ -45,7 +46,7 @@ export type SyncSchedule = 'launch' | '1h' | '6h' | '12h' | '24h' | 'manual'
 
 export interface SyncedPlaylist {
   id: string
-  source: 'spotify' | 'deezer'
+  source: 'spotify' | 'deezer' | 'ytmusic'
   sourcePlaylistId: string
   sourcePlaylistName: string
   sourcePlaylistUrl: string
@@ -278,7 +279,7 @@ class PlaylistSyncEngine extends EventEmitter {
 
   // CRUD Operations
   async addPlaylist(config: {
-    source: 'spotify' | 'deezer'
+    source: 'spotify' | 'deezer' | 'ytmusic'
     sourcePlaylistId: string
     sourcePlaylistName: string
     sourcePlaylistUrl: string
@@ -329,7 +330,7 @@ class PlaylistSyncEngine extends EventEmitter {
   // Per-item errors are surfaced in the result array instead of throwing,
   // so one bad entry can't drop the whole batch.
   async addPlaylistsBulk(configs: Array<{
-    source: 'spotify' | 'deezer'
+    source: 'spotify' | 'deezer' | 'ytmusic'
     sourcePlaylistId: string
     sourcePlaylistName: string
     sourcePlaylistUrl: string
@@ -346,7 +347,7 @@ class PlaylistSyncEngine extends EventEmitter {
           results.push({ ok: false, error: 'Missing required fields' })
           continue
         }
-        if (!['spotify', 'deezer'].includes(config.source)) {
+        if (!['spotify', 'deezer', 'ytmusic'].includes(config.source)) {
           results.push({ ok: false, error: 'Invalid source' })
           continue
         }
@@ -424,7 +425,7 @@ class PlaylistSyncEngine extends EventEmitter {
     for (const raw of playlists) {
       if (!raw || typeof raw !== 'object') { rejected++; continue }
       if (!raw.id || !raw.source || !raw.sourcePlaylistId) { rejected++; continue }
-      if (raw.source !== 'spotify' && raw.source !== 'deezer') { rejected++; continue }
+      if (raw.source !== 'spotify' && raw.source !== 'deezer' && raw.source !== 'ytmusic') { rejected++; continue }
       // Backfill any optional fields added in later versions so the engine
       // doesn't trip over older backups.
       const entry: SyncedPlaylist = {
@@ -568,6 +569,7 @@ class PlaylistSyncEngine extends EventEmitter {
       let currentTrackIds: string[] = []
       let trackMap = new Map<string, { title: string; artist: string }>()
       let playlistCoverUrl = ''
+      let ytmusicPlaylistTracks: YTMusicTrack[] = []
 
       if (playlist.source === 'spotify') {
         console.log(`[PlaylistSync] Spotify credentials available: ${spotifyAPI.hasCredentials()}`)
@@ -582,6 +584,22 @@ class PlaylistSyncEngine extends EventEmitter {
           .map(item => item.track)
 
         for (const track of tracks) {
+          currentTrackIds.push(track.id)
+          trackMap.set(track.id, {
+            title: track.name,
+            artist: track.artists.map(a => a.name).join(', ')
+          })
+        }
+      } else if (playlist.source === 'ytmusic') {
+        console.log(`[PlaylistSync] Fetching YouTube Music playlist ${playlist.sourcePlaylistId}...`)
+        const ytPlaylist = await ytmusicAPI.getPlaylist(playlist.sourcePlaylistId)
+        playlistCoverUrl = ytPlaylist.images?.[0]?.url || ''
+        ytmusicPlaylistTracks = ytPlaylist.tracks.items
+          .filter(item => item.track)
+          .map(item => item.track)
+
+        console.log(`[PlaylistSync] Fetched ${ytmusicPlaylistTracks.length} tracks from YouTube Music`)
+        for (const track of ytmusicPlaylistTracks) {
           currentTrackIds.push(track.id)
           trackMap.set(track.id, {
             title: track.name,
@@ -638,6 +656,25 @@ class PlaylistSyncEngine extends EventEmitter {
           if (match.deezerTrack) {
             deezerTrackIds.push(match.deezerTrack.id)
             // Map back to Spotify ID so we can mark it as known
+            deezerToSourceId.set(match.deezerTrack.id, match.spotifyTrack?.id || String(match.deezerTrack.id))
+          }
+        }
+        for (const unmatched of result.unmatched) {
+          failed.push({
+            sourceTrackId: unmatched.id,
+            title: unmatched.name,
+            artist: unmatched.artists.map(a => a.name).join(', '),
+            error: 'No Deezer match found'
+          })
+        }
+      } else if (playlist.source === 'ytmusic' && newTrackIds.length > 0) {
+        const newTrackIdSet = new Set(newTrackIds)
+        const newYTTracks = ytmusicPlaylistTracks.filter(t => newTrackIdSet.has(t.id))
+        const result = await spotifyConverter.convertTracks(newYTTracks)
+
+        for (const match of result.matched) {
+          if (match.deezerTrack) {
+            deezerTrackIds.push(match.deezerTrack.id)
             deezerToSourceId.set(match.deezerTrack.id, match.spotifyTrack?.id || String(match.deezerTrack.id))
           }
         }

@@ -306,7 +306,9 @@
       "qobuzAnalyzeFailed": "Gagal menganalisis tautan Qobuz",
       "spotifyAnalyzeFailed": "Gagal menganalisis tautan Spotify",
       "spotifyConvertFailed": "Gagal mengonversi konten Spotify",
-      "conversionFailed": "Konversi gagal: {message}"
+      "conversionFailed": "Konversi gagal: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "Diperlukan masuk untuk mengunduh",
     "convertTo": "Konversi ke",
@@ -338,7 +340,8 @@
     "matched": "Cocok ({count})",
     "unmatched": "Tidak cocok ({count})",
     "supported": "Didukung: lagu, album, artis, dan playlist",
-    "spotifyPlaylist": "Playlist Spotify"
+    "spotifyPlaylist": "Playlist Spotify",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "Pengaturan",

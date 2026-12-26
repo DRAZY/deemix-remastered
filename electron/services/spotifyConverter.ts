@@ -1,9 +1,30 @@
-import { SpotifyTrack, SpotifyAlbum, SpotifyPlaylist, spotifyAPI } from './spotifyAPI'
+import { SpotifyAlbum, SpotifyPlaylist } from './spotifyAPI'
 import { fetchDeezerPublicJson, DeezerQuotaError } from './deezerPublicApi'
 import { qobuzAuth } from './qobuzAuth'
 
+/**
+ * Minimal track shape shared by Spotify and YouTube Music sources so the
+ * converter can resolve both against Deezer and Qobuz without duplicating logic.
+ */
+export interface ConvertibleTrack {
+  id: string
+  name: string
+  rawTitle?: string
+  artists: Array<{ id?: string; name: string }>
+  album?: {
+    id?: string
+    name?: string
+    images?: Array<{ url: string; width?: number; height?: number }>
+  }
+  duration_ms: number
+  external_ids?: {
+    isrc?: string
+  }
+  isVideo?: boolean
+}
+
 export interface DeezerMatch {
-  spotifyTrack: SpotifyTrack
+  spotifyTrack: ConvertibleTrack
   deezerTrack: DeezerTrackInfo | null
   matchType: 'isrc' | 'search' | 'none'
   confidence: number // 0-100
@@ -29,7 +50,7 @@ export interface ServiceTrackInfo {
 
 /** Service-neutral match result. Mirrors DeezerMatch but carries the service. */
 export interface ServiceMatch {
-  spotifyTrack: SpotifyTrack
+  spotifyTrack: ConvertibleTrack
   service: MusicService
   track: ServiceTrackInfo | null
   matchType: 'isrc' | 'search' | 'none'
@@ -38,7 +59,7 @@ export interface ServiceMatch {
 
 export interface ServiceConversionResult {
   matched: ServiceMatch[]
-  unmatched: SpotifyTrack[]
+  unmatched: ConvertibleTrack[]
   matchRate: number
 }
 
@@ -47,14 +68,14 @@ export type MatchInfo = ServiceTrackInfo & { matchType: 'isrc' | 'search'; confi
 
 /** One Spotify track checked against BOTH services (2.4 cross-service matrix). */
 export interface BothMatch {
-  spotifyTrack: SpotifyTrack
+  spotifyTrack: ConvertibleTrack
   deezer: MatchInfo | null
   qobuz: MatchInfo | null
 }
 
 export interface BothConversionResult {
   matched: BothMatch[]        // available on at least one service
-  unmatched: SpotifyTrack[]   // found on neither
+  unmatched: ConvertibleTrack[]   // found on neither
   summary: { both: number; deezerOnly: number; qobuzOnly: number; neither: number }
   matchRate: number
 }
@@ -71,9 +92,11 @@ export interface DeezerTrackInfo {
 
 export interface ConversionResult {
   matched: DeezerMatch[]
-  unmatched: SpotifyTrack[]
+  unmatched: ConvertibleTrack[]
   matchRate: number // Percentage of tracks matched
 }
+
+const VIDEO_NOISE_RE = /\s*[\[(](?:official\s*(?:music\s*)?(?:video|audio|lyric(?:s)?\s*video|visualizer)|(?:music\s*)?video\s*oficial|(?:clipe|v[ií]deo|[áa]udio)\s*oficial|lyric(?:s)?\s*video|visualizer|m\/?v|hd|4k|hq|full\s*hd|1080p|720p|audio\s*only|official\s*audio)[\])]/gi
 
 class SpotifyConverter {
   private enableFallbackSearch: boolean = true
@@ -136,6 +159,51 @@ class SpotifyConverter {
   }
 
   /**
+   * Clean YouTube/video metadata noise while preserving musical edition markers
+   * like (Live), (En Vivo), (Remix), (Acoustic), (Radio Edit).
+   */
+  private sanitizeTrackQuery(track: ConvertibleTrack): {
+    artistName: string
+    trackName: string
+    featStripped: string
+    alternate: { artist: string; title: string } | null
+  } {
+    const rawArtist = (track.artists?.[0]?.name || '').trim()
+    const artistName = rawArtist.replace(/\s*-\s*topic$/i, '').trim()
+
+    let trackName = (track.name || '')
+      .replace(VIDEO_NOISE_RE, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+    if (artistName) {
+      const prefixMatch = trackName.match(/^(.+?)\s+[-–—]\s+(.+)$/)
+      if (prefixMatch && this.normalizeString(prefixMatch[1]) === this.normalizeString(artistName)) {
+        trackName = prefixMatch[2].trim()
+      }
+    }
+
+    let alternate: { artist: string; title: string } | null = null
+    const splitMatch = trackName.match(/^(.+?)\s+[-–—]\s+(.+)$/)
+    if (splitMatch) {
+      const left = splitMatch[1].trim()
+      const right = splitMatch[2].trim()
+      const normArtist = this.normalizeString(artistName)
+      const normTitle = this.normalizeString(trackName)
+      if (left && right && (!normArtist || !normTitle.includes(normArtist))) {
+        alternate = { artist: left, title: right }
+      }
+    }
+
+    const featStripped = trackName
+      .replace(/\s*[\[(](?:feat\.?|ft\.?|featuring)\s+[^\])]+[\])]/gi, '')
+      .replace(/\s+(?:feat\.?|ft\.?|featuring)\s+.+$/i, '')
+      .trim()
+
+    return { artistName, trackName, featStripped, alternate }
+  }
+
+  /**
    * Try to find a Deezer track by ISRC
    */
   async matchByIsrc(isrc: string): Promise<DeezerTrackInfo | null> {
@@ -153,56 +221,76 @@ class SpotifyConverter {
     return null
   }
 
+  private async searchDeezerBest(
+    artistName: string,
+    trackName: string,
+    sourceTrack: ConvertibleTrack
+  ): Promise<{ track: DeezerTrackInfo; confidence: number } | null> {
+    const query = artistName
+      ? encodeURIComponent(`artist:"${artistName}" track:"${trackName}"`)
+      : encodeURIComponent(trackName)
+    const result = await this.deezerRequest<{ data: DeezerTrackInfo[] }>(`/search?q=${query}&limit=10`)
+
+    if (!result.data || result.data.length === 0) {
+      const simpleQuery = encodeURIComponent(`${artistName} ${trackName}`.trim())
+      const simpleResult = await this.deezerRequest<{ data: DeezerTrackInfo[] }>(`/search?q=${simpleQuery}&limit=10`)
+      if (!simpleResult.data || simpleResult.data.length === 0) {
+        return null
+      }
+      result.data = simpleResult.data
+    }
+
+    let bestMatch: { track: DeezerTrackInfo; confidence: number } | null = null
+    const sourceAlbum = sourceTrack.album?.name || ''
+
+    for (const deezerTrack of result.data) {
+      const titleSim = this.calculateSimilarity(trackName, deezerTrack.title)
+      const artistSim = artistName
+        ? this.calculateSimilarity(artistName, deezerTrack.artist.name)
+        : 80
+
+      let confidence = Math.round(titleSim * 0.6 + artistSim * 0.4)
+
+      if (sourceTrack.duration_ms > 0 && deezerTrack.duration > 0) {
+        const durationDiff = Math.abs((sourceTrack.duration_ms / 1000) - deezerTrack.duration)
+        if (durationDiff <= 5) {
+          confidence = Math.min(confidence + 10, 100)
+        }
+      }
+
+      if (sourceAlbum && deezerTrack.album?.title) {
+        if (this.calculateSimilarity(sourceAlbum, deezerTrack.album.title) >= 80) {
+          confidence = Math.min(confidence + 5, 100)
+        }
+      }
+
+      if (!bestMatch || confidence > bestMatch.confidence) {
+        bestMatch = { track: deezerTrack, confidence }
+      }
+    }
+
+    return bestMatch && bestMatch.confidence >= 60 ? bestMatch : null
+  }
+
   /**
    * Try to find a Deezer track by searching
    */
-  async matchBySearch(spotifyTrack: SpotifyTrack): Promise<{ track: DeezerTrackInfo; confidence: number } | null> {
+  async matchBySearch(spotifyTrack: ConvertibleTrack): Promise<{ track: DeezerTrackInfo; confidence: number } | null> {
     try {
-      const artistName = spotifyTrack.artists[0]?.name || ''
-      const trackName = spotifyTrack.name
+      const sanitized = this.sanitizeTrackQuery(spotifyTrack)
 
-      // Build search query
-      const query = encodeURIComponent(`artist:"${artistName}" track:"${trackName}"`)
-      const result = await this.deezerRequest<{ data: DeezerTrackInfo[] }>(`/search?q=${query}&limit=10`)
+      const primary = await this.searchDeezerBest(sanitized.artistName, sanitized.trackName, spotifyTrack)
+      if (primary) return primary
 
-      if (!result.data || result.data.length === 0) {
-        // Try simpler search
-        const simpleQuery = encodeURIComponent(`${artistName} ${trackName}`)
-        const simpleResult = await this.deezerRequest<{ data: DeezerTrackInfo[] }>(`/search?q=${simpleQuery}&limit=10`)
-
-        if (!simpleResult.data || simpleResult.data.length === 0) {
-          return null
-        }
-        result.data = simpleResult.data
+      if (sanitized.alternate) {
+        const alt = await this.searchDeezerBest(sanitized.alternate.artist, sanitized.alternate.title, spotifyTrack)
+        if (alt) return alt
       }
 
-      // Find best match
-      let bestMatch: { track: DeezerTrackInfo; confidence: number } | null = null
-
-      for (const deezerTrack of result.data) {
-        const titleSim = this.calculateSimilarity(trackName, deezerTrack.title)
-        const artistSim = this.calculateSimilarity(artistName, deezerTrack.artist.name)
-
-        // Weight title more heavily than artist
-        const confidence = Math.round(titleSim * 0.6 + artistSim * 0.4)
-
-        // Check duration similarity (within 5 seconds)
-        const durationDiff = Math.abs((spotifyTrack.duration_ms / 1000) - deezerTrack.duration)
-        const durationMatch = durationDiff <= 5
-
-        // Boost confidence if duration matches
-        const adjustedConfidence = durationMatch ? Math.min(confidence + 10, 100) : confidence
-
-        if (!bestMatch || adjustedConfidence > bestMatch.confidence) {
-          bestMatch = { track: deezerTrack, confidence: adjustedConfidence }
-        }
+      if (sanitized.featStripped && sanitized.featStripped !== sanitized.trackName) {
+        const noFeat = await this.searchDeezerBest(sanitized.artistName, sanitized.featStripped, spotifyTrack)
+        if (noFeat) return noFeat
       }
-
-      // Only return if confidence is reasonable (> 60%)
-      if (bestMatch && bestMatch.confidence >= 60) {
-        return bestMatch
-      }
-
     } catch (error: any) {
       // Rate-limit re-raised (real miss stays null) — see matchByIsrc.
       if (error instanceof DeezerQuotaError) throw error
@@ -213,9 +301,9 @@ class SpotifyConverter {
   }
 
   /**
-   * Convert a single Spotify track to Deezer
+   * Convert a single track to Deezer
    */
-  async convertTrack(spotifyTrack: SpotifyTrack): Promise<DeezerMatch> {
+  async convertTrack(spotifyTrack: ConvertibleTrack): Promise<DeezerMatch> {
     // Try ISRC first (most accurate)
     if (spotifyTrack.external_ids?.isrc) {
       const deezerTrack = await this.matchByIsrc(spotifyTrack.external_ids.isrc)
@@ -274,11 +362,11 @@ class SpotifyConverter {
   }
 
   /**
-   * Convert an array of Spotify tracks
+   * Convert an array of tracks
    */
-  async convertTracks(tracks: SpotifyTrack[], onProgress?: (current: number, total: number) => void): Promise<ConversionResult> {
+  async convertTracks(tracks: ConvertibleTrack[], onProgress?: (current: number, total: number) => void): Promise<ConversionResult> {
     const matched: DeezerMatch[] = []
-    const unmatched: SpotifyTrack[] = []
+    const unmatched: ConvertibleTrack[] = []
 
     for (let i = 0; i < tracks.length; i++) {
       const track = tracks[i]
@@ -347,7 +435,7 @@ class SpotifyConverter {
    * Find a Qobuz track by ISRC. No direct endpoint exists, so we search by
    * artist + title and confirm on the isrc field. Returns null on a clean miss.
    */
-  async matchQobuzByIsrc(isrc: string, spotifyTrack: SpotifyTrack): Promise<ServiceTrackInfo | null> {
+  async matchQobuzByIsrc(isrc: string, spotifyTrack: ConvertibleTrack): Promise<ServiceTrackInfo | null> {
     const artistName = spotifyTrack.artists[0]?.name || ''
     const items = await this.qobuzSearchTracks(`${artistName} ${spotifyTrack.name}`.trim(), 20)
     const target = isrc.toUpperCase()
@@ -355,33 +443,67 @@ class SpotifyConverter {
     return hit ? this.normalizeQobuzTrack(hit) : null
   }
 
-  /** Find the best fuzzy Qobuz match for a Spotify track (title/artist/duration). */
-  async matchQobuzBySearch(spotifyTrack: SpotifyTrack): Promise<{ track: ServiceTrackInfo; confidence: number } | null> {
-    const artistName = spotifyTrack.artists[0]?.name || ''
-    const trackName = spotifyTrack.name
+  private async searchQobuzBest(
+    artistName: string,
+    trackName: string,
+    sourceTrack: ConvertibleTrack
+  ): Promise<{ track: ServiceTrackInfo; confidence: number } | null> {
     const items = await this.qobuzSearchTracks(`${artistName} ${trackName}`.trim(), 15)
     if (items.length === 0) return null
 
+    const sourceAlbum = sourceTrack.album?.name || ''
     let bestMatch: { track: ServiceTrackInfo; confidence: number } | null = null
     for (const t of items) {
       const performerName = t.performer?.name || t.album?.artist?.name || ''
       const titleSim = this.calculateSimilarity(trackName, t.title || '')
-      const artistSim = this.calculateSimilarity(artistName, performerName)
-      const confidence = Math.round(titleSim * 0.6 + artistSim * 0.4)
+      const artistSim = artistName
+        ? this.calculateSimilarity(artistName, performerName)
+        : 80
+      let confidence = Math.round(titleSim * 0.6 + artistSim * 0.4)
 
-      const durationDiff = Math.abs((spotifyTrack.duration_ms / 1000) - (t.duration || 0))
-      const adjustedConfidence = durationDiff <= 5 ? Math.min(confidence + 10, 100) : confidence
+      if (sourceTrack.duration_ms > 0 && (t.duration || 0) > 0) {
+        const durationDiff = Math.abs((sourceTrack.duration_ms / 1000) - (t.duration || 0))
+        if (durationDiff <= 5) {
+          confidence = Math.min(confidence + 10, 100)
+        }
+      }
 
-      if (!bestMatch || adjustedConfidence > bestMatch.confidence) {
-        bestMatch = { track: this.normalizeQobuzTrack(t), confidence: adjustedConfidence }
+      if (sourceAlbum && t.album?.title) {
+        if (this.calculateSimilarity(sourceAlbum, t.album.title) >= 80) {
+          confidence = Math.min(confidence + 5, 100)
+        }
+      }
+
+      if (!bestMatch || confidence > bestMatch.confidence) {
+        bestMatch = { track: this.normalizeQobuzTrack(t), confidence }
       }
     }
 
     return bestMatch && bestMatch.confidence >= 60 ? bestMatch : null
   }
 
-  /** Convert a single Spotify track to a Qobuz match (ISRC first, then search). */
-  async convertTrackToQobuz(spotifyTrack: SpotifyTrack): Promise<ServiceMatch> {
+  /** Find the best fuzzy Qobuz match for a track (title/artist/duration). */
+  async matchQobuzBySearch(spotifyTrack: ConvertibleTrack): Promise<{ track: ServiceTrackInfo; confidence: number } | null> {
+    const sanitized = this.sanitizeTrackQuery(spotifyTrack)
+
+    const primary = await this.searchQobuzBest(sanitized.artistName, sanitized.trackName, spotifyTrack)
+    if (primary) return primary
+
+    if (sanitized.alternate) {
+      const alt = await this.searchQobuzBest(sanitized.alternate.artist, sanitized.alternate.title, spotifyTrack)
+      if (alt) return alt
+    }
+
+    if (sanitized.featStripped && sanitized.featStripped !== sanitized.trackName) {
+      const noFeat = await this.searchQobuzBest(sanitized.artistName, sanitized.featStripped, spotifyTrack)
+      if (noFeat) return noFeat
+    }
+
+    return null
+  }
+
+  /** Convert a single track to a Qobuz match (ISRC first, then search). */
+  async convertTrackToQobuz(spotifyTrack: ConvertibleTrack): Promise<ServiceMatch> {
     if (spotifyTrack.external_ids?.isrc) {
       const isrcTrack = await this.matchQobuzByIsrc(spotifyTrack.external_ids.isrc, spotifyTrack)
       if (isrcTrack) {
@@ -400,13 +522,13 @@ class SpotifyConverter {
   }
 
   /**
-   * Convert an array of Spotify tracks to Qobuz matches. A single track's search
+   * Convert an array of tracks to Qobuz matches. A single track's search
    * failure is logged and counted as unmatched rather than aborting the whole
    * playlist, mirroring how the Deezer path tolerates individual misses.
    */
-  async convertTracksToQobuz(tracks: SpotifyTrack[], onProgress?: (current: number, total: number) => void): Promise<ServiceConversionResult> {
+  async convertTracksToQobuz(tracks: ConvertibleTrack[], onProgress?: (current: number, total: number) => void): Promise<ServiceConversionResult> {
     const matched: ServiceMatch[] = []
-    const unmatched: SpotifyTrack[] = []
+    const unmatched: ConvertibleTrack[] = []
 
     for (let i = 0; i < tracks.length; i++) {
       // Rate limiting: space out Qobuz search calls to stay under its limits.
@@ -449,8 +571,8 @@ class SpotifyConverter {
     }
   }
 
-  /** Check a single Spotify track against BOTH Deezer and Qobuz. */
-  async convertTrackBoth(spotifyTrack: SpotifyTrack): Promise<BothMatch> {
+  /** Check a single track against BOTH Deezer and Qobuz. */
+  async convertTrackBoth(spotifyTrack: ConvertibleTrack): Promise<BothMatch> {
     // Deezer first. A Deezer rate-limit (DeezerQuotaError) still propagates so the
     // caller can surface it as a 503 — the loud, correct behavior.
     const dz = await this.convertTrack(spotifyTrack)
@@ -480,15 +602,15 @@ class SpotifyConverter {
   }
 
   /**
-   * Check every Spotify track against both services and tally where each lives.
+   * Check every track against both services and tally where each lives.
    * This doubles the per-track API work, so calls are spaced (150ms) to stay
    * clear of both services' rate limits on long playlists. A Deezer rate-limit
    * still propagates (DeezerQuotaError) so the caller can report it; any other
    * single-track failure is counted as "neither" rather than aborting the run.
    */
-  async convertTracksBoth(tracks: SpotifyTrack[], onProgress?: (current: number, total: number) => void): Promise<BothConversionResult> {
+  async convertTracksBoth(tracks: ConvertibleTrack[], onProgress?: (current: number, total: number) => void): Promise<BothConversionResult> {
     const matched: BothMatch[] = []
-    const unmatched: SpotifyTrack[] = []
+    const unmatched: ConvertibleTrack[] = []
     let both = 0, deezerOnly = 0, qobuzOnly = 0, neither = 0
 
     for (let i = 0; i < tracks.length; i++) {

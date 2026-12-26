@@ -306,7 +306,9 @@
       "qobuzAnalyzeFailed": "Qobuz 링크를 분석하지 못했습니다",
       "spotifyAnalyzeFailed": "Spotify 링크를 분석하지 못했습니다",
       "spotifyConvertFailed": "Spotify 콘텐츠를 변환하지 못했습니다",
-      "conversionFailed": "변환 실패: {message}"
+      "conversionFailed": "변환 실패: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "다운로드하려면 로그인이 필요합니다",
     "convertTo": "다음으로 변환",
@@ -338,7 +340,8 @@
     "matched": "일치 ({count})",
     "unmatched": "불일치 ({count})",
     "supported": "지원: 트랙, 앨범, 아티스트, 플레이리스트",
-    "spotifyPlaylist": "Spotify 플레이리스트"
+    "spotifyPlaylist": "Spotify 플레이리스트",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "설정",

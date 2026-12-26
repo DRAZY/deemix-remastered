@@ -25,11 +25,18 @@ const toastStore = useToastStore()
 const analyzer = useLinkAnalyzerStore()
 const {
   linkInput, isAnalyzing, error, result, serverPort,
-  spotifyResult, isConverting, conversionResult, conversionProgress,
+  spotifyResult, ytmusicResult, isConverting, conversionResult, conversionProgress,
   targetService, targetDefaulted, bothPreference, trackOverrides, qobuzResult,
   batch, batchRunning, batchSelected, batchReady, batchDone, batchDownloading
 } = storeToRefs(analyzer)
-const { extractLinks, analyzeLink, selectBatchRow, clearBatch, convertSpotifyToDeezer } = analyzer
+const { extractLinks, analyzeLink, selectBatchRow, clearBatch, convertSpotifyToDeezer, convertYTMusicToDeezer } = analyzer
+
+const conversionSource = computed<'spotify' | 'ytmusic' | null>(() =>
+  ytmusicResult.value ? 'ytmusic' : spotifyResult.value ? 'spotify' : null
+)
+const conversionSourceResult = computed(() => ytmusicResult.value || spotifyResult.value)
+const runConversion = () =>
+  conversionSource.value === 'ytmusic' ? convertYTMusicToDeezer() : convertSpotifyToDeezer()
 
 const deezerConnected = computed(() => authStore.isLoggedIn)
 const qobuzConnected = computed(() => settingsStore.isQobuzLinked)
@@ -73,7 +80,7 @@ async function downloadBatchRow(i: number) {
   if (!row?.snapshot || row.status !== 'ready') return
   selectBatchRow(i)
   if (row.kind === 'qobuz') await downloadQobuz()
-  else if (row.kind === 'spotify') await downloadConvertedTracks()
+  else if (row.kind === 'spotify' || row.kind === 'ytmusic') await downloadConvertedTracks()
   else await handleDownload()
 }
 
@@ -236,10 +243,13 @@ async function downloadConvertedTracks() {
     return
   }
 
-  const sourcePlaylistName = spotifyResult.value?.data?.name || t('analyzer.spotifyPlaylist')
-  const coverUrl = spotifyResult.value?.data?.images?.[0]?.url
-    || spotifyResult.value?.data?.album?.images?.[0]?.url
-    || ''
+  const sourcePlaylistName =
+    conversionSourceResult.value?.data?.name ||
+    (conversionSource.value === 'ytmusic' ? t('analyzer.ytmusicPlaylist') : t('analyzer.spotifyPlaylist'))
+  const coverUrl =
+    conversionSourceResult.value?.data?.images?.[0]?.url ||
+    conversionSourceResult.value?.data?.album?.images?.[0]?.url ||
+    ''
 
   // Both-services matrix: each matched track downloads from its resolved
   // service (override or preference+fallback) as one mixed playlist row.
@@ -926,20 +936,23 @@ async function pasteLink() {
       </div>
     </div>
 
-    <!-- Spotify Results Section -->
-    <div v-if="spotifyResult" class="bg-background-secondary/60 border border-white/[0.08] p-5">
+    <!-- Spotify / YouTube Music Results Section -->
+    <div v-if="conversionSourceResult" class="bg-background-secondary/60 border border-white/[0.08] p-5">
       <!-- Cover and Basic Info -->
       <div class="flex gap-6 mb-6">
         <!-- Cover Image -->
         <div class="w-48 h-48 flex-shrink-0 overflow-hidden bg-background-tertiary border border-white/[0.08]">
           <img
-            v-if="spotifyResult.data?.images?.[0]?.url || spotifyResult.data?.album?.images?.[0]?.url"
-            :src="spotifyResult.data?.images?.[0]?.url || spotifyResult.data?.album?.images?.[0]?.url"
-            :alt="spotifyResult.data?.name"
+            v-if="conversionSourceResult.data?.images?.[0]?.url || conversionSourceResult.data?.album?.images?.[0]?.url"
+            :src="conversionSourceResult.data?.images?.[0]?.url || conversionSourceResult.data?.album?.images?.[0]?.url"
+            :alt="conversionSourceResult.data?.name"
             class="w-full h-full object-cover"
           />
           <div v-else class="w-full h-full flex items-center justify-center text-foreground-muted">
-            <svg class="w-16 h-16 text-[#1DB954]" viewBox="0 0 24 24" fill="currentColor">
+            <svg v-if="conversionSource === 'ytmusic'" class="w-16 h-16 text-[#FF0033]" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-13.332c-3.432 0-6.228 2.796-6.228 6.228S8.568 18.228 12 18.228s6.228-2.796 6.228-6.228S15.432 5.772 12 5.772zM9.684 15.54V8.46L15.816 12l-6.132 3.54z"/>
+            </svg>
+            <svg v-else class="w-16 h-16 text-[#1DB954]" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
             </svg>
           </div>
@@ -949,27 +962,33 @@ async function pasteLink() {
         <div class="flex-1 min-w-0">
           <div class="flex items-start justify-between gap-4">
             <div class="min-w-0">
-              <span class="inline-flex items-center gap-1.5 px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] uppercase border mb-2 bg-[#1DB954]/10 text-[#1DB954] border-[#1DB954]/30">
-                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
+              <span
+                class="inline-flex items-center gap-1.5 px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] uppercase border mb-2"
+                :class="conversionSource === 'ytmusic' ? 'bg-[#FF0033]/10 text-[#FF0033] border-[#FF0033]/30' : 'bg-[#1DB954]/10 text-[#1DB954] border-[#1DB954]/30'"
+              >
+                <svg v-if="conversionSource === 'ytmusic'" class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-13.332c-3.432 0-6.228 2.796-6.228 6.228S8.568 18.228 12 18.228s6.228-2.796 6.228-6.228S15.432 5.772 12 5.772zM9.684 15.54V8.46L15.816 12l-6.132 3.54z"/>
+                </svg>
+                <svg v-else class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
                 </svg>
-                SPOTIFY {{ spotifyResult.type?.toUpperCase() }}
+                {{ conversionSource === 'ytmusic' ? 'YOUTUBE MUSIC' : 'SPOTIFY' }} {{ conversionSourceResult.type?.toUpperCase() }}
               </span>
-              <span v-if="spotifyResult.type === 'playlist' && spotifyResult.data?.public === true" class="px-1.5 py-0.5 bg-green-500/10 text-green-400 border border-green-500/30 font-mono text-[10px] tracking-[0.08em] font-semibold uppercase">{{ t('analyzer.fields.public') }}</span>
-              <span v-if="spotifyResult.type === 'playlist' && spotifyResult.data?.public === false" class="px-1.5 py-0.5 bg-yellow-500/10 text-yellow-400 border border-yellow-500/30 font-mono text-[10px] tracking-[0.08em] font-semibold uppercase">{{ t('common.private') }}</span>
-              <h2 class="text-2xl font-bold truncate">{{ spotifyResult.data?.name }}</h2>
-              <p v-if="spotifyResult.data?.artists?.[0]?.name || spotifyResult.data?.owner?.display_name" class="text-lg text-foreground-muted truncate">
-                {{ spotifyResult.data?.artists?.[0]?.name || spotifyResult.data?.owner?.display_name }}
+              <span v-if="conversionSourceResult.type === 'playlist' && conversionSourceResult.data?.public === true" class="px-1.5 py-0.5 bg-green-500/10 text-green-400 border border-green-500/30 font-mono text-[10px] tracking-[0.08em] font-semibold uppercase">{{ t('analyzer.fields.public') }}</span>
+              <span v-if="conversionSourceResult.type === 'playlist' && conversionSourceResult.data?.public === false" class="px-1.5 py-0.5 bg-yellow-500/10 text-yellow-400 border border-yellow-500/30 font-mono text-[10px] tracking-[0.08em] font-semibold uppercase">{{ t('common.private') }}</span>
+              <h2 class="text-2xl font-bold truncate">{{ conversionSourceResult.data?.name }}</h2>
+              <p v-if="conversionSourceResult.data?.artists?.[0]?.name || conversionSourceResult.data?.owner?.display_name" class="text-lg text-foreground-muted truncate">
+                {{ conversionSourceResult.data?.artists?.[0]?.name || conversionSourceResult.data?.owner?.display_name }}
               </p>
             </div>
           </div>
 
           <!-- Track count info -->
-          <p v-if="spotifyResult.trackCount" class="text-foreground-muted mt-2">
-            {{ spotifyResult.trackCount }} {{ t('common.tracks') }}
+          <p v-if="conversionSourceResult.trackCount" class="text-foreground-muted mt-2">
+            {{ conversionSourceResult.trackCount }} {{ t('common.tracks') }}
           </p>
 
-          <!-- Target service picker (2.4): resolve the Spotify link against
+          <!-- Target service picker (2.4): resolve the link against
                Deezer (default) or Qobuz. Hidden once a conversion has run. -->
           <div v-if="!conversionResult" class="mt-4">
             <p class="font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted mb-1.5">{{ t('analyzer.convertTo') }}</p>
@@ -997,12 +1016,12 @@ async function pasteLink() {
           <div class="flex gap-3 mt-4">
             <button
               v-if="!conversionResult"
-              @click="convertSpotifyToDeezer"
+              @click="runConversion"
               :disabled="isConverting || !authStore.isLoggedIn"
               class="btn flex items-center gap-2 font-mono text-[11px] tracking-[0.1em] uppercase"
               :class="(isConverting || !authStore.isLoggedIn)
                 ? 'border border-white/[0.08] text-foreground-muted/50 cursor-not-allowed'
-                : 'bg-[#1DB954] hover:bg-[#1ed760] text-black'"
+                : conversionSource === 'ytmusic' ? 'bg-[#FF0033] hover:bg-[#e6002e] text-white' : 'bg-[#1DB954] hover:bg-[#1ed760] text-black'"
             >
               <svg v-if="isConverting" class="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -1055,7 +1074,7 @@ async function pasteLink() {
             <div class="h-1 bg-white/[0.08] overflow-hidden">
               <div
                 class="h-full transition-all duration-300"
-                :class="targetService === 'qobuz' ? 'bg-qobuz-500' : 'bg-[#1DB954]'"
+                :class="targetService === 'qobuz' ? 'bg-qobuz-500' : conversionSource === 'ytmusic' ? 'bg-[#FF0033]' : 'bg-[#1DB954]'"
                 :style="{ width: Math.round((conversionProgress.current / conversionProgress.total) * 100) + '%' }"
               ></div>
             </div>

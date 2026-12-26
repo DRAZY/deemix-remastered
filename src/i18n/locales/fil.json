@@ -306,7 +306,9 @@
       "qobuzAnalyzeFailed": "Nabigong i-analyze ang Qobuz link",
       "spotifyAnalyzeFailed": "Nabigong i-analyze ang Spotify link",
       "spotifyConvertFailed": "Nabigong i-convert ang Spotify content",
-      "conversionFailed": "Nabigo ang conversion: {message}"
+      "conversionFailed": "Nabigo ang conversion: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "Kailangang mag-login para mag-download",
     "convertTo": "I-convert sa",
@@ -338,7 +340,8 @@
     "matched": "Tugma ({count})",
     "unmatched": "Hindi tugma ({count})",
     "supported": "Suportado: mga track, album, artist, at playlist",
-    "spotifyPlaylist": "Spotify Playlist"
+    "spotifyPlaylist": "Spotify Playlist",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "Mga Setting",

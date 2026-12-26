@@ -306,7 +306,9 @@
       "qobuzAnalyzeFailed": "Qobuz 链接分析失败",
       "spotifyAnalyzeFailed": "Spotify 链接分析失败",
       "spotifyConvertFailed": "Spotify 内容转换失败",
-      "conversionFailed": "转换失败：{message}"
+      "conversionFailed": "转换失败：{message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "需要登录才能下载",
     "convertTo": "转换为",
@@ -338,7 +340,8 @@
     "matched": "已匹配（{count}）",
     "unmatched": "未匹配（{count}）",
     "supported": "支持：曲目、专辑、艺人和播放列表",
-    "spotifyPlaylist": "Spotify 播放列表"
+    "spotifyPlaylist": "Spotify 播放列表",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "设置",

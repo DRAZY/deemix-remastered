@@ -323,7 +323,9 @@
       "qobuzAnalyzeFailed": "Không thể phân tích link Qobuz",
       "spotifyAnalyzeFailed": "Không thể phân tích link Spotify",
       "spotifyConvertFailed": "Không thể chuyển đổi nội dung Spotify",
-      "conversionFailed": "Chuyển đổi thất bại: {message}"
+      "conversionFailed": "Chuyển đổi thất bại: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "Cần đăng nhập để tải xuống",
     "convertTo": "Chuyển đổi sang",
@@ -355,7 +357,8 @@
     "matched": "Đã khớp ({count})",
     "unmatched": "Chưa khớp ({count})",
     "supported": "Hỗ trợ: bài hát, album, nghệ sĩ và playlist",
-    "spotifyPlaylist": "Playlist Spotify"
+    "spotifyPlaylist": "Playlist Spotify",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "Cài đặt",

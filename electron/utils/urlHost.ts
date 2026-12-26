@@ -25,3 +25,26 @@ export function isSpotifyUrl(url: string): boolean {
 export function isQobuzUrl(url: string): boolean {
   return urlHasHost(url, ['qobuz.com'])
 }
+
+/** A YouTube Music URL (music.youtube.com, or playlist/watch/album links on youtube.com / youtu.be). */
+export function isYouTubeMusicUrl(url: string): boolean {
+  if (urlHasHost(url, ['music.youtube.com'])) return true
+  if (!urlHasHost(url, ['youtube.com', 'youtu.be'])) return false
+
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    try { parsed = new URL('https://' + url) } catch { return false }
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '')
+  if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
+    return /^\/[a-zA-Z0-9_-]{6,}/.test(parsed.pathname)
+  }
+  const path = parsed.pathname
+  if (path.startsWith('/playlist') && parsed.searchParams.has('list')) return true
+  if (path.startsWith('/watch') && (parsed.searchParams.has('v') || parsed.searchParams.has('list'))) return true
+  if (/^\/browse\/(MPREb_|VL)/i.test(path)) return true
+  return false
+}
+

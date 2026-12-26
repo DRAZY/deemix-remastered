@@ -5,6 +5,7 @@ import { useSyncStore, type SyncSchedule, type SyncedPlaylist } from '../stores/
 import { useArtistSyncStore, type SyncedArtist, type FirstSyncMode, type ArtistSyncFilters } from '../stores/artistSyncStore'
 import { useToastStore } from '../stores/toastStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import { isYouTubeMusicUrl } from '../utils/urlHost'
 
 const { t, locale } = useI18n()
 const syncStore = useSyncStore()
@@ -17,7 +18,7 @@ const showAddModal = ref(false)
 const playlistUrl = ref('')
 const playlistName = ref('')
 const playlistSchedule = ref<SyncSchedule>('6h')
-const detectedSource = ref<'spotify' | 'deezer' | null>(null)
+const detectedSource = ref<'spotify' | 'deezer' | 'ytmusic' | null>(null)
 const detectedId = ref('')
 const addLoading = ref(false)
 const resolving = ref(false)
@@ -265,6 +266,18 @@ async function detectUrl() {
     return
   }
 
+  // YouTube Music playlist URL (?list=... or /browse/VL...)
+  if (isYouTubeMusicUrl(url)) {
+    const listMatch = url.match(/[?&]list=([a-zA-Z0-9_-]+)/)
+    const browseMatch = url.match(/\/browse\/VL([a-zA-Z0-9_-]+)/)
+    const ytId = listMatch?.[1] || browseMatch?.[1]
+    if (ytId) {
+      detectedSource.value = 'ytmusic'
+      detectedId.value = ytId
+      return
+    }
+  }
+
   // Deezer share link (link.deezer.com/s/...) — resolve via server.
   // Compared against the parsed hostname rather than searched for as a
   // substring: an unanchored pattern also matches hosts such as
@@ -458,10 +471,13 @@ function getScheduleLabel(schedule: SyncSchedule): string {
       <div class="flex items-start gap-4">
         <!-- Source Icon -->
         <div class="w-10 h-10 flex items-center justify-center flex-shrink-0 border border-white/[0.08]"
-          :class="playlist.source === 'spotify' ? 'bg-green-500/10' : 'bg-purple-500/10'"
+          :class="playlist.source === 'spotify' ? 'bg-green-500/10' : playlist.source === 'ytmusic' ? 'bg-red-500/10' : 'bg-purple-500/10'"
         >
           <svg v-if="playlist.source === 'spotify'" class="w-5 h-5 text-green-400" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+          </svg>
+          <svg v-else-if="playlist.source === 'ytmusic'" class="w-5 h-5 text-[#FF0033]" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-13.332c-3.432 0-6.228 2.796-6.228 6.228S8.568 18.228 12 18.228s6.228-2.796 6.228-6.228S15.432 5.772 12 5.772zM9.684 15.54V8.46L15.816 12l-6.132 3.54z"/>
           </svg>
           <svg v-else class="w-5 h-5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
@@ -852,7 +868,7 @@ function getScheduleLabel(schedule: SyncSchedule): string {
                 </div>
                 <div v-else-if="detectedSource" class="mt-1 text-xs text-green-400 flex items-center gap-1">
                   <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
-                  {{ t('sync.playlistDetected', { service: detectedSource === 'spotify' ? 'Spotify' : 'Deezer' }) }}
+                  {{ t('sync.playlistDetected', { service: detectedSource === 'spotify' ? 'Spotify' : detectedSource === 'ytmusic' ? 'YouTube Music' : 'Deezer' }) }} <!-- i18n-exempt -->
                 </div>
               </div>
 

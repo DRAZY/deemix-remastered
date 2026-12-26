@@ -306,7 +306,9 @@
       "qobuzAnalyzeFailed": "No se pudo analizar el enlace de Qobuz",
       "spotifyAnalyzeFailed": "No se pudo analizar el enlace de Spotify",
       "spotifyConvertFailed": "No se pudo convertir el contenido de Spotify",
-      "conversionFailed": "La conversión falló: {message}"
+      "conversionFailed": "La conversión falló: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "Se requiere iniciar sesión para descargar",
     "convertTo": "Convertir a",
@@ -338,7 +340,8 @@
     "matched": "Coincidentes ({count})",
     "unmatched": "Sin coincidencia ({count})",
     "supported": "Compatible: pistas, álbumes, artistas y playlists",
-    "spotifyPlaylist": "Playlist de Spotify"
+    "spotifyPlaylist": "Playlist de Spotify",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "Configuración",

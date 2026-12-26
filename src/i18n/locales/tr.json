@@ -306,7 +306,9 @@
       "qobuzAnalyzeFailed": "Qobuz bağlantısı analiz edilemedi",
       "spotifyAnalyzeFailed": "Spotify bağlantısı analiz edilemedi",
       "spotifyConvertFailed": "Spotify içeriği dönüştürülemedi",
-      "conversionFailed": "Dönüştürme başarısız: {message}"
+      "conversionFailed": "Dönüştürme başarısız: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "İndirmek için giriş gerekli",
     "convertTo": "Şuna dönüştür",
@@ -338,7 +340,8 @@
     "matched": "Eşleşen ({count})",
     "unmatched": "Eşleşmeyen ({count})",
     "supported": "Desteklenenler: şarkılar, albümler, sanatçılar ve çalma listeleri",
-    "spotifyPlaylist": "Spotify Çalma Listesi"
+    "spotifyPlaylist": "Spotify Çalma Listesi",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "Ayarlar",

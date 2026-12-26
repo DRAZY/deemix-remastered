@@ -306,7 +306,9 @@
       "qobuzAnalyzeFailed": "فشل تحليل رابط Qobuz",
       "spotifyAnalyzeFailed": "فشل تحليل رابط Spotify",
       "spotifyConvertFailed": "فشل تحويل محتوى Spotify",
-      "conversionFailed": "فشل التحويل: {message}"
+      "conversionFailed": "فشل التحويل: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "يلزم تسجيل الدخول للتنزيل",
     "convertTo": "تحويل إلى",
@@ -338,7 +340,8 @@
     "matched": "مطابقة ({count})",
     "unmatched": "غير مطابقة ({count})",
     "supported": "المدعوم: المقاطع والألبومات والفنانون وقوائم التشغيل",
-    "spotifyPlaylist": "قائمة تشغيل Spotify"
+    "spotifyPlaylist": "قائمة تشغيل Spotify",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "الإعدادات",

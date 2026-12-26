@@ -306,7 +306,9 @@
       "qobuzAnalyzeFailed": "Qobuz-Link konnte nicht analysiert werden",
       "spotifyAnalyzeFailed": "Spotify-Link konnte nicht analysiert werden",
       "spotifyConvertFailed": "Spotify-Inhalt konnte nicht konvertiert werden",
-      "conversionFailed": "Konvertierung fehlgeschlagen: {message}"
+      "conversionFailed": "Konvertierung fehlgeschlagen: {message}",
+      "ytmusicAnalyzeFailed": "Failed to analyze YouTube Music link",
+      "ytmusicConvertFailed": "Failed to convert YouTube Music content"
     },
     "loginRequired": "Anmeldung zum Herunterladen erforderlich",
     "convertTo": "Konvertieren zu",
@@ -338,7 +340,8 @@
     "matched": "Zugeordnet ({count})",
     "unmatched": "Nicht zugeordnet ({count})",
     "supported": "Unterstützt: Titel, Alben, Künstler und Playlists",
-    "spotifyPlaylist": "Spotify-Playlist"
+    "spotifyPlaylist": "Spotify-Playlist",
+    "ytmusicPlaylist": "YouTube Music Playlist"
   },
   "settings": {
     "title": "Einstellungen",
