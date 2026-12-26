@@ -24,10 +24,12 @@ export async function collectDeezerPages<T = any>(
       const what = opts.label ? `${opts.label} ` : ''
       throw new DeezerListError(`Deezer stopped answering partway through the ${what}list (${items.length} loaded): ${page.error.message || 'error'}`)
     }
-    if (!page || (page.data !== undefined && !Array.isArray(page.data))) {
+    // A page must carry a data list. One without it is not an empty list: reading it as one let a broken answer
+    // empty a playlist's sync record or mark an album as fully downloaded.
+    if (!page || !Array.isArray(page.data)) {
       throw new DeezerListError(`Deezer sent an unreadable page of the ${opts.label ? `${opts.label} ` : ''}list (${items.length} loaded)`)
     }
-    const data: T[] = page.data ?? []
+    const data: T[] = page.data
     if (data.length === 0) break
     items.push(...data)
     if (!page.next) break

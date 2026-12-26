@@ -11,6 +11,11 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 ## [Unreleased]
 
 ### Fixed
+- **Retag writes track and disc numbers correctly.** Updating the track number and total together could write the old number with the new total ("5/12" instead of "3/12"), a file with no number got "/12", and updating the disc number dropped the disc total. A tag save that failed was also reported as updated.
+- **Titles in non-Latin scripts are no longer garbled.** A character split across two pieces of a Deezer answer came out as "���" in retag lookups and other Deezer requests.
+- **Your download history can't be wiped by a bad save.** A save whose lists were malformed used to be written with an empty history; it is now refused, and a malformed saved file is kept aside instead of being overwritten.
+- **Quitting after a startup problem keeps your sync lists.** If the app failed to start its sync services, quitting saved empty sync lists over your real ones.
+- **A broken Deezer answer no longer resets a synced playlist.** An answer with no track list was read as an empty playlist, so the sync forgot every track it knew; an artist sync could likewise treat an album as fully downloaded. Long playlists are now read in full, past the old 2,000-track limit.
 - **Only one copy of the app runs at a time.** Opening it again while it was already running started a second copy that wrote over the first one's settings, queue and sync list. A second launch now just brings the open window forward (#225).
 - **A locked keychain no longer deletes your saved login.** If the system keychain or keyring couldn't be unlocked at startup, the app tried the still-encrypted login with Deezer, which refused it, and the app then deleted the saved login. It now waits and uses it on the next launch instead (#227).
 - **Link Analyzer playlists get their playlist file.** With "Create playlist file" on, a Spotify playlist converted in the Link Analyzer now gets its .m3u8 like any other playlist download, whether its matches came from Deezer, Qobuz or both (#213).

@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events'
+import { collectDeezerPages } from './deezerPages'
 import { app } from 'electron'
 import { join, dirname } from 'path'
 import { readFile, writeFile, mkdir, rename } from 'fs/promises'
@@ -953,11 +954,13 @@ class PlaylistSyncEngine extends EventEmitter {
   // Playlist tracklist via the paced, quota-aware client — a quota trip now backs
   // off and retries instead of failing the whole sync (#84, #93).
   private async fetchDeezerPlaylist(playlistId: string): Promise<{ tracks: Array<{ id: number; title: string; artist: { name: string } }> }> {
-    const parsed = await fetchDeezerPublicJson<{ data?: Array<{ id: number; title: string; artist: { name: string } }> }>(
-      `https://api.deezer.com/playlist/${playlistId}/tracks?limit=2000`,
-      { label: `playlist ${playlistId} tracks` }
+    // Every page, and an error if any page is broken: `parsed.data || []` turned a broken answer into an empty
+    // playlist, which then emptied this playlist's sync record. The single 2000-track request also missed longer ones.
+    const tracks = await collectDeezerPages<{ id: number; title: string; artist: { name: string } }>(
+      (index) => fetchDeezerPublicJson(`https://api.deezer.com/playlist/${playlistId}/tracks?limit=100&index=${index}`, { label: `playlist ${playlistId} tracks` }),
+      { label: 'playlist' }
     )
-    return { tracks: parsed.data || [] }
+    return { tracks }
   }
 }
 
