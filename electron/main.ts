@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, shell, dialog, Menu, session, safeStorage, clipboard } from 'electron'
+import { decodeCredential, type StoredCredential } from './credentialDecode'
 import { join, normalize, resolve } from 'path'
 import { rm, stat, readFile, writeFile, mkdir, rename } from 'fs/promises'
 import { existsSync, rmSync } from 'fs'
@@ -1257,43 +1258,17 @@ ipcMain.handle('storage:loadCredentials', async () => {
     const fileData = await readFile(credentialsPath, 'utf-8')
     const data = JSON.parse(fileData)
 
-    // Helper to decode credential based on storage format
-    const decodeCredential = (stored: { data: string; encrypted?: boolean; obfuscated?: boolean } | undefined): string | undefined => {
-      if (!stored || !stored.data) return undefined
-
-      // Encrypted with safeStorage
-      if (stored.encrypted && safeStorage.isEncryptionAvailable()) {
-        try {
-          const buffer = Buffer.from(stored.data, 'base64')
-          return safeStorage.decryptString(buffer)
-        } catch {
-          // Fall through to other methods
-        }
-      }
-
-      // Obfuscated (base64 reversed) - fallback when encryption wasn't available
-      if (stored.obfuscated) {
-        try {
-          const deobfuscated = stored.data.split('').reverse().join('')
-          return Buffer.from(deobfuscated, 'base64').toString('utf-8')
-        } catch {
-          // Fall through to plaintext
-        }
-      }
-
-      // Legacy plaintext storage
-      return stored.data
-    }
+    const decode = (stored: StoredCredential | undefined) => decodeCredential(stored, safeStorage)
 
     const result: { arl?: string; spotifyClientId?: string; spotifyClientSecret?: string; spotifyUsername?: string; qobuzUserId?: string; qobuzToken?: string; qobuzAppId?: string; qobuzAppSecret?: string } = {}
-    result.arl = decodeCredential(data.arl)
-    result.spotifyClientId = decodeCredential(data.spotifyClientId)
-    result.spotifyClientSecret = decodeCredential(data.spotifyClientSecret)
-    result.spotifyUsername = decodeCredential(data.spotifyUsername)
-    result.qobuzUserId = decodeCredential(data.qobuzUserId)
-    result.qobuzToken = decodeCredential(data.qobuzToken)
-    result.qobuzAppId = decodeCredential(data.qobuzAppId)
-    result.qobuzAppSecret = decodeCredential(data.qobuzAppSecret)
+    result.arl = decode(data.arl)
+    result.spotifyClientId = decode(data.spotifyClientId)
+    result.spotifyClientSecret = decode(data.spotifyClientSecret)
+    result.spotifyUsername = decode(data.spotifyUsername)
+    result.qobuzUserId = decode(data.qobuzUserId)
+    result.qobuzToken = decode(data.qobuzToken)
+    result.qobuzAppId = decode(data.qobuzAppId)
+    result.qobuzAppSecret = decode(data.qobuzAppSecret)
 
     console.log('[Main] Credentials loaded from userData')
     return { success: true, credentials: result }
