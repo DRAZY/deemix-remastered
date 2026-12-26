@@ -3,7 +3,7 @@ import * as http from 'http'
 import { EventEmitter } from 'events'
 import * as https from 'https'
 import * as fs from 'fs'
-import { normalize, resolve, join, dirname } from 'path'
+import { normalize, resolve, join, dirname, posix } from 'path'
 import { app } from 'electron'
 import { deezerAuth, DeezerSession } from './services/deezerAuth'
 import { urlHasHost } from './utils/urlHost'
@@ -2849,21 +2849,6 @@ export class DeemixServer extends EventEmitter {
     try {
       console.log(`[Server] Fetching Deezer favorites for user ${userId}`)
 
-      // Paginated fetch — Deezer API returns max 200 per request.
-      // Follow the 'next' URL until all favorites are fetched.
-      const fetchAllPages = async (endpoint: string): Promise<any[]> => {
-        const allItems: any[] = []
-        let url = `${endpoint}${endpoint.includes('?') ? '&' : '?'}limit=200`
-        while (url) {
-          const response = await this.deezerPublicAPI(url.replace('https://api.deezer.com', ''))
-          if (response?.data) {
-            allItems.push(...response.data)
-          }
-          url = response?.next || null
-        }
-        return allItems
-      }
-
       const sections = ['tracks', 'albums', 'artists', 'playlists'] as const
       type Section = typeof sections[number]
       const requested = url.searchParams.get('type')
@@ -2873,7 +2858,9 @@ export class DeemixServer extends EventEmitter {
       }
 
       const fetchSection = async (section: Section): Promise<any[]> => {
-        const items = await fetchAllPages(`/user/${userId}/${section}`)
+        // Throws when Deezer answers with an error (private profile, rate limit).
+        // Read as an empty list, that made the import remove every saved favorite.
+        const items = await fetchDeezerPublicPaginated<any>(`https://api.deezer.com/user/${userId}/${section}?limit=200`, `favorite ${section}`)
         return section === 'playlists' ? items.filter((p: any) => !p.is_loved_track) : items
       }
 
@@ -4030,8 +4017,8 @@ export class DeemixServer extends EventEmitter {
 
   private async handleStaticFile(path: string, res: ServerResponse): Promise<void> {
     // Security: Prevent directory traversal
-    const safePath = normalize(path).replace(/^(\.\.(\/|\\|$))+/, '')
-    if (safePath !== path || path.includes('..')) {
+    // posix: this is a URL path. The platform normalize() turns / into \ on Windows, which refused every file.
+    if (posix.normalize(path) !== path || path.includes('..')) {
       res.writeHead(403)
       res.end('Forbidden')
       return

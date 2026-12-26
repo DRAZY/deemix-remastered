@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "Spremi najpopularnije pjesme izvođača u jednu mapu izvođača",
     "availableTemplateVars": "Dostupne varijable predloška:",
     "examplePath": "Primjer putanje:",
+    "exampleFilename": "Primjer naziva datoteke:",
     "tracknameTemplate": "Predložak imena pjesme",
     "availableTracknameVars": "Dostupne varijable",
     "albumTrackTemplate": "Predložak pjesme albuma",

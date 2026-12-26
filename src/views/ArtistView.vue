@@ -190,6 +190,7 @@ async function loadArtist(artistId: string) {
       }
       artist.value = {
         id: a.id, name: a.name,
+        source: 'qobuz', qobuzId: a.id,
         picture_medium: image?.medium || image?.small || a.picture || '',
         picture_big: image?.large || image?.medium || a.picture || '',
         nb_album: a.albums_count,
@@ -693,7 +694,7 @@ const contextMenuItems = computed(() => {
                   <!-- NEW Badge -->
                   <span
                     v-if="isNewRelease(album.release_date)"
-                    class="flex-shrink-0 px-1.5 py-0.5 text-[10px] font-bold bg-primary-500 text-white rounded"
+                    class="flex-shrink-0 px-1.5 py-0.5 text-[10px] font-bold bg-primary-500 text-background-main rounded"
                   >
                     {{ t('common.new') }}
                   </span>

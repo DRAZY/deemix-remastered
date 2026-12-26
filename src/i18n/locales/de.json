@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "Top Titel eines Künstlers in einem einzigen Künstlerordner speichern",
     "availableTemplateVars": "Verfügbare Vorlagenvariablen:",
     "examplePath": "Beispielpfad:",
+    "exampleFilename": "Beispiel-Dateiname:",
     "tracknameTemplate": "Titelnamen-Vorlage",
     "availableTracknameVars": "Verfügbare Variablen",
     "albumTrackTemplate": "Album-Titel-Vorlage",

@@ -12,6 +12,8 @@ import { downloadQobuzTrack } from './qobuzDownloader'
 import { probeAudioFile, expectedContainer, isLowerTier, flacSpecLabel } from './audioProbe'
 import { pinReleaseFields } from './albumContext'
 import { logSafe } from './logSafe'
+import { genresFrom, getPublicAlbum, lookupAlbumInfo, type AlbumInfo } from './albumLookup'
+import { fetchDeezerPublicJson } from './deezerPublicApi'
 
 export interface FolderSettings {
   createPlaylistFolder: boolean
@@ -301,10 +303,10 @@ export class Downloader extends EventEmitter {
   // Album info cache: stores album-level metadata per album ID
   // Fetched from public API once per unique album, prevents duplicate lookups
   // Used for explicit status, album artist (for consistent folder naming), and compilation detection
-  private albumInfoCache: Map<string, Promise<{ explicit: boolean, artist: string, isCompilation: boolean, recordType: string, upc: string, label: string }>> = new Map()
+  private albumInfoCache: Map<string, Promise<AlbumInfo>> = new Map()
   // Reserved paths: tracks output paths currently being used by in-progress downloads
   // This prevents concurrent downloads from overwriting each other's files
-  private reservedPaths: Set<string> = new Set()
+  private reservedPaths: Map<string, { released: Promise<void>; release: () => void }> = new Map()
   // Playlist folders that already had their cover artwork saved (avoid saving per-track)
   private playlistCoverSaved: Set<string> = new Set()
   // Cover paths claimed by a playlist. savePlaylistCover has to fetch its image
@@ -931,7 +933,7 @@ export class Downloader extends EventEmitter {
     // Same lifecycle guarantees as the Deezer path: the reservation is always
     // released and the abort controller is registered so pause/cancel can kill
     // the in-flight stream instead of letting it run to completion.
-    let reservedPathForCleanup: string | null = null
+    const reservedForCleanup: string[] = []
     const abortController = new AbortController()
     this.downloadAborts.set(downloadId, abortController)
     try {
@@ -1007,7 +1009,7 @@ export class Downloader extends EventEmitter {
       // the best expectation available at skip time — which is the right basis
       // anyway: "you asked for 320 and this file is 128" is what should override
       // the skip.
-      const outputPath = this.reserveOutputPath(initialOutputPath, options.trackId, options.overwriteMode, options.quality)
+      const outputPath = await this.reserveOutputPath(initialOutputPath, options.trackId, options.overwriteMode, options.quality)
       if (outputPath === null) {
         progress.status = 'completed'
         progress.progress = 100
@@ -1020,7 +1022,7 @@ export class Downloader extends EventEmitter {
         this.emit('complete', { ...progress })
         return
       }
-      reservedPathForCleanup = outputPath
+      reservedForCleanup.push(outputPath)
       fs.mkdirSync(path.dirname(outputPath), { recursive: true })
 
       // Pace the actual CDN fetch (issue #86) — past the skip checks so existing
@@ -1058,8 +1060,24 @@ export class Downloader extends EventEmitter {
         progress.progress = total ? Math.floor((recv / total) * 100) : 0
         progress.speed = recv / ((Date.now() - dlStartTime) / 1000)
         this.emitProgressThrottled(progress)
-      }, options.bitrateFallback !== false, abortController.signal)
+      }, options.bitrateFallback !== false, abortController.signal, async (mp3Path) => {
+        // Different file than the one reserved above, so the overwrite setting
+        // has to be asked again.
+        const target = await this.reserveOutputPath(mp3Path, options.trackId, options.overwriteMode, 'MP3_320')
+        if (target) reservedForCleanup.push(target)
+        return target
+      })
       progress.speed = 0
+      if (result.existing) {
+        progress.status = 'completed'
+        progress.progress = 100
+        recordM3U(result.path)
+        libraryIndex.add(shim.ISRC, result.path)
+        this.emit('progress', progress)
+        progress.path = result.path
+        this.emit('complete', { ...progress })
+        return
+      }
 
       // The delivered format is authoritative — a FLAC request on a lossy-only
       // plan legitimately comes back MP3 (with the extension already corrected).
@@ -1168,7 +1186,7 @@ export class Downloader extends EventEmitter {
       }
     } finally {
       this.downloadAborts.delete(downloadId)
-      if (reservedPathForCleanup) this.releaseOutputPath(reservedPathForCleanup)
+      reservedForCleanup.forEach(p => this.releaseOutputPath(p))
       // Cancel marker consumed by the catch on abort; clear any leftover from
       // a cancel that landed after the network phase (too late to stop).
       this.cancelledDownloadIds.delete(downloadId)
@@ -1417,42 +1435,8 @@ export class Downloader extends EventEmitter {
     // This ensures tracks from the same album use consistent folder naming
     if (!options.albumContext && trackInfo.ALB_ID) {
       const albumId = String(trackInfo.ALB_ID)
-      if (!this.albumInfoCache.has(albumId)) {
-        this.albumInfoCache.set(albumId, (async () => {
-          try {
-            const https = await import('https')
-            const albumData: any = await new Promise((resolve, reject) => {
-              const req = https.default.get(`https://api.deezer.com/album/${albumId}`, { timeout: 15000 }, (res: any) => {
-                let data = ''
-                res.on('data', (chunk: string) => data += chunk)
-                res.on('end', () => { try { resolve(JSON.parse(data)) } catch { resolve({}) } })
-              })
-              req.on('timeout', () => req.destroy(new Error('Album info fetch timed out')))
-              req.on('error', reject)
-            })
-            const status = albumData.explicit_content_lyrics
-            return {
-              // Status 1 = explicit, 4 = partially explicit
-              explicit: status === 1 || status === 4,
-              // Album-level artist from public API (e.g., "Various Artists" for compilations)
-              artist: albumData.artist?.name || '',
-              // Deezer record_type "compile" = compilation/sampler
-              isCompilation: albumData.record_type === 'compile',
-              // Full record_type (album/single/ep/compile) for the RELEASETYPE tag (#82)
-              recordType: typeof albumData.record_type === 'string' ? albumData.record_type : '',
-              // Album UPC/barcode — Deezer's private song.getData omits this field, so
-              // %barcode%/%upc% template substitution + the BARCODE tag rely on this public-API pull.
-              upc: typeof albumData.upc === 'string' ? albumData.upc : '',
-              // Album label — also omitted by private song.getData; the LABEL/publisher tag needs it.
-              label: typeof albumData.label === 'string' ? albumData.label : ''
-            }
-          } catch {
-            return { explicit: false, artist: '', isCompilation: false, recordType: '', upc: '', label: '' }
-          }
-        })())
-      }
       try {
-        const albumInfo = await this.albumInfoCache.get(albumId)
+        const albumInfo = await this.albumInfoFor(albumId)
         options._resolvedAlbumExplicit = albumInfo?.explicit
         options._resolvedAlbumArtist = albumInfo?.artist || undefined
         options._resolvedAlbumIsCompilation = albumInfo?.isCompilation
@@ -1553,7 +1537,7 @@ export class Downloader extends EventEmitter {
     // Returns null if overwrite mode is 'no' and file already exists (skip download)
     // actualFormat, not options.quality: if Deezer only has this track at 128
     // there is nothing to upgrade to, so an existing 128 file should still skip.
-    const outputPath = this.reserveOutputPath(initialOutputPath, trackInfo.SNG_ID, options.overwriteMode, actualFormat)
+    const outputPath = await this.reserveOutputPath(initialOutputPath, trackInfo.SNG_ID, options.overwriteMode, actualFormat)
     if (outputPath === null) {
       // File exists and overwrite mode is 'no' — mark as completed and skip
       progress.status = 'completed'
@@ -2190,7 +2174,7 @@ export class Downloader extends EventEmitter {
         .replace(/%bpm%/gi, bpm)
         .replace(/%label%/gi, label)
         .replace(/%isrc%/gi, isrc)
-        .replace(/%upc%/gi, upc)
+        .replace(/%(upc|barcode)%/gi, upc)
         .replace(/%explicit%/gi, explicit)
         .replace(/%track_id%/gi, trackId)
         .replace(/%album_id%/gi, albumId)
@@ -2334,16 +2318,19 @@ export class Downloader extends EventEmitter {
    *   unconditional skip.
    * @returns The reserved path, or null to signal "skip this download"
    */
-  private reserveOutputPath(basePath: string, trackId: string | number, overwriteMode?: string, expectedFormat?: string): string | null {
+  private async reserveOutputPath(basePath: string, trackId: string | number, overwriteMode?: string, expectedFormat?: string): Promise<string | null> {
     const normalizedPath = path.normalize(basePath)
 
-    // Check for collision with another in-progress download
-    if (this.reservedPaths.has(normalizedPath)) {
-      console.warn(`[Downloader] PATH COLLISION for track ${trackId}: ${normalizedPath}`)
+    // Another download is writing this file. Take the next free name in 'rename'
+    // mode; otherwise wait, so the overwrite rules below see the finished file.
+    let holder: { released: Promise<void> } | undefined
+    while (overwriteMode !== 'rename' && (holder = this.reservedPaths.get(this.pathKey(normalizedPath)))) {
+      console.log(`[Downloader] Track ${trackId} waits for another download of the same file: ${normalizedPath}`)
+      await holder.released
     }
 
     // Check for existing file and handle based on overwrite mode
-    if (fs.existsSync(normalizedPath)) {
+    if (fs.existsSync(normalizedPath) || this.reservedPaths.has(this.pathKey(normalizedPath))) {
       const mode = overwriteMode || 'overwrite'
       if (mode === 'no' && isLowerTier(normalizedPath, expectedFormat)) {
         // Fall through to overwrite: skipping here would keep a file that is
@@ -2359,20 +2346,32 @@ export class Downloader extends EventEmitter {
         const base = normalizedPath.slice(0, -ext.length)
         let counter = 1
         let newPath = `${base} (${counter})${ext}`
-        while (fs.existsSync(newPath)) {
+        while (fs.existsSync(newPath) || this.reservedPaths.has(this.pathKey(newPath))) {
           counter++
           newPath = `${base} (${counter})${ext}`
         }
         console.log(`[Downloader] Renaming track ${trackId} to avoid overwrite: ${newPath}`)
-        this.reservedPaths.add(path.normalize(newPath))
+        this.holdPath(newPath)
         return newPath
       }
       // mode === 'overwrite' — proceed normally
       console.log(`[Downloader] Overwriting existing file for track ${trackId}: ${normalizedPath}`)
     }
 
-    this.reservedPaths.add(normalizedPath)
+    this.holdPath(normalizedPath)
     return normalizedPath
+  }
+
+  /** Windows and macOS treat names that differ only in case as one file. */
+  private pathKey(p: string): string {
+    const normalized = path.normalize(p)
+    return process.platform === 'linux' ? normalized : normalized.toLowerCase()
+  }
+
+  private holdPath(p: string): void {
+    let release = () => {}
+    const released = new Promise<void>(resolve => { release = resolve })
+    this.reservedPaths.set(this.pathKey(p), { released, release })
   }
 
   /**
@@ -2382,9 +2381,12 @@ export class Downloader extends EventEmitter {
    * @param reservedPath - The path that was returned by reserveOutputPath
    */
   private releaseOutputPath(reservedPath: string): void {
-    const normalized = path.normalize(reservedPath)
-    if (this.reservedPaths.delete(normalized)) {
-      console.log(`[Downloader] Released path: ${normalized}`)
+    const key = this.pathKey(reservedPath)
+    const held = this.reservedPaths.get(key)
+    if (held) {
+      this.reservedPaths.delete(key)
+      held.release()
+      console.log(`[Downloader] Released path: ${reservedPath}`)
     }
   }
 
@@ -2431,9 +2433,9 @@ export class Downloader extends EventEmitter {
       })
 
       const req = https.get(url, {
+        // No cookies: the address is already signed, and the file server has no use for the user's ARL.
         headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-          'Cookie': deezerAuth.getCookieString()
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
         },
         timeout: 30000, // 30s connection timeout
         signal: abortController.signal // pauseQueue can abort mid-stream
@@ -4090,43 +4092,37 @@ export class Downloader extends EventEmitter {
    * Fetch genres from the public Deezer API (api.deezer.com)
    * This API reliably returns genre information in the genres.data array
    */
-  private fetchGenresFromPublicApi(albumId: string | number): Promise<string[]> {
-    return new Promise((resolve) => {
-      const url = `https://api.deezer.com/album/${albumId}`
-      console.log(`[Downloader] Fetching genres from public API: ${url}`)
+  private async fetchGenresFromPublicApi(albumId: string | number): Promise<string[]> {
+    // Through the shared quota-aware client like the album lookup (#220): a refused request used to read as "no genres".
+    try {
+      return genresFrom(await getPublicAlbum(String(albumId), (url) => this.getPublicJson(url)))
+    } catch (error: any) {
+      console.warn(`[Downloader] Genres for album ${albumId} unavailable: ${error?.message || error}`)
+      return []
+    }
+  }
 
-      const req = https.get(url, { timeout: 15000 }, (res) => {
-        let data = ''
-        res.on('data', chunk => data += chunk)
-        res.on('end', () => {
-          try {
-            const albumData = JSON.parse(data)
-            const genres: string[] = []
+  /**
+   * Album details for a single-track download, shared by every track of the album. A refused request is retried by
+   * the shared Deezer client; a lookup that still fails is dropped from the cache so the next track of that album
+   * asks again instead of reusing an empty answer (#220).
+   */
+  private albumInfoFor(albumId: string): Promise<AlbumInfo> {
+    let lookup = this.albumInfoCache.get(albumId)
+    if (!lookup) {
+      lookup = lookupAlbumInfo(albumId, (url) => this.getPublicJson(url))
+      lookup.catch((error) => {
+        this.albumInfoCache.delete(albumId)
+        console.warn(`[Downloader] Album details for ${albumId} unavailable, album-level tags skipped: ${error?.message || error}`)
+      })
+      this.albumInfoCache.set(albumId, lookup)
+    }
+    return lookup
+  }
 
-            // Public API returns genres in lowercase: genres.data[].name
-            if (albumData.genres?.data && albumData.genres.data.length > 0) {
-              for (const genre of albumData.genres.data) {
-                if (genre.name && genre.name.toLowerCase() !== 'all') {
-                  genres.push(genre.name)
-                }
-              }
-            }
-
-            resolve(genres)
-          } catch (e) {
-            console.error(`[Downloader] Failed to parse public API response:`, e)
-            resolve([])
-          }
-        })
-      })
-      req.on('timeout', () => {
-        req.destroy(new Error('Genre fetch timed out'))
-      })
-      req.on('error', (e) => {
-        console.error(`[Downloader] Public API request failed:`, logSafe(e.message))
-        resolve([])
-      })
-    })
+  /** GET a public Deezer API URL through the shared paced, retrying client (rejects on a Deezer error answer). */
+  private getPublicJson(url: string): Promise<any> {
+    return fetchDeezerPublicJson(url, { label: url })
   }
 
   /** Save a pre-fetched cover buffer as the folder's cover file (Qobuz path —
@@ -4726,6 +4722,7 @@ export class Downloader extends EventEmitter {
     this.activeDownloads.clear()
     this.currentDownloads = 0
     this._isPaused = false
+    for (const held of this.reservedPaths.values()) held.release()
     this.reservedPaths.clear()
     this.albumInfoCache.clear()
     this.playlistCoverSaved.clear()

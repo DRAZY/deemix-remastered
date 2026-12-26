@@ -12,6 +12,19 @@ interface FavoriteItem {
   addedAt: string
 }
 
+const isQobuzFavorite = (f: FavoriteItem) => (f.data as any)?.source === 'qobuz'
+
+// True when the picture URL is served from a qobuz.com host (checked on the parsed host, not anywhere in the text).
+export function isQobuzImage(url: unknown): boolean {
+  if (typeof url !== 'string' || !url) return false
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    return host === 'qobuz.com' || host.endsWith('.qobuz.com')
+  } catch {
+    return false
+  }
+}
+
 export const useFavoritesStore = defineStore('favorites', () => {
   const favorites = ref<FavoriteItem[]>([])
 
@@ -42,6 +55,12 @@ export const useFavoritesStore = defineStore('favorites', () => {
           console.log(`[FavoritesStore] Migrated ${migrated} favourites from localStorage to IndexedDB`)
           stored = await readFavorites<FavoriteItem>()
         }
+      }
+      // Up to 2.6.8 a Qobuz artist was saved without its source, which made it look
+      // like a Deezer artist. Its picture still tells them apart.
+      for (const f of stored ?? []) {
+        const data = f.data as any
+        if (f.type === 'artist' && !data?.source && isQobuzImage(data?.picture_medium)) data.source = 'qobuz'
       }
       favorites.value = stored ?? []
     } catch (e) {
@@ -173,9 +192,9 @@ export const useFavoritesStore = defineStore('favorites', () => {
         }
 
         // Prune: anything in our local cache of this type whose ID is no
-        // longer in the Deezer response.
+        // longer in the Deezer response. Qobuz favorites are never in it.
         const before = favorites.value.length
-        favorites.value = favorites.value.filter(f => f.type !== type || ids.has(String((f.data as any).id)))
+        favorites.value = favorites.value.filter(f => f.type !== type || isQobuzFavorite(f) || ids.has(String((f.data as any).id)))
         sectionPruned = before - favorites.value.length
         if (sectionPruned > 0) changed = true
 

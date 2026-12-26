@@ -437,6 +437,7 @@
     "topTracksInArtistFolder": "Сачувај најбоље песме извођача у једну фасциклу извођача",
     "availableTemplateVars": "Доступне варијабле шаблона:",
     "examplePath": "Пример путање:",
+    "exampleFilename": "Пример назива датотеке:",
     "tracknameTemplate": "Шаблон имена песме",
     "availableTracknameVars": "Доступне варијабле",
     "albumTrackTemplate": "Шаблон песме албума",

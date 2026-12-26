@@ -10,6 +10,20 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 
 ## [Unreleased]
 
+## [2.6.10] - 2026-12-26
+
+### Added
+- **See the file name a template makes.** Settings → Templates shows an example file name under each template as you type, a variable you click goes in at the cursor, and `%barcode%` now works in file names like `%upc%` (reported and fixed by @radialmonster).
+
+### Fixed
+- **Single tracks keep their full tags when Deezer is busy.** A track downloaded on its own looks up its album for the release type, label, barcode and genre. When Deezer turned that lookup away, usually for too many requests at once, those tags were left out with no warning, and every other track from the album missed them until restart. The lookup is now retried, and a failed one is asked again on the next track (#220).
+- **Your saved Deezer login survives a bad connection.** If the automatic login at startup failed for any reason, such as no internet, the app deleted the saved login. It now only forgets a login Deezer actually refused, and otherwise keeps retrying in the background (reported and fixed by @radialmonster).
+- **Importing favorites no longer empties them.** When Deezer answered with an error, such as a rate limit or a private profile, the import treated it as an empty list and removed your saved favorites; Qobuz favorites were removed on every import too. Both are kept now (reported and fixed by @radialmonster).
+- **An existing file is kept until the new one is complete.** A failed or cancelled Qobuz download could leave you with neither the old file nor the new one. Downloads now finish in a temporary file first, and the overwrite setting is respected when Qobuz sends MP3 instead of FLAC or two downloads want the same name (reported and fixed by @radialmonster).
+- **Presets and Reset keep your download folder and logins.** Applying a preset, resetting settings or importing a backup could wipe the download folder or logins (reported and fixed by @radialmonster).
+- **The music file server no longer receives your Deezer login cookie.** The download links are already signed, so the cookie was never needed (reported and fixed by @radialmonster).
+- **Spotify help page images load on Windows**, and open pick-lists and accent buttons are readable in dark mode (reported and fixed by @radialmonster).
+
 ## [2.6.9] - 2026-12-25
 
 ### Security

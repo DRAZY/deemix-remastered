@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "Guardar las top pistas de un artista en una sola carpeta del artista",
     "availableTemplateVars": "Variables de plantilla disponibles:",
     "examplePath": "Ruta de ejemplo:",
+    "exampleFilename": "Nombre de archivo de ejemplo:",
     "tracknameTemplate": "Plantilla de nombre de pista",
     "availableTracknameVars": "Variables disponibles",
     "albumTrackTemplate": "Plantilla de pista de álbum",

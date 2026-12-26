@@ -436,7 +436,7 @@ function surfaceRestoreResult(result: ApplyResult) {
         <button
           @click="doExport"
           :disabled="isExporting"
-          class="w-full px-4 py-2 text-sm font-medium rounded-lg bg-primary-500 text-white hover:bg-primary-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="w-full px-4 py-2 text-sm font-medium rounded-lg btn-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <span v-if="isExporting">{{ t('settings.backup.exporting') }}…</span>
           <span v-else>{{ t('settings.backup.exportButton') }}</span>
@@ -588,7 +588,7 @@ function surfaceRestoreResult(result: ApplyResult) {
               <button
                 @click="doRestore"
                 :disabled="isRestoring"
-                class="px-4 py-2 text-sm font-medium rounded-lg bg-primary-500 text-white hover:bg-primary-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                class="px-4 py-2 text-sm font-medium rounded-lg btn-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <span v-if="isRestoring">{{ t('settings.backup.restoring') }}…</span>
                 <span v-else>{{ t('settings.backup.restoreButton') }}</span>

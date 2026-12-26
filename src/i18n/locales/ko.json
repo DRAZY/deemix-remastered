@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "아티스트의 인기 트랙을 하나의 아티스트 폴더에 저장",
     "availableTemplateVars": "사용 가능한 템플릿 변수:",
     "examplePath": "예시 경로:",
+    "exampleFilename": "예시 파일 이름:",
     "tracknameTemplate": "트랙명 템플릿",
     "availableTracknameVars": "사용 가능한 변수",
     "albumTrackTemplate": "앨범 트랙 템플릿",

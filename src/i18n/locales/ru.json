@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "Сохранять топ треков исполнителя в одну папку исполнителя",
     "availableTemplateVars": "Доступные переменные шаблона:",
     "examplePath": "Пример пути:",
+    "exampleFilename": "Пример имени файла:",
     "tracknameTemplate": "Шаблон имени трека",
     "availableTracknameVars": "Доступные переменные",
     "albumTrackTemplate": "Шаблон трека альбома",

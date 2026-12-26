@@ -413,6 +413,7 @@
     "topTracksInArtistFolder": "将艺人的热门歌曲保存到同一个艺人文件夹",
     "availableTemplateVars": "可用模板变量：",
     "examplePath": "示例路径：",
+    "exampleFilename": "示例文件名：",
     "tracknameTemplate": "歌曲名称模板",
     "availableTracknameVars": "可用变量",
     "albumTrackTemplate": "专辑曲目模板",

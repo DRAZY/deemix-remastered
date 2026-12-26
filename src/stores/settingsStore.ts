@@ -311,8 +311,17 @@ export function deepMerge<T extends Record<string, any>>(target: T, source: Part
   return result
 }
 
+// Logins live in secure storage and are never part of a preset, an import or a reset.
+const LOGIN_KEYS = [
+  'arl', 'spotifyClientId', 'spotifyClientSecret', 'spotifyUsername',
+  'qobuzUserId', 'qobuzToken', 'qobuzAppId', 'qobuzAppSecret'
+] as const
+
+/** A copy of the defaults. Handing out `defaultSettings` itself lets later edits change the nested defaults. */
+const freshDefaults = (): Settings => JSON.parse(JSON.stringify(defaultSettings))
+
 export const useSettingsStore = defineStore('settings', () => {
-  const settings = ref<Settings>({ ...defaultSettings })
+  const settings = ref<Settings>(freshDefaults())
   const isLoaded = ref(false)
 
   async function loadSettings() {
@@ -358,7 +367,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
     // Apply loaded settings
     if (loadedSettings) {
-      settings.value = deepMerge(defaultSettings, loadedSettings)
+      settings.value = deepMerge(freshDefaults(), loadedSettings)
       settings.value.arl = '' // Don't store ARL in main settings
       settings.value.spotifyClientId = ''
       settings.value.spotifyClientSecret = ''
@@ -476,7 +485,7 @@ export const useSettingsStore = defineStore('settings', () => {
     if (saved) {
       try {
         const parsed = JSON.parse(saved)
-        settings.value = deepMerge(defaultSettings, parsed)
+        settings.value = deepMerge(freshDefaults(), parsed)
         settings.value.arl = ''
         settings.value.spotifyClientId = ''
         settings.value.spotifyClientSecret = ''
@@ -911,9 +920,20 @@ export const useSettingsStore = defineStore('settings', () => {
     saveSettings()
   }
 
-  function resetSettings() {
-    settings.value = { ...defaultSettings }
+  /**
+   * Swap in a whole new set of settings (preset, import, reset). The logins stay,
+   * and so does the download folder unless the new settings name one.
+   */
+  function replaceSettings(next: Settings) {
+    const current = settings.value
+    const result: Settings = { ...next, downloadPath: next.downloadPath || current.downloadPath }
+    for (const key of LOGIN_KEYS) result[key] = current[key]
+    settings.value = result
     saveSettings()
+  }
+
+  function resetSettings() {
+    replaceSettings(freshDefaults())
   }
 
   function exportSettings(): string {
@@ -926,23 +946,7 @@ export const useSettingsStore = defineStore('settings', () => {
     try {
       const imported = JSON.parse(jsonStr)
       if (typeof imported !== 'object' || !imported) return false
-      // Merge imported settings, preserving credentials
-      const currentArl = settings.value.arl
-      const currentSpotifyId = settings.value.spotifyClientId
-      const currentSpotifySecret = settings.value.spotifyClientSecret
-      const currentSpotifyUser = settings.value.spotifyUsername
-      const currentQobuzToken = settings.value.qobuzToken
-      const currentQobuzUserId = settings.value.qobuzUserId
-      settings.value = deepMerge(defaultSettings, imported)
-      settings.value.arl = currentArl
-      settings.value.spotifyClientId = currentSpotifyId
-      settings.value.spotifyClientSecret = currentSpotifySecret
-      settings.value.spotifyUsername = currentSpotifyUser
-      // Qobuz credentials are never importable — preserve the live session
-      // (an imported file could otherwise blank or inject a token).
-      settings.value.qobuzToken = currentQobuzToken
-      settings.value.qobuzUserId = currentQobuzUserId
-      saveSettings()
+      replaceSettings(deepMerge(freshDefaults(), imported))
       return true
     } catch {
       return false
@@ -964,21 +968,7 @@ export const useSettingsStore = defineStore('settings', () => {
       const data = JSON.parse(jsonStr)
       if (data.type !== 'deemix-configuration' || !data.settings) return { success: false }
 
-      // Import settings (preserve credentials)
-      const currentArl = settings.value.arl
-      const currentSpotifyId = settings.value.spotifyClientId
-      const currentSpotifySecret = settings.value.spotifyClientSecret
-      const currentSpotifyUser = settings.value.spotifyUsername
-      const currentQobuzToken = settings.value.qobuzToken
-      const currentQobuzUserId = settings.value.qobuzUserId
-      settings.value = deepMerge(defaultSettings, data.settings)
-      settings.value.arl = currentArl
-      settings.value.spotifyClientId = currentSpotifyId
-      settings.value.spotifyClientSecret = currentSpotifySecret
-      settings.value.spotifyUsername = currentSpotifyUser
-      settings.value.qobuzToken = currentQobuzToken
-      settings.value.qobuzUserId = currentQobuzUserId
-      saveSettings()
+      replaceSettings(deepMerge(freshDefaults(), data.settings))
 
       // Return profiles for the caller to import via profileStore
       return { success: true, profiles: data.profiles }
@@ -1022,6 +1012,7 @@ export const useSettingsStore = defineStore('settings', () => {
     saveSettings,
     updateSetting,
     resetSettings,
+    replaceSettings,
     selectDownloadPath,
     openDownloadPath,
     setColorTheme,

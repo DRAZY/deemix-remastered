@@ -254,6 +254,13 @@
   }
 }
 
+/* An open pick-list is drawn over white, so a see-through select background
+   turns grey behind light text. Give the options the theme's solid colours. */
+select option {
+  background-color: rgb(var(--bg-secondary));
+  color: rgb(var(--fg-default));
+}
+
 @layer components {
   .btn {
     @apply px-4 py-2 rounded-lg font-medium transition-all duration-200;
