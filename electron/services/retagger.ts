@@ -427,24 +427,40 @@ function applyMp3(filePath: string, plan: PlannedField[], dryRun: boolean): { ch
     ? existing.userDefinedText.map((e: any) => ({ ...e }))
     : []
 
+  // Track number and total share one ID3 frame (TRCK "n/total"), and disc number and total share TPOS. Each frame is
+  // built once from its existing parts plus whichever parts were selected, and each part is reported against its
+  // own old value. Building them field by field wrote a stale number ("5/10" resolved to 3 of 12 became "5/12")
+  // and dropped the disc total ("1/2" became "2").
+  const parts = (v: any): [string, string] => {
+    const [n = '', t = ''] = v === null || v === undefined ? [] : String(v).split('/')
+    return [n.trim(), t.trim()]
+  }
+  const planned = (f: string) => plan.find(e => e.field === f)?.value
+  const [oldNum, oldTotal] = parts(existing.trackNumber)
+  const newNum = planned('trackNumber')
+  const newTotal = planned('trackTotal')
+  const num = newNum ?? oldNum
+  // A total with no track number to go with it would be written as "/12"; leave the frame alone instead.
+  if (newNum !== undefined || (newTotal !== undefined && num)) {
+    if (newNum !== undefined) record('trackNumber', oldNum || null, newNum)
+    if (newTotal !== undefined && num) record('trackTotal', oldTotal || null, newTotal)
+    const total = (num ? newTotal : undefined) ?? oldTotal
+    tags.trackNumber = total ? `${num}/${total}` : num
+  }
+  const newDisc = planned('discNumber')
+  if (newDisc !== undefined) {
+    const [oldDisc, oldDiscTotal] = parts(existing.partOfSet)
+    record('discNumber', oldDisc || null, newDisc)
+    tags.partOfSet = oldDiscTotal ? `${newDisc}/${oldDiscTotal}` : newDisc
+  }
+
   for (const { field, value } of plan) {
     switch (field) {
+      case 'trackNumber': case 'trackTotal': case 'discNumber': break // built above
       case 'title': record(field, existing.title, value); tags.title = value; break
       case 'artist': record(field, existing.artist, value); tags.artist = value; break
       case 'album': record(field, existing.album, value); tags.album = value; break
       case 'albumArtist': record(field, existing.performerInfo, value); tags.performerInfo = value; break
-      case 'trackNumber': {
-        const combined = existing.trackNumber && String(existing.trackNumber).includes('/')
-          ? String(existing.trackNumber).split('/')[1] ? `${value}/${String(existing.trackNumber).split('/')[1]}` : value
-          : value
-        record(field, existing.trackNumber, combined); tags.trackNumber = combined; break
-      }
-      case 'trackTotal': {
-        const cur = existing.trackNumber ? String(existing.trackNumber).split('/')[0] : ''
-        const combined = cur ? `${cur}/${value}` : `/${value}`
-        record('trackTotal', existing.trackNumber, combined); tags.trackNumber = combined; break
-      }
-      case 'discNumber': record(field, existing.partOfSet, value); tags.partOfSet = value; break
       case 'isrc': record(field, existing.ISRC, value); tags.ISRC = value; break
       case 'year': record(field, existing.year, value); tags.year = value; break
       case 'date': record(field, existing.date, value); tags.date = value; break
@@ -502,8 +518,10 @@ function applyMp3(filePath: string, plan: PlannedField[], dryRun: boolean): { ch
   }
 
   if (!dryRun && changes.length > 0) {
-    const ok = NodeID3.write(tags, filePath)
-    if (!ok) throw new Error('NodeID3.write failed')
+    // node-id3 reports a failed write by returning an Error object, which is truthy: a check for a falsy result
+    // let a write that never happened be reported as updated.
+    const result: unknown = NodeID3.write(tags, filePath)
+    if (result !== true) throw new Error(`Could not write the tags: ${result instanceof Error ? result.message : 'unknown error'}`)
   }
   return { changes, unchanged }
 }
