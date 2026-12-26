@@ -1805,8 +1805,8 @@ export class DeezerAuth extends EventEmitter {
         })
 
         if (response.error && Object.keys(response.error).length > 0) {
-          console.error('[DeezerAuth] Discography fetch error:', response.error)
-          break
+          // Not the end of the list: a partial one would be cached as complete.
+          throw new Error(response.error.message || Object.values(response.error).join(', ') || 'Failed to get discography')
         }
 
         const data = response.results?.data || []
@@ -1887,7 +1887,7 @@ export class DeezerAuth extends EventEmitter {
       return result
     } catch (error: any) {
       console.error('[DeezerAuth] Failed to get artist discography:', logSafe(error.message))
-      return result
+      throw error
     }
   }
 

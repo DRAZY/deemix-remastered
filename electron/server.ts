@@ -254,7 +254,8 @@ const SAFE_ERROR_PATTERNS = [
   // qobuzAuth crafts all its user-facing errors with a 'Qobuz' prefix
   // (e.g. 'Qobuz session expired — reconnect…') — pass them through intact
   // so the sanitizer only swallows raw system/network errors.
-  'Qobuz'
+  'Qobuz',
+  'Quota limit exceeded'
 ]
 
 function sanitizeErrorMessage(error: any, fallback: string = 'Internal server error'): string {
@@ -1320,18 +1321,9 @@ export class DeemixServer extends EventEmitter {
       // Get album info first
       const album = await this.deezerPublicAPI(`/album/${id}`)
 
-      // Fetch all tracks (some albums like compilations can have many tracks)
-      let allTracks: any[] = []
-      let index = 0
-      const batchSize = 100
-
-      while (index < 1000) { // Safety limit
-        const tracksPage = await this.deezerPublicAPI(`/album/${id}/tracks?limit=${batchSize}&index=${index}`)
-        if (!tracksPage.data || tracksPage.data.length === 0) break
-        allTracks = [...allTracks, ...tracksPage.data]
-        if (!tracksPage.next) break
-        index += batchSize
-      }
+      // Some albums, like compilations, need several pages. An album Deezer
+      // won't show has no tracks to ask for; the page reads its error.
+      const allTracks = album.error ? [] : await this.deezerPublicList(`/album/${id}/tracks`, 1000)
 
       this.sendJSON(res, { ...album, tracks: allTracks })
     } catch (error: any) {
@@ -1407,24 +1399,11 @@ export class DeemixServer extends EventEmitter {
 
     try {
       // Get artist info and initial data
-      const [artist, topTracks, albumsPage1] = await Promise.all([
+      const [artist, topTracks, allAlbums] = await Promise.all([
         this.deezerPublicAPI(`/artist/${id}`),
         this.deezerPublicAPI(`/artist/${id}/top?limit=100`),
-        this.deezerPublicAPI(`/artist/${id}/albums?limit=100`)
+        this.deezerPublicList(`/artist/${id}/albums`, 1000)
       ])
-
-      // Fetch all albums if there are more (exhaustive)
-      let allAlbums = albumsPage1.data || []
-      if (albumsPage1.next) {
-        let index = 100
-        while (index < 1000) { // Safety limit
-          const moreAlbums = await this.deezerPublicAPI(`/artist/${id}/albums?limit=100&index=${index}`)
-          if (!moreAlbums.data || moreAlbums.data.length === 0) break
-          allAlbums = [...allAlbums, ...moreAlbums.data]
-          if (!moreAlbums.next) break
-          index += 100
-        }
-      }
 
       // Inject artist info into albums (Deezer API doesn't include it for artist albums)
       const albumsWithArtist = allAlbums.map((album: any) => ({
@@ -1575,18 +1554,7 @@ export class DeemixServer extends EventEmitter {
       // Get playlist info first
       const playlist = await this.deezerPublicAPI(`/playlist/${id}`)
 
-      // Fetch all tracks (playlists can be very large)
-      let allTracks: any[] = []
-      let index = 0
-      const batchSize = 100
-
-      while (index < 10000) { // Safety limit for very large playlists
-        const tracksPage = await this.deezerPublicAPI(`/playlist/${id}/tracks?limit=${batchSize}&index=${index}`)
-        if (!tracksPage.data || tracksPage.data.length === 0) break
-        allTracks = [...allTracks, ...tracksPage.data]
-        if (!tracksPage.next) break
-        index += batchSize
-      }
+      const allTracks = playlist.error ? [] : await this.deezerPublicList(`/playlist/${id}/tracks`)
 
       this.sendJSON(res, { ...playlist, tracks: allTracks })
     } catch (error: any) {
@@ -1777,16 +1745,7 @@ export class DeemixServer extends EventEmitter {
 
       // Get album tracks — paginated to support albums with >500 tracks
       // (rare but possible for large compilations). Mirrors handlePlaylist.
-      let allAlbumTracks: any[] = []
-      let albumIndex = 0
-      const albumBatchSize = 100
-      while (albumIndex < 10000) {
-        const tracksPage = await this.deezerPublicAPI(`/album/${albumId}/tracks?limit=${albumBatchSize}&index=${albumIndex}`)
-        if (!tracksPage.data || tracksPage.data.length === 0) break
-        allAlbumTracks = [...allAlbumTracks, ...tracksPage.data]
-        if (!tracksPage.next) break
-        albumIndex += albumBatchSize
-      }
+      const allAlbumTracks = await this.deezerPublicList(`/album/${albumId}/tracks`)
 
       if (allAlbumTracks.length === 0) {
         this.sendJSON(res, { error: 'No tracks found for this album' }, 404)
@@ -1897,16 +1856,7 @@ export class DeemixServer extends EventEmitter {
     try {
       const albumInfo = await this.deezerPublicAPI(`/album/${albumId}`)
       if (!albumInfo || albumInfo.error) return null
-      let tracks: any[] = []
-      let index = 0
-      const batchSize = 100
-      while (index < 10000) {
-        const page = await this.deezerPublicAPI(`/album/${albumId}/tracks?limit=${batchSize}&index=${index}`)
-        if (!page.data || page.data.length === 0) break
-        tracks = [...tracks, ...page.data]
-        if (!page.next) break
-        index += batchSize
-      }
+      const tracks = await this.deezerPublicList(`/album/${albumId}/tracks`)
       if (tracks.length === 0) return null
       return { context: buildAlbumContext(albumId, albumInfo, tracks), tracks }
     } catch {
@@ -1967,17 +1917,7 @@ export class DeemixServer extends EventEmitter {
 
       // Paginated fetch — Deezer caps each /playlist/{id}/tracks page at ~500.
       // A single non-paginated call silently truncates large playlists (issue #58).
-      // Mirrors the loop already used in handlePlaylist for browse.
-      let allPlaylistTracks: any[] = []
-      let playlistIndex = 0
-      const playlistBatchSize = 100
-      while (playlistIndex < 10000) {
-        const tracksPage = await this.deezerPublicAPI(`/playlist/${playlistId}/tracks?limit=${playlistBatchSize}&index=${playlistIndex}`)
-        if (!tracksPage?.data || !Array.isArray(tracksPage.data) || tracksPage.data.length === 0) break
-        allPlaylistTracks = [...allPlaylistTracks, ...tracksPage.data]
-        if (!tracksPage.next) break
-        playlistIndex += playlistBatchSize
-      }
+      const allPlaylistTracks = await this.deezerPublicList(`/playlist/${playlistId}/tracks`)
 
       if (allPlaylistTracks.length === 0) {
         this.sendJSON(res, { error: 'No tracks found for this playlist — it may be empty, private, or unavailable' }, 404)
@@ -2640,7 +2580,7 @@ export class DeemixServer extends EventEmitter {
     try {
       // For worldwide charts (ID 0), use the public chart API
       if (countryId === '0') {
-        const response = await this.deezerPublicAPI(`/chart/0/${type}?limit=${limit}`)
+        const response = await this.deezerPublicData(`/chart/0/${type}?limit=${limit}`)
         // Deezer's public chart album objects have no nb_tracks (verified: the
         // payload carries 15 fields and no track total), so the count is filled
         // in from the cached GW lookup. No-ops when signed out.
@@ -2652,7 +2592,7 @@ export class DeemixServer extends EventEmitter {
       // For country-specific charts, the countryId is actually a playlist ID
       // Fetch tracks from the country's chart playlist
       if (type === 'tracks') {
-        const response = await this.deezerPublicAPI(`/playlist/${countryId}/tracks?limit=${limit}`)
+        const response = await this.deezerPublicData(`/playlist/${countryId}/tracks?limit=${limit}`)
         this.sendJSON(res, response)
       } else {
         // For albums/artists/playlists, country charts only have tracks
@@ -3232,6 +3172,17 @@ export class DeemixServer extends EventEmitter {
     }
   }
 
+  /** Every page of a public Deezer list. Rejects if any page fails, so an error is never taken for the end of the list. */
+  private deezerPublicList(endpoint: string, maxItems = 10000): Promise<any[]> {
+    return fetchDeezerPublicPaginated<any>(`https://api.deezer.com${endpoint}?limit=100`, endpoint, maxItems)
+  }
+
+  /** One public Deezer answer. Retries a rate limit and rejects on an error reply, unlike deezerPublicAPI, which returns it. */
+  private deezerPublicData(endpoint: string): Promise<any> {
+    return fetchDeezerPublicJson<any>(`https://api.deezer.com${endpoint}`, { label: endpoint })
+  }
+
+  /** One public Deezer answer as is. An error reply comes back as `{ error }`: check for it. */
   private async deezerPublicAPI(endpoint: string, opts?: { timeoutMs?: number }): Promise<any> {
     const timeoutMs = opts?.timeoutMs ?? 15000
     return new Promise((resolve, reject) => {
@@ -3649,7 +3600,7 @@ export class DeemixServer extends EventEmitter {
 
   private async handleDeezerGenres(res: ServerResponse): Promise<void> {
     try {
-      const g = await this.deezerPublicAPI('/genre')
+      const g = await this.deezerPublicData('/genre')
       // Drop the 'All' pseudo-genre (id 0) — the UI models 'All' itself.
       const genres = (g?.data || []).filter((x: any) => x.id !== 0).map((x: any) => ({ id: x.id, name: x.name }))
       this.sendJSON(res, { genres })
@@ -3678,9 +3629,13 @@ export class DeemixServer extends EventEmitter {
         return null
       })
     const [selection, charts] = await Promise.all([
-      safe(this.deezerPublicAPI(`/editorial/${id}/selection`), 'selection'),
-      safe(this.deezerPublicAPI(`/editorial/${id}/charts`), 'charts'),
+      safe(this.deezerPublicData(`/editorial/${id}/selection`), 'selection'),
+      safe(this.deezerPublicData(`/editorial/${id}/charts`), 'charts'),
     ])
+    if (!selection && !charts) {
+      this.sendJSON(res, { error: 'Failed to load genre' }, 500)
+      return
+    }
     const data = {
       picks: selection?.data || [],
       chartTracks: charts?.tracks?.data || [],
@@ -3692,7 +3647,8 @@ export class DeemixServer extends EventEmitter {
       deezerAuth.hydrateAlbumTrackCounts(data.picks),
       deezerAuth.hydrateAlbumTrackCounts(data.chartAlbums),
     ])
-    this.deezerGenreBrowseCache.set(id, { data, timestamp: Date.now() })
+    // Only a complete answer is worth keeping for half an hour.
+    if (selection && charts) this.deezerGenreBrowseCache.set(id, { data, timestamp: Date.now() })
     this.sendJSON(res, data)
   }
 
@@ -3710,7 +3666,7 @@ export class DeemixServer extends EventEmitter {
     const index = Math.max(0, Number(url.searchParams.get('index')) || 0)
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50))
     try {
-      const r = await this.deezerPublicAPI(`/chart/${id}/${kind}?index=${index}&limit=${limit}`)
+      const r = await this.deezerPublicData(`/chart/${id}/${kind}?index=${index}&limit=${limit}`)
       if (kind === 'albums') await deezerAuth.hydrateAlbumTrackCounts(r?.data)
       this.sendJSON(res, { items: r?.data || [], total: r?.total ?? (r?.data?.length || 0) })
     } catch (error: any) {
