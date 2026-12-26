@@ -1794,6 +1794,9 @@ export class DeezerAuth extends EventEmitter {
       let index = 0
       const batchSize = 100
       const seenAlbumIds = new Set<string>()
+      // Set when Deezer answered a batch with an error: the list so far is shown but not cached, so the next visit
+      // asks again instead of keeping a partial discography for the cache's lifetime (#205).
+      let incomplete = false
 
       while (index < limit) {
         console.log(`[DeezerAuth] Fetching discography batch at index ${index} (limit: ${limit})`)
@@ -1806,6 +1809,7 @@ export class DeezerAuth extends EventEmitter {
 
         if (response.error && Object.keys(response.error).length > 0) {
           console.error('[DeezerAuth] Discography fetch error:', response.error)
+          incomplete = true
           break
         }
 
@@ -1880,7 +1884,7 @@ export class DeezerAuth extends EventEmitter {
       })
 
       // Cache successful results for consistency
-      if (result.all.length > 0) {
+      if (result.all.length > 0 && !incomplete) {
         this.setCachedData(this.discographyCache, cacheKey, result)
       }
 

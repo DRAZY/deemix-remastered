@@ -73,9 +73,11 @@ function quotaFromEnvelope(error: any): boolean {
 }
 
 // --- single GET (paced, parses the Deezer error envelope) ------------------
-function rawGetJson<T = any>(url: string): Promise<T> {
+// keepErrors: hand back a non-quota error envelope (e.g. 800 "no data") instead of rejecting, for callers that
+// read `.error` themselves. A quota envelope always rejects so the caller's retry sees it.
+function rawGetJson<T = any>(url: string, keepErrors = false, timeoutMs = 20000): Promise<T> {
   return new Promise((resolve, reject) => {
-    https.get(url, { timeout: 20000 }, (res) => {
+    https.get(url, { timeout: timeoutMs }, (res) => {
       let data = ''
       res.on('data', (chunk: any) => (data += chunk))
       res.on('end', () => {
@@ -84,6 +86,8 @@ function rawGetJson<T = any>(url: string): Promise<T> {
           if (parsed && parsed.error) {
             if (quotaFromEnvelope(parsed.error)) {
               reject(new DeezerQuotaError(parsed.error.message || 'Quota limit exceeded'))
+            } else if (keepErrors) {
+              resolve(parsed as T)
             } else {
               reject(new Error(parsed.error.message || 'Deezer API error'))
             }
@@ -104,7 +108,7 @@ function rawGetJson<T = any>(url: string): Promise<T> {
 // exponential backoff; throws the last error if all attempts fail.
 export async function fetchDeezerPublicJson<T = any>(
   url: string,
-  opts: { maxRetries?: number; baseDelayMs?: number; label?: string } = {}
+  opts: { maxRetries?: number; baseDelayMs?: number; label?: string; keepErrors?: boolean; timeoutMs?: number } = {}
 ): Promise<T> {
   const maxRetries = opts.maxRetries ?? 4
   const baseDelayMs = opts.baseDelayMs ?? 800
@@ -113,7 +117,7 @@ export async function fetchDeezerPublicJson<T = any>(
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     await awaitPacingSlot()
     try {
-      return await rawGetJson<T>(url)
+      return await rawGetJson<T>(url, opts.keepErrors, opts.timeoutMs)
     } catch (err: any) {
       lastError = err
       if (!isRetryable(err) || attempt === maxRetries) throw err

@@ -10,6 +10,9 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 
 ## [Unreleased]
 
+### Fixed
+- **Long playlists and albums download in full, or tell you why not.** If Deezer turned a request away partway through loading a long playlist, album or artist page, usually for too many requests at once, the app treated it as the end of the list: a 250-track playlist could queue 100 tracks and report success. Those requests are now spaced out and retried, and a list that still can't be loaded shows an error instead of a partial one. A genre page or artist discography that failed to load is no longer remembered as empty (#205).
+
 ## [2.6.10] - 2026-12-26
 
 ### Added
