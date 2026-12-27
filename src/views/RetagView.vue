@@ -29,6 +29,7 @@ interface TagChange { field: string; tag?: string; from: string | null; to: stri
 interface FileResult {
   status: 'updated' | 'skipped' | 'failed' | 'preview' | 'pending'
   preview?: boolean // the mode this row was run in, so its retry runs the same way
+  fields?: Readonly<Record<string, boolean>> // and the fields it was run with: a retry repeats exactly that attempt
   changes: TagChange[]
   unavailable?: string[]
   unchanged?: string[]
@@ -148,9 +149,10 @@ function buildSelectedFields(): Record<string, boolean> {
 // rows alone). Shared by the full run, "retry failed" and per-file retry. Only one run is out at a time; it takes
 // its folder, fields and mode when it starts, which also unticks "replace existing", and once a folder pick or
 // rescan supersedes it nothing more is sent for it or shown from it.
-async function runTargets(targets: ScannedFile[], preview: boolean) {
-  if (targets.length === 0 || !anyFieldSelected.value) return
-  const run = runs.start(folder.value, buildSelectedFields(), replaceExisting, preview)
+async function runTargets(targets: ScannedFile[], preview: boolean, retryFields?: Readonly<Record<string, boolean>>) {
+  const runFields = retryFields ? { ...retryFields } : buildSelectedFields()
+  if (targets.length === 0 || Object.keys(runFields).length === 0) return
+  const run = runs.start(folder.value, runFields, replaceExisting, preview)
   if (!run) return
   if (run.modeChanged) Object.keys(results).forEach(k => delete results[k]) // never mix results from the two modes
   overwriteShown.value = run.replaceExisting
@@ -165,14 +167,14 @@ async function runTargets(targets: ScannedFile[], preview: boolean) {
     body: JSON.stringify(body)
   })).json()
   await runs.drive(run, targets.map(f => f.path), post, {
-    pending: (path) => { results[path] = { status: 'pending', changes: [], preview } },
+    pending: (path) => { results[path] = { status: 'pending', changes: [], preview, fields: run.fields } },
     result: (path, data) => {
       results[path] = data.error
-        ? { status: 'failed', changes: [], error: data.error, preview }
-        : { preview, status: data.status, changes: data.changes || [], unavailable: data.unavailable || [], unchanged: data.unchanged || [], kept: data.kept || [], withheld: data.withheld || [], reason: data.reason, source: data.source }
+        ? { status: 'failed', changes: [], error: data.error, preview, fields: run.fields }
+        : { preview, fields: run.fields, status: data.status, changes: data.changes || [], unavailable: data.unavailable || [], unchanged: data.unchanged || [], kept: data.kept || [], withheld: data.withheld || [], reason: data.reason, source: data.source }
       progress.current++
     },
-    failed: (path, message) => { results[path] = { status: 'failed', changes: [], error: message || t('common.requestFailed'), preview }; progress.current++ },
+    failed: (path, message) => { results[path] = { status: 'failed', changes: [], error: message || t('common.requestFailed'), preview, fields: run.fields }; progress.current++ },
     done: () => {
       isRunning.value = false
       if (!cancelRequested.value && !preview) toastStore.success(t('retag.summary', summary.value))
@@ -188,18 +190,24 @@ async function run(preview: boolean) {
 // Files that errored (e.g. a Deezer timeout) in the last run.
 const failedFiles = computed(() => matchedFiles.value.filter(f => results[f.path]?.status === 'failed'))
 
-// Re-run the failed files of the last mode, in that mode. A row that failed in the other mode keeps its own retry,
-// so a failed preview is never retried as a write.
+// A retry repeats the attempt that failed: the same mode and the same fields, never the ones ticked since. "Retry
+// failed" takes the rows that failed in the last run's way; a row that failed another way keeps its own retry.
+const attemptKey = (r?: FileResult) => JSON.stringify([r?.preview ?? dryRun.value, r?.fields ? Object.keys(r.fields).sort() : null])
+const retryableFailed = computed(() => {
+  const last = failedFiles.value.map(f => results[f.path]).find(r => r?.preview === dryRun.value) ?? results[failedFiles.value[0]?.path]
+  return failedFiles.value.filter(f => attemptKey(results[f.path]) === attemptKey(last))
+})
 async function retryFailed() {
-  const same = failedFiles.value.filter(f => (results[f.path]?.preview ?? dryRun.value) === dryRun.value)
+  const same = retryableFailed.value
   if (same.length === 0 || isRunning.value) return
-  await runTargets(same, dryRun.value)
+  const first = results[same[0].path]
+  await runTargets(same, first?.preview ?? dryRun.value, first?.fields)
 }
 
 // Re-run a single file without disturbing the rest.
 async function retryOne(f: ScannedFile) {
   if (isRunning.value) return
-  await runTargets([f], results[f.path]?.preview ?? dryRun.value)
+  await runTargets([f], results[f.path]?.preview ?? dryRun.value, results[f.path]?.fields)
 }
 
 function cancel() { cancelRequested.value = true }
@@ -286,11 +294,11 @@ function resultClass(status?: string) {
         </button>
         <button v-if="isRunning" class="btn btn-ghost font-mono text-[10.5px] tracking-[0.1em] uppercase" @click="cancel">{{ t('retag.cancel') }}</button>
         <button
-          v-if="!isRunning && failedFiles.length"
+          v-if="!isRunning && retryableFailed.length"
           class="btn btn-ghost font-mono text-[10.5px] tracking-[0.1em] uppercase text-red-400"
           @click="retryFailed"
         >
-          {{ t('retag.retryFailed', { count: failedFiles.length }) }}
+          {{ t('retag.retryFailed', { count: retryableFailed.length }) }}
         </button>
         <div v-if="isRunning" class="font-mono text-[11px] tracking-[0.08em] text-foreground-muted ml-2">
           {{ progress.current }} / {{ progress.total }}
