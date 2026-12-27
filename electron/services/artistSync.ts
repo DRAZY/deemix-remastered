@@ -65,6 +65,9 @@ export interface SyncedArtist {
   enabled: boolean
   lastSyncAt: string | null
   lastSyncStatus: 'success' | 'partial' | 'error' | null
+  // When a sync first read the discography; null until then. Absent only on an entry saved before this existed
+  // whose history cannot be told (see classifyFirstSync) (#229).
+  firstSyncCompletedAt?: string | null
   lastSyncError: string | null
   knownAlbumIds: string[]
   failedAlbums: Array<{
@@ -153,10 +156,26 @@ function generateId(): string {
   return `artist_sync_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 }
 
+// An entry saved before firstSyncCompletedAt existed is classified once, when it is loaded, from what it shows:
+// a later failed check would overwrite that evidence. Anything that shows a discography was read makes it an
+// established subscription: albums known, pending, failed or downloaded, or a last sync that did not end in an
+// error (a reset clears the status). Never synced at all is a first sync still to come. What is left has only a
+// failed check to show, which could be either; it is left unclassified, and syncArtist asks the user.
+function classifyFirstSync(a: SyncedArtist): void {
+  if (a.firstSyncCompletedAt !== undefined) return
+  const read = a.knownAlbumIds.length > 0 || a.partialAlbums.length > 0 || a.failedAlbums.length > 0 ||
+    a.totalAlbumsDownloaded > 0 || (a.lastSyncAt !== null && a.lastSyncStatus !== 'error')
+  if (read) a.firstSyncCompletedAt = a.lastSyncAt || a.createdAt
+  else if (a.lastSyncAt === null) a.firstSyncCompletedAt = null
+}
+
 class ArtistSyncEngine extends EventEmitter {
   private state: SyncState = { artists: [] }
   private activeSyncs = new Map<string, boolean>()
   private cancelRequested = new Set<string>()
+  // 'launch' entries still waiting for one of the three sync slots, and the Clear All count when they began (#229)
+  private launchQueue: string[] = []
+  private launchClears = 0
   private schedulerInterval: NodeJS.Timeout | null = null
   private isInitialized = false
   private settingsProvider: ArtistSettingsProvider | null = null
@@ -170,19 +189,36 @@ class ArtistSyncEngine extends EventEmitter {
   }
 
   async init(): Promise<void> {
+    this.launchClears = downloader.clearGeneration
     await this.loadState()
     this.startScheduler()
     this.isInitialized = true
 
-    const launchArtists = this.state.artists.filter(a => a.enabled && a.schedule === 'launch')
-    for (const artist of launchArtists) {
-      this.syncArtist(artist.id).catch(err =>
-        console.error(`[ArtistSync] Launch sync failed for ${artist.id}:`, err)
-      )
+    // Past the third, a launch sync was soft-skipped by syncArtist, and the scheduler never retries 'launch'
+    // entries, so it never ran. The rest now wait here and start as running syncs finish (#229).
+    this.launchQueue = this.state.artists.filter(a => a.enabled && a.schedule === 'launch').map(a => a.id)
+    this.startLaunchSyncs()
+  }
+
+  private startLaunchSyncs(): void {
+    // Clear All drops the launch syncs that have not started.
+    if (downloader.clearGeneration !== this.launchClears) this.launchQueue = []
+    while (this.activeSyncs.size < 3 && this.launchQueue.length > 0) {
+      const id = this.launchQueue.shift()!
+      // Looked up again now: it may have been disabled, rescheduled or removed while it waited.
+      const artist = this.state.artists.find(a => a.id === id)
+      if (!artist || !artist.enabled || artist.schedule !== 'launch' || this.activeSyncs.has(id)) continue
+      this.syncArtist(id).catch(err => console.error(`[ArtistSync] Launch sync failed for ${id}:`, err))
     }
   }
 
+  // A sync stops when it is cancelled, or when the queue was cleared after it began.
+  private stopped(id: string, clears: number): boolean {
+    return this.cancelRequested.has(id) || downloader.clearGeneration !== clears
+  }
+
   async shutdown(): Promise<void> {
+    this.launchQueue = []
     if (this.schedulerInterval) {
       clearInterval(this.schedulerInterval)
       this.schedulerInterval = null
@@ -211,6 +247,7 @@ class ArtistSyncEngine extends EventEmitter {
         // they aren't auto-flagged on the first favorites refresh.
         if (!artist.origin) artist.origin = 'manual'
         if (artist.lastSeenInFavoritesAt === undefined) artist.lastSeenInFavoritesAt = null
+        classifyFirstSync(artist)
       }
     } catch (err: any) {
       if (err.code !== 'ENOENT') {
@@ -289,6 +326,7 @@ class ArtistSyncEngine extends EventEmitter {
       lastSyncAt: null,
       lastSyncStatus: null,
       lastSyncError: null,
+      firstSyncCompletedAt: null,
       knownAlbumIds: [],
       failedAlbums: [],
       partialAlbums: [],
@@ -302,12 +340,14 @@ class ArtistSyncEngine extends EventEmitter {
       lastSeenInFavoritesAt: origin === 'favorites' ? nowIso : null
     }
     this.state.artists.push(artist)
+    const clears = downloader.clearGeneration
     await this.saveState()
     this.emit('artists:changed', this.state.artists)
 
     // Trigger initial sync. With the default subscribe-forward mode this
     // captures the current discography into knownAlbumIds without downloading.
-    this.syncArtist(artist.id).catch(err =>
+    // Not if the queue was cleared while the entry was being saved.
+    if (downloader.clearGeneration === clears) this.syncArtist(artist.id).catch(err =>
       console.error(`[ArtistSync] Initial sync failed for ${artist.id}:`, err)
     )
 
@@ -359,6 +399,7 @@ class ArtistSyncEngine extends EventEmitter {
           lastSyncAt: null,
           lastSyncStatus: null,
           lastSyncError: null,
+          firstSyncCompletedAt: null,
           knownAlbumIds: [],
           failedAlbums: [],
           totalAlbumsDownloaded: 0,
@@ -378,12 +419,14 @@ class ArtistSyncEngine extends EventEmitter {
       }
     }
 
+    const clears = downloader.clearGeneration
     if (created.length > 0) {
       await this.saveState()
       this.emit('artists:changed', this.state.artists)
     }
 
     for (const artist of created) {
+      if (downloader.clearGeneration !== clears) break // the queue was cleared while the entries were being saved
       this.syncArtist(artist.id).catch(err =>
         console.error(`[ArtistSync] Initial sync failed for ${artist.id}:`, err)
       )
@@ -416,6 +459,7 @@ class ArtistSyncEngine extends EventEmitter {
         lastSyncAt: raw.lastSyncAt ?? null,
         lastSyncStatus: raw.lastSyncStatus ?? null,
         lastSyncError: raw.lastSyncError ?? null,
+        firstSyncCompletedAt: raw.firstSyncCompletedAt,
         knownAlbumIds: Array.isArray(raw.knownAlbumIds) ? raw.knownAlbumIds.map(String) : [],
         failedAlbums: Array.isArray(raw.failedAlbums) ? raw.failedAlbums : [],
         partialAlbums: Array.isArray(raw.partialAlbums) ? raw.partialAlbums : [],
@@ -428,8 +472,10 @@ class ArtistSyncEngine extends EventEmitter {
         origin: raw.origin === 'favorites' ? 'favorites' : 'manual',
         lastSeenInFavoritesAt: raw.lastSeenInFavoritesAt ?? null
       }
+      classifyFirstSync(entry)
       cleaned.push(entry)
     }
+    this.launchQueue = [] // ids waiting from the replaced state must not start an entry of the new one
     this.state.artists = cleaned
     await this.saveState()
     this.emit('artists:changed', this.state.artists)
@@ -438,8 +484,8 @@ class ArtistSyncEngine extends EventEmitter {
 
   async removeArtist(id: string): Promise<void> {
     this.state.artists = this.state.artists.filter(a => a.id !== id)
-    this.activeSyncs.delete(id)
-    this.cancelRequested.delete(id)
+    // A running sync is asked to stop and frees its own slot when it has: freeing it here let a fourth sync start.
+    if (this.activeSyncs.has(id)) this.cancelRequested.add(id)
     await this.saveState()
     this.emit('artists:changed', this.state.artists)
   }
@@ -505,6 +551,8 @@ class ArtistSyncEngine extends EventEmitter {
     artist.totalTracksDownloaded = 0
     artist.lastSyncStatus = null
     artist.lastSyncError = null
+    // A reset asks for everything again: the next sync downloads every matching album, first sync or not.
+    artist.firstSyncCompletedAt ??= new Date().toISOString()
     await this.saveState()
     this.emit('artists:changed', this.state.artists)
     return true
@@ -601,8 +649,14 @@ class ArtistSyncEngine extends EventEmitter {
     this.cancelRequested.delete(id)
     this.emit('sync:start', id)
     console.log(`[ArtistSync] Starting sync for "${artist.sourceArtistName}" (deezer:${artist.sourceArtistId})`)
+    const clears = downloader.clearGeneration
 
     try {
+      // Saved by an older version with only a failed check to show: a first check that never worked, or an
+      // established subscription with nothing matching yet. Neither is safe to guess, so the user decides.
+      if (artist.firstSyncCompletedAt === undefined && artist.firstSyncMode === 'subscribe-forward') {
+        throw new Error('The last check failed before any album was recorded, so it is unclear which albums are new. Right-click Sync to download everything, or remove the artist and add it again to watch for new releases only.')
+      }
       const discography = await this.fetchDeezerArtistDiscography(artist.sourceArtistId)
       const filtered = discography.filter(album => this.albumPassesFilters(album, artist))
       const filteredIds = filtered.map(a => String(a.id))
@@ -612,7 +666,10 @@ class ArtistSyncEngine extends EventEmitter {
       // albums that left the filtered discography so they don't retry forever.
       artist.partialAlbums = (artist.partialAlbums || []).filter(p => filteredIds.includes(p.sourceAlbumId))
       const newAlbumIds = filteredIds.filter(aid => !known.has(aid))
-      const isFirstSync = artist.lastSyncAt === null
+      // The first sync is over once a sync has read the discography. It used to be "lastSyncAt is set", which a
+      // failed first check also sets: the next sync then took the whole back catalogue for new releases and
+      // downloaded it, even under "Watch for new releases only" (#229).
+      const isFirstSync = !artist.firstSyncCompletedAt
 
       this.emit('sync:progress', id, { current: 0, total: newAlbumIds.length, phase: 'resolving' })
 
@@ -645,7 +702,7 @@ class ArtistSyncEngine extends EventEmitter {
         const partialMap = new Map(artist.partialAlbums.map(p => [p.sourceAlbumId, p]))
 
         for (let i = 0; i < newAlbumsByDate.length; i++) {
-          if (this.cancelRequested.has(id)) break
+          if (this.stopped(id, clears)) break
           const album = newAlbumsByDate[i]
           const albumIdStr = String(album.id)
           this.emit('sync:progress', id, {
@@ -699,7 +756,7 @@ class ArtistSyncEngine extends EventEmitter {
               tracks,
               poolConcurrency,
               async (track) => {
-                if (this.cancelRequested.has(id)) {
+                if (this.stopped(id, clears)) {
                   return { ok: false as const, trackId: track.id, reason: 'cancelled', code: 'CANCELLED' as string | undefined }
                 }
                 const opts: DownloadOptions = {
@@ -801,6 +858,10 @@ class ArtistSyncEngine extends EventEmitter {
               // Fully downloaded → genuinely known.
               downloadedAlbumCount++
               markKnown()
+            } else if (this.stopped(id, clears) || failedTracks.some(t => t.code === 'CANCELLED' || /cancel/i.test(t.reason))) {
+              // A stopped sync, or a cancelled track, is not a failed attempt (a song still paused when the sync
+              // was cancelled ends here as "timed out"). Nothing is charged and nothing is recorded: the album and
+              // its retry count stay as they were, and the next sync takes the album up again.
             } else {
               const transient = failedTracks.filter(t => !this.isPermanentFailure(t.code, t.reason))
               const permanentCount = failedTracks.length - transient.length
@@ -850,16 +911,21 @@ class ArtistSyncEngine extends EventEmitter {
         artist.partialAlbums = [...partialMap.values()]
       }
 
-      artist.failedAlbums = failed
       artist.totalAlbumsDownloaded += downloadedAlbumCount
       artist.totalTracksDownloaded += downloadedTrackCount
       artist.lastSyncAt = new Date().toISOString()
-      artist.lastSyncStatus = failed.length > 0
-        ? (downloadedAlbumCount > 0 ? 'partial' : (downloadNow ? 'error' : 'success'))
-        : 'success'
-      artist.lastSyncError = failed.length > 0
-        ? `${failed.length} album(s) failed`
-        : null
+      artist.firstSyncCompletedAt ??= artist.lastSyncAt
+      // A stopped sync leaves the failures and the status of earlier syncs as they were: what it did not get to
+      // is not a failure, and it did not succeed either.
+      if (!this.stopped(id, clears)) {
+        artist.failedAlbums = failed
+        artist.lastSyncStatus = failed.length > 0
+          ? (downloadedAlbumCount > 0 ? 'partial' : (downloadNow ? 'error' : 'success'))
+          : 'success'
+        artist.lastSyncError = failed.length > 0
+          ? `${failed.length} album(s) failed`
+          : null
+      }
 
       await this.saveState()
 
@@ -894,13 +960,16 @@ class ArtistSyncEngine extends EventEmitter {
     } finally {
       this.activeSyncs.delete(id)
       this.cancelRequested.delete(id)
+      this.startLaunchSyncs()
     }
   }
 
   async syncAll(): Promise<ArtistSyncResult[]> {
     const enabled = this.state.artists.filter(a => a.enabled)
     const results: ArtistSyncResult[] = []
+    const clears = downloader.clearGeneration
     for (const artist of enabled) {
+      if (downloader.clearGeneration !== clears) break // Clear All ends the whole run, not only the sync in progress
       if (this.activeSyncs.has(artist.id)) continue
       try {
         const result = await this.syncArtist(artist.id)

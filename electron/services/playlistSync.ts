@@ -161,6 +161,14 @@ export async function runPool<T, R>(
 class PlaylistSyncEngine extends EventEmitter {
   private state: SyncState = { playlists: [] }
   private activeSyncs = new Map<string, boolean>()
+  // Syncs asked to stop: they queue no more tracks and free their slot when the ones in progress end (#229)
+  private cancelRequested = new Set<string>()
+  // 'launch' entries still waiting for one of the three sync slots, and the Clear All count when they began (#229)
+  private launchQueue: string[] = []
+  private launchClears = 0
+  // How long reading a playlist's list, or matching it on Deezer, may go without any progress before the sync
+  // gives up its slot. Not a limit on the whole: a long playlist that keeps being matched is never cut off.
+  static PREPARE_QUIET_MS = 10 * 60 * 1000
   private schedulerInterval: NodeJS.Timeout | null = null
   private isInitialized = false
   private settingsProvider: SettingsProvider | null = null
@@ -179,6 +187,7 @@ class PlaylistSyncEngine extends EventEmitter {
   }
 
   async init(): Promise<void> {
+    this.launchClears = downloader.clearGeneration
     await this.loadState()
     this.startScheduler()
     this.isInitialized = true
@@ -192,17 +201,47 @@ class PlaylistSyncEngine extends EventEmitter {
     }
 
     // Trigger launch syncs
-    const launchPlaylists = this.state.playlists.filter(
-      p => p.enabled && p.schedule === 'launch'
-    )
-    for (const playlist of launchPlaylists) {
-      this.syncPlaylist(playlist.id).catch(err =>
-        console.error(`[PlaylistSync] Launch sync failed for ${playlist.id}:`, err)
-      )
+    // Past the third, a launch sync was soft-skipped by syncPlaylist, and the scheduler never retries 'launch'
+    // entries, so it never ran. The rest now wait here and start as running syncs finish (#229).
+    this.launchQueue = this.state.playlists.filter(p => p.enabled && p.schedule === 'launch').map(p => p.id)
+    this.startLaunchSyncs()
+  }
+
+  private startLaunchSyncs(): void {
+    // Clear All drops the launch syncs that have not started.
+    if (downloader.clearGeneration !== this.launchClears) this.launchQueue = []
+    while (this.activeSyncs.size < 3 && this.launchQueue.length > 0) {
+      const id = this.launchQueue.shift()!
+      // Looked up again now: it may have been disabled, rescheduled or removed while it waited.
+      const playlist = this.state.playlists.find(p => p.id === id)
+      if (!playlist || !playlist.enabled || playlist.schedule !== 'launch' || this.activeSyncs.has(id)) continue
+      this.syncPlaylist(id).catch(err => console.error(`[PlaylistSync] Launch sync failed for ${id}:`, err))
     }
   }
 
+  // A sync stops when it is cancelled, or when the queue was cleared after it began.
+  private stopped(id: string, clears: number): boolean {
+    return this.cancelRequested.has(id) || downloader.clearGeneration !== clears
+  }
+
+  // Reading the list has an end: a cancel, a Clear All, or too long without progress ends the wait, so a request
+  // that never answers cannot hold the sync's slot (and the launch syncs behind it) for good. The work is handed
+  // `alive`, to call at each step it completes, and `over`, which says the wait has ended and it should stop.
+  private bounded<T>(work: (alive: () => void, over: () => boolean) => Promise<T>, stopped: () => boolean): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      let last = Date.now()
+      let ended = false
+      const end = (error?: Error, value?: T) => { ended = true; clearInterval(watch); error ? reject(error) : resolve(value as T) }
+      const watch = setInterval(() => {
+        if (stopped()) end(new Error('Sync cancelled'))
+        else if (Date.now() - last > PlaylistSyncEngine.PREPARE_QUIET_MS) end(new Error('The playlist took too long to read. Try again later.'))
+      }, 250)
+      work(() => { last = Date.now() }, () => ended).then(value => end(stopped() ? new Error('Sync cancelled') : undefined, value), error => end(error))
+    })
+  }
+
   async shutdown(): Promise<void> {
+    this.launchQueue = []
     if (this.schedulerInterval) {
       clearInterval(this.schedulerInterval)
       this.schedulerInterval = null
@@ -313,11 +352,12 @@ class PlaylistSyncEngine extends EventEmitter {
       lastSeenInFavoritesAt: origin === 'favorites' ? nowIso : null
     }
     this.state.playlists.push(playlist)
+    const clears = downloader.clearGeneration
     await this.saveState()
     this.emit('playlists:changed', this.state.playlists)
 
-    // Trigger initial sync
-    this.syncPlaylist(playlist.id).catch(err =>
+    // Trigger initial sync, unless the queue was cleared while the entry was being saved
+    if (downloader.clearGeneration === clears) this.syncPlaylist(playlist.id).catch(err =>
       console.error(`[PlaylistSync] Initial sync failed for ${playlist.id}:`, err)
     )
 
@@ -391,6 +431,7 @@ class PlaylistSyncEngine extends EventEmitter {
     // Single saveState for the whole batch — the chain still serializes
     // against concurrent in-flight syncs, but we don't enqueue N writes for
     // N additions like the old per-item path did.
+    const clears = downloader.clearGeneration
     if (created.length > 0) {
       await this.saveState()
       this.emit('playlists:changed', this.state.playlists)
@@ -400,6 +441,7 @@ class PlaylistSyncEngine extends EventEmitter {
     // scheduler picks up the rest at its next 60s tick (all bulk-added
     // entries are 24h-or-similar, so `now - lastSync >= interval` is true).
     for (const playlist of created) {
+      if (downloader.clearGeneration !== clears) break // the queue was cleared while the entries were being saved
       this.syncPlaylist(playlist.id).catch(err =>
         console.error(`[PlaylistSync] Initial sync failed for ${playlist.id}:`, err)
       )
@@ -451,6 +493,7 @@ class PlaylistSyncEngine extends EventEmitter {
       }
       cleaned.push(entry)
     }
+    this.launchQueue = [] // ids waiting from the replaced state must not start an entry of the new one
     this.state.playlists = cleaned
     // Preserve activeProfileId and lastFavoritesRefreshAt if the engine had
     // them — those are install-local and shouldn't be wiped by restore.
@@ -461,7 +504,8 @@ class PlaylistSyncEngine extends EventEmitter {
 
   async removePlaylist(id: string): Promise<void> {
     this.state.playlists = this.state.playlists.filter(p => p.id !== id)
-    this.activeSyncs.delete(id)
+    // A running sync is asked to stop and frees its own slot when it has: freeing it here let a fourth sync start.
+    if (this.activeSyncs.has(id)) this.cancelRequested.add(id)
     await this.saveState()
     this.emit('playlists:changed', this.state.playlists)
   }
@@ -562,6 +606,9 @@ class PlaylistSyncEngine extends EventEmitter {
     }
 
     this.activeSyncs.set(id, true)
+    this.cancelRequested.delete(id)
+    const clears = downloader.clearGeneration
+    const stopped = () => this.stopped(id, clears)
     this.emit('sync:start', id)
     console.log(`[PlaylistSync] Starting sync for "${playlist.sourcePlaylistName}" (${playlist.source}:${playlist.sourcePlaylistId})`)
 
@@ -577,7 +624,7 @@ class PlaylistSyncEngine extends EventEmitter {
           throw new Error('Spotify credentials not configured. Go to Settings > Spotify and click Test Connection.')
         }
         console.log(`[PlaylistSync] Fetching Spotify playlist ${playlist.sourcePlaylistId}...`)
-        const spotifyPlaylist = await spotifyAPI.getPlaylist(playlist.sourcePlaylistId)
+        const spotifyPlaylist = await this.bounded(() => spotifyAPI.getPlaylist(playlist.sourcePlaylistId), stopped)
         playlistCoverUrl = spotifyPlaylist.images?.[0]?.url || ''
         const tracks = spotifyPlaylist.tracks.items
           .filter(item => item.track)
@@ -593,10 +640,10 @@ class PlaylistSyncEngine extends EventEmitter {
       } else {
         // Deezer playlist
         console.log(`[PlaylistSync] Fetching Deezer playlist ${playlist.sourcePlaylistId}...`)
-        const [response, playlistMeta] = await Promise.all([
+        const [response, playlistMeta] = await this.bounded(() => Promise.all([
           this.fetchDeezerPlaylist(playlist.sourcePlaylistId),
           this.fetchDeezerPlaylistInfo(playlist.sourcePlaylistId)
-        ])
+        ]), stopped)
         playlistCoverUrl = playlistMeta.picture_xl || playlistMeta.picture_big || ''
         console.log(`[PlaylistSync] Fetched ${response.tracks.length} tracks from Deezer`)
         for (const track of response.tracks) {
@@ -627,14 +674,15 @@ class PlaylistSyncEngine extends EventEmitter {
 
       if (playlist.source === 'spotify' && newTrackIds.length > 0) {
         // Get full Spotify track objects for conversion
-        const spotifyPlaylist = await spotifyAPI.getPlaylist(playlist.sourcePlaylistId)
+        const spotifyPlaylist = await this.bounded(() => spotifyAPI.getPlaylist(playlist.sourcePlaylistId), stopped)
         const newSpotifyTracks = spotifyPlaylist.tracks.items
           .filter(item => item.track && newTrackIds.includes(item.track.id))
           .map(item => item.track)
 
-        const result = await spotifyConverter.convertPlaylist({
+        // Each track matched counts as progress; once the wait is over the matching stops too.
+        const result = await this.bounded((alive, over) => spotifyConverter.convertPlaylist({
           tracks: { items: newSpotifyTracks.map(t => ({ track: t })), total: newSpotifyTracks.length }
-        } as any)
+        } as any, alive, over), stopped)
 
         for (const match of result.matched) {
           if (match.deezerTrack) {
@@ -711,6 +759,8 @@ class PlaylistSyncEngine extends EventEmitter {
         deezerTrackIds,
         poolConcurrency,
         async (trackId) => {
+          // Stopped: queue nothing more. The track is neither known nor failed, so the next sync takes it up.
+          if (stopped()) return { ok: false as const, failure: null }
           // Capture per-track context up front so error paths can populate
           // the failed-tracks list with meaningful title/artist info.
           const sourceId = deezerToSourceId.get(trackId) || String(trackId)
@@ -802,6 +852,8 @@ class PlaylistSyncEngine extends EventEmitter {
             })
             return { ok: true as const, sourceId }
           } catch (err: any) {
+            // A cancelled song (its row, or Clear All) is not a failed one: it is not listed as failed either.
+            if (/cancel/i.test(err.message || '')) return { ok: false as const, failure: null }
             completedCount++
             this.emit('sync:progress', id, {
               current: completedCount,
@@ -827,7 +879,7 @@ class PlaylistSyncEngine extends EventEmitter {
         if (r.ok) {
           downloadedCount++
           successfullyDownloadedIds.push(r.sourceId)
-        } else {
+        } else if (r.failure) {
           failed.push(r.failure)
         }
       }
@@ -839,15 +891,21 @@ class PlaylistSyncEngine extends EventEmitter {
         previousKnown.add(sid)
       }
       playlist.knownTrackIds = currentTrackIds.filter(id => previousKnown.has(id))
-      playlist.failedTracks = failed
       playlist.totalTracksDownloaded += downloadedCount
       playlist.lastSyncAt = new Date().toISOString()
-      playlist.lastSyncStatus = failed.length > 0
-        ? (downloadedCount > 0 ? 'partial' : 'error')
-        : 'success'
-      playlist.lastSyncError = failed.length > 0
-        ? `${failed.length} track(s) failed`
-        : null
+      if (stopped()) {
+        // Stopped partway: the songs that did download are kept above. The failures and the status recorded by
+        // earlier syncs stay as they were, less the songs that have now arrived.
+        playlist.failedTracks = playlist.failedTracks.filter(f => !successfullyDownloadedIds.includes(f.sourceTrackId))
+      } else {
+        playlist.failedTracks = failed
+        playlist.lastSyncStatus = failed.length > 0
+          ? (downloadedCount > 0 ? 'partial' : 'error')
+          : 'success'
+        playlist.lastSyncError = failed.length > 0
+          ? `${failed.length} track(s) failed`
+          : null
+      }
 
       await this.saveState()
 
@@ -855,7 +913,8 @@ class PlaylistSyncEngine extends EventEmitter {
       // timestamp was baked into the template at sync start, so this matches
       // exactly what the downloader will write when all tracks complete.
       let m3uPath: string | null = null
-      if (shouldGenerateM3U && downloadedCount > 0) {
+      // Not after Clear All: it drops the playlist file in the making, so there is no file to point at.
+      if (shouldGenerateM3U && downloadedCount > 0 && downloader.clearGeneration === clears) {
         const resolvedName = `${playlist.sourcePlaylistName} - ${syncTimestamp}`
         const sanitized = downloader.sanitizeFilename(resolvedName)
         m3uPath = join(m3uOutputDir, `${sanitized}.m3u8`)
@@ -877,6 +936,15 @@ class PlaylistSyncEngine extends EventEmitter {
       return result
 
     } catch (err: any) {
+      if (stopped()) {
+        // Stopped while its list was being read: nothing was queued, and nothing about the playlist changes
+        // but the date, which keeps the scheduler from starting it again at once.
+        playlist.lastSyncAt = new Date().toISOString()
+        await this.saveState()
+        const result: SyncResult = { playlistId: id, newTracks: 0, failedTracks: 0, totalTracks: 0, m3uPath: playlist.m3uPath, error: null }
+        this.emit('sync:complete', id, result)
+        return result
+      }
       playlist.lastSyncAt = new Date().toISOString()
       playlist.lastSyncStatus = 'error'
       // Store the explained form, not the raw API text. "Resource not found"
@@ -900,13 +968,17 @@ class PlaylistSyncEngine extends EventEmitter {
       return result
     } finally {
       this.activeSyncs.delete(id)
+      this.cancelRequested.delete(id)
+      this.startLaunchSyncs()
     }
   }
 
   async syncAll(): Promise<SyncResult[]> {
     const enabled = this.state.playlists.filter(p => p.enabled)
     const results: SyncResult[] = []
+    const clears = downloader.clearGeneration
     for (const playlist of enabled) {
+      if (downloader.clearGeneration !== clears) break // Clear All ends the whole run, not only the sync in progress
       if (this.activeSyncs.has(playlist.id)) continue
       try {
         const result = await this.syncPlaylist(playlist.id)
@@ -926,7 +998,8 @@ class PlaylistSyncEngine extends EventEmitter {
   }
 
   cancelSync(id: string): void {
-    this.activeSyncs.delete(id)
+    // This used to free the slot and nothing else: the sync kept downloading while a fourth one could start.
+    if (this.activeSyncs.has(id)) this.cancelRequested.add(id)
   }
 
   isSyncing(id: string): boolean {
