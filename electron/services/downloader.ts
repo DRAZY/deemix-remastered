@@ -5,7 +5,7 @@ import * as https from 'https'
 import * as crypto from 'crypto'
 import { Blowfish } from 'egoroof-blowfish'
 import { deezerAuth } from './deezerAuth'
-import { applyMergeFromMeta, replayGainString, type ResolvedMeta, type RetagFields } from './retagger'
+import { applyMergeFromMeta, isFileHeld, replayGainString, tryHoldFile, whenFileFree, type ResolvedMeta, type RetagFields } from './retagger'
 import { libraryIndex } from './libraryIndex'
 import { qobuzAuth } from './qobuzAuth'
 import { downloadQobuzTrack } from './qobuzDownloader'
@@ -306,7 +306,10 @@ export class Downloader extends EventEmitter {
   private albumInfoCache: Map<string, Promise<AlbumInfo>> = new Map()
   // Reserved paths: tracks output paths currently being used by in-progress downloads
   // This prevents concurrent downloads from overwriting each other's files
-  private reservedPaths: Map<string, { released: Promise<void>; release: () => void }> = new Map()
+  // The output files this downloader holds in the shared registry, each with the only function that releases it.
+  private reservedPaths: Map<string, () => void> = new Map()
+  // How long a download waits for a file another download or tag update is writing before it gives up.
+  static RESERVE_WAIT_MS = 5 * 60 * 1000
   // Playlist folders that already had their cover artwork saved (avoid saving per-track)
   private playlistCoverSaved: Set<string> = new Set()
   // Cover paths claimed by a playlist. savePlaylistCover has to fetch its image
@@ -1009,7 +1012,7 @@ export class Downloader extends EventEmitter {
       // the best expectation available at skip time — which is the right basis
       // anyway: "you asked for 320 and this file is 128" is what should override
       // the skip.
-      const outputPath = await this.reserveOutputPath(initialOutputPath, options.trackId, options.overwriteMode, options.quality)
+      const outputPath = await this.reserveOutputPath(initialOutputPath, options.trackId, options.overwriteMode, options.quality, downloadId)
       if (outputPath === null) {
         progress.status = 'completed'
         progress.progress = 100
@@ -1063,7 +1066,7 @@ export class Downloader extends EventEmitter {
       }, options.bitrateFallback !== false, abortController.signal, async (mp3Path) => {
         // Different file than the one reserved above, so the overwrite setting
         // has to be asked again.
-        const target = await this.reserveOutputPath(mp3Path, options.trackId, options.overwriteMode, 'MP3_320')
+        const target = await this.reserveOutputPath(mp3Path, options.trackId, options.overwriteMode, 'MP3_320', downloadId)
         if (target) reservedForCleanup.push(target)
         return target
       })
@@ -1494,6 +1497,7 @@ export class Downloader extends EventEmitter {
       // playlist position shifted (issue #79).
       const located = this.locateExistingTrackFile(trackInfo, options, initialOutputPath, actualFormat)
       await this.refreshExistingFileTags(located || initialOutputPath, trackInfo, options, progress)
+      this.cancelledDownloadIds.delete(downloadId)
       return
     }
 
@@ -1537,7 +1541,14 @@ export class Downloader extends EventEmitter {
     // Returns null if overwrite mode is 'no' and file already exists (skip download)
     // actualFormat, not options.quality: if Deezer only has this track at 128
     // there is nothing to upgrade to, so an existing 128 file should still skip.
-    const outputPath = await this.reserveOutputPath(initialOutputPath, trackInfo.SNG_ID, options.overwriteMode, actualFormat)
+    let outputPath: string | null
+    try {
+      outputPath = await this.reserveOutputPath(initialOutputPath, trackInfo.SNG_ID, options.overwriteMode, actualFormat, downloadId)
+    } catch (e) {
+      // Cancelled while waiting for the file: the row already says so. Any other reason is a real failure.
+      if (this.cancelledDownloadIds.delete(downloadId)) return
+      throw e
+    }
     if (outputPath === null) {
       // File exists and overwrite mode is 'no' — mark as completed and skip
       progress.status = 'completed'
@@ -1820,7 +1831,11 @@ export class Downloader extends EventEmitter {
     options: DownloadOptions,
     progress: DownloadProgress
   ): Promise<void> {
+    // Cancelled (the row, or Clear All) at any point: stop, and leave the row cancelled rather than completed.
+    const cancelled = () => this.cancelledDownloadIds.has(progress.id)
+    const endCancelled = () => { progress.status = 'error'; progress.error = 'Cancelled' }
     try {
+      if (cancelled()) return endCancelled()
       if (!fs.existsSync(filePath)) {
         console.log(`[Downloader] Refresh-tags: file not found, skipping: ${filePath}`)
         progress.status = 'completed'
@@ -1929,8 +1944,12 @@ export class Downloader extends EventEmitter {
         // written unless the user opted in.
         replayGain: false
       }
-      const result = applyMergeFromMeta(filePath, meta, fields, false)
+      const result = await applyMergeFromMeta(filePath, meta, fields, false, { cancelled })
       console.log(`[Downloader] Refresh-tags ${result.status} (${result.changes.length} changed): ${filePath}`)
+      // Cancelled before anything was written (refused at commit, or nothing to change): not a completed refresh.
+      if (cancelled() && result.status !== 'updated') return endCancelled()
+      // A refused or failed write is an error, not a refresh: send it down the error path below.
+      if (result.status === 'failed') throw new Error(result.error || 'Could not write the tags')
 
       progress.status = 'completed'
       progress.progress = 100
@@ -2318,19 +2337,23 @@ export class Downloader extends EventEmitter {
    *   unconditional skip.
    * @returns The reserved path, or null to signal "skip this download"
    */
-  private async reserveOutputPath(basePath: string, trackId: string | number, overwriteMode?: string, expectedFormat?: string): Promise<string | null> {
+  private async reserveOutputPath(basePath: string, trackId: string | number, overwriteMode?: string, expectedFormat?: string, downloadId?: string): Promise<string | null> {
     const normalizedPath = path.normalize(basePath)
+    const cancelled = () => downloadId !== undefined && this.cancelledDownloadIds.has(downloadId)
+    const deadline = Date.now() + Downloader.RESERVE_WAIT_MS
 
     // Another download is writing this file. Take the next free name in 'rename'
     // mode; otherwise wait, so the overwrite rules below see the finished file.
-    let holder: { released: Promise<void> } | undefined
-    while (overwriteMode !== 'rename' && (holder = this.reservedPaths.get(this.pathKey(normalizedPath)))) {
-      console.log(`[Downloader] Track ${trackId} waits for another download of the same file: ${normalizedPath}`)
-      await holder.released
+    while (overwriteMode !== 'rename' && isFileHeld(normalizedPath)) {
+      if (cancelled()) throw new Error('Cancelled')
+      if (Date.now() > deadline) throw new Error('Another download or tag update has been using this file for too long. Try again in a moment.')
+      console.log(`[Downloader] Track ${trackId} waits for another download or tag update of the same file: ${normalizedPath}`)
+      await Promise.race([whenFileFree(normalizedPath), new Promise(resolve => setTimeout(resolve, 250))])
     }
+    if (cancelled()) throw new Error('Cancelled') // cancelled while it waited: do not start
 
     // Check for existing file and handle based on overwrite mode
-    if (fs.existsSync(normalizedPath) || this.reservedPaths.has(this.pathKey(normalizedPath))) {
+    if (fs.existsSync(normalizedPath) || isFileHeld(normalizedPath)) {
       const mode = overwriteMode || 'overwrite'
       if (mode === 'no' && isLowerTier(normalizedPath, expectedFormat)) {
         // Fall through to overwrite: skipping here would keep a file that is
@@ -2346,7 +2369,7 @@ export class Downloader extends EventEmitter {
         const base = normalizedPath.slice(0, -ext.length)
         let counter = 1
         let newPath = `${base} (${counter})${ext}`
-        while (fs.existsSync(newPath) || this.reservedPaths.has(this.pathKey(newPath))) {
+        while (fs.existsSync(newPath) || isFileHeld(newPath)) {
           counter++
           newPath = `${base} (${counter})${ext}`
         }
@@ -2369,9 +2392,9 @@ export class Downloader extends EventEmitter {
   }
 
   private holdPath(p: string): void {
-    let release = () => {}
-    const released = new Promise<void>(resolve => { release = resolve })
-    this.reservedPaths.set(this.pathKey(p), { released, release })
+    // Nothing awaits between the callers' "is it held" check and this, so the hold cannot be taken twice.
+    const release = tryHoldFile(p)
+    if (release) this.reservedPaths.set(this.pathKey(p), release)
   }
 
   /**
@@ -2382,10 +2405,10 @@ export class Downloader extends EventEmitter {
    */
   private releaseOutputPath(reservedPath: string): void {
     const key = this.pathKey(reservedPath)
-    const held = this.reservedPaths.get(key)
-    if (held) {
+    const release = this.reservedPaths.get(key)
+    if (release) {
       this.reservedPaths.delete(key)
-      held.release()
+      release()
       console.log(`[Downloader] Released path: ${reservedPath}`)
     }
   }
@@ -4658,9 +4681,11 @@ export class Downloader extends EventEmitter {
       // Kill the in-flight stream — same AbortController pauseQueue() uses,
       // minus the resume re-queue. Without this, cancel only dequeued pending
       // tracks while the active one streamed to completion (#118).
+      // The marker is set for every job that has started, with or without a stream to abort: lookups, waits
+      // and tag writes check it before they go on (a job still in the queue was removed above and never starts).
+      if (queueIndex === -1) this.cancelledDownloadIds.add(downloadId)
       const controller = this.downloadAborts.get(downloadId)
       if (controller) {
-        this.cancelledDownloadIds.add(downloadId)
         try { controller.abort() } catch (e) { /* already settled */ }
       }
       this.emit('cancelled', progress)
@@ -4718,12 +4743,17 @@ export class Downloader extends EventEmitter {
       this.cancelledDownloadIds.add(id)
       try { controller.abort() } catch (e) { /* already settled */ }
     }
+    // Every job that has started is cancelled, not only those with a stream: a refresh or a job waiting for a
+    // file must not carry on after its row is gone.
+    for (const [id, p] of this.activeDownloads) {
+      if (p.status !== 'pending' && p.status !== 'completed' && p.status !== 'error') this.cancelledDownloadIds.add(id)
+    }
     this.downloadQueue = []
     this.activeDownloads.clear()
     this.currentDownloads = 0
     this._isPaused = false
-    for (const held of this.reservedPaths.values()) held.release()
-    this.reservedPaths.clear()
+    // Holds are not touched here: each download releases its own when it stops, so a file is never freed while
+    // its writer is still running, and nobody's hold is released by someone else.
     this.albumInfoCache.clear()
     this.playlistCoverSaved.clear()
     this.playlistCoverPaths.clear()

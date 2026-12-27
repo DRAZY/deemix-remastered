@@ -324,6 +324,7 @@ const contextMenuItems = computed(() => {
               {{ playlistDownloadState === 'downloading' ? t('playlistView.inQueue') : playlistDownloadState === 'completed' ? t('playlistView.alreadyDownloaded') : t('playlistView.downloadPlaylist') }}
             </button>
             <button
+              v-if="(playlist as any).source !== 'qobuz'"
               @click="refreshPlaylistTags"
               class="btn btn-secondary flex items-center gap-2"
               :title="t('retag.refreshTagsHint')"

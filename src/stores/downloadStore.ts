@@ -665,6 +665,8 @@ export const useDownloadStore = defineStore('downloads', () => {
 
     // Qobuz-sourced album/playlist → grouped Qobuz download path.
     if ((album as any).source === 'qobuz') {
+      // Refresh tags is a Deezer-only operation: for Qobuz it used to fall through to a real download.
+      if (refreshTags) return
       const qType = (album as any).qobuzType === 'playlist' ? 'playlist' : 'album'
       await addQobuzAlbumDownload({ type: qType, id: String((album as any).qobuzId ?? album.id), data: (album as any).qobuzData || album })
       return
@@ -877,6 +879,8 @@ export const useDownloadStore = defineStore('downloads', () => {
 
     // Qobuz-sourced playlist → grouped Qobuz download path.
     if ((playlist as any).source === 'qobuz') {
+      // Refresh tags is a Deezer-only operation: for Qobuz it used to fall through to a real download.
+      if (refreshTags) return
       await addQobuzAlbumDownload({ type: 'playlist', id: String((playlist as any).qobuzId ?? playlist.id), data: playlist })
       return
     }
@@ -1448,12 +1452,9 @@ export const useDownloadStore = defineStore('downloads', () => {
           speedSum += serverItem.speed
         }
 
-        // Count tracks as "complete" if they've finished downloading
-        // This includes 'completed', 'decrypting', and 'tagging' statuses
-        // since the download phase is done and the track will complete shortly
-        const isTrackDone = serverItem.status === 'completed' ||
-                           serverItem.status === 'decrypting' ||
-                           serverItem.status === 'tagging'
+        // Only a terminal status counts. A track that is still decrypting or tagging can yet fail, and counting
+        // it early announced "tags refreshed" (and stopped polling) before the write had happened.
+        const isTrackDone = serverItem.status === 'completed'
 
         if (isTrackDone) {
           completedCount++
@@ -1652,7 +1653,8 @@ export const useDownloadStore = defineStore('downloads', () => {
     const item = downloads.value.find(d => d.id === id)
     if (!item) return
 
-    if (deleteFiles && item.path && window.electronAPI) {
+    // A refresh row is not a download: removing it must never delete the album or playlist folder it retagged.
+    if (deleteFiles && !item.refresh && item.path && window.electronAPI) {
       // Safety rail: never delete the download root itself. A row whose path
       // resolved to the root (e.g. from a bad folder derivation) must not be
       // able to wipe the whole library — remove the row, keep the files.
@@ -1699,6 +1701,14 @@ export const useDownloadStore = defineStore('downloads', () => {
       // and routing them through addAlbumDownload's own source check once sent
       // Qobuz ids to Deezer ('Album not available: no data').
       if ((item.album as any).source === 'qobuz' || item.source === 'qobuz') {
+        if (item.refresh) {
+          // No Qobuz refresh exists; a retry here would download. Keep the row and say so.
+          downloads.value.unshift(item)
+          rebuildLookupMaps()
+          saveDownloads()
+          toastStore.error(i18n.global.t('notifications.retryNoContext', { title: item.title }))
+          return
+        }
         try {
           const alb: any = item.album
           const qType = alb.qobuzType === 'playlist' ? 'playlist' : 'album'
@@ -1720,7 +1730,7 @@ export const useDownloadStore = defineStore('downloads', () => {
         if (data.error) {
           throw new Error(data.error)
         }
-        await addAlbumDownload(item.album, data.tracks || [])
+        await addAlbumDownload(item.album, data.tracks || [], item.refresh === true)
       } catch (e) {
         console.error('[DownloadStore] Failed to retry album:', e)
         toastStore.error(i18n.global.t('notifications.retryFailed', { title: item.title }))
@@ -1744,7 +1754,7 @@ export const useDownloadStore = defineStore('downloads', () => {
         if (data.error) {
           throw new Error(data.error)
         }
-        await addPlaylistDownload(item.playlist, data.tracks || [])
+        await addPlaylistDownload(item.playlist, data.tracks || [], item.refresh === true)
       } catch (e) {
         console.error('[DownloadStore] Failed to retry playlist:', e)
         toastStore.error(i18n.global.t('notifications.retryFailed', { title: item.title }))
@@ -1763,6 +1773,8 @@ export const useDownloadStore = defineStore('downloads', () => {
   async function retryFailedTracks(id: string) {
     const item = downloads.value.find(d => d.id === id)
     if (!item || !item.failedTracks || item.failedTracks.length === 0) return
+    // A refresh row's failed tracks are retagged again, never downloaded: run the refresh again as a whole.
+    if (item.refresh) return retryDownload(id)
 
     const toastStore = useToastStore()
     const failedCount = item.failedTracks.length

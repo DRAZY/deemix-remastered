@@ -20,7 +20,7 @@ interface ScannedFile {
   isrc: string | null
   status: 'matched' | 'no-isrc' | 'unsupported' | 'unreadable'
 }
-interface TagChange { field: string; from: string | null; to: string }
+interface TagChange { field: string; tag?: string; from: string | null; to: string }
 interface FileResult {
   status: 'updated' | 'skipped' | 'failed' | 'preview' | 'pending'
   changes: TagChange[]
@@ -329,11 +329,11 @@ function resultClass(status?: string) {
             </p>
             <div v-if="results[f.path]?.changes?.length" class="mt-1 space-y-0.5">
               <p
-                v-for="c in results[f.path].changes"
-                :key="c.field"
+                v-for="(c, i) in results[f.path].changes"
+                :key="i"
                 class="text-xs text-foreground-muted"
               >
-                <span class="text-foreground">{{ t('settings.tags.' + c.field) }}</span>:
+                <span class="text-foreground">{{ t('settings.tags.' + c.field) }}</span><span v-if="c.tag" class="opacity-60"> ({{ c.tag }})</span>:
                 <span class="line-through opacity-60">{{ c.from || '—' }}</span>
                 → <span class="text-green-400">{{ c.to }}</span>
               </p>

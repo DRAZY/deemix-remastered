@@ -152,7 +152,7 @@ function handleDrop(e: DragEvent, targetId: string) {
 }
 
 // Confirmation dialog state
-const deleteConfirm = ref<{ id: string; title: string } | null>(null)
+const deleteConfirm = ref<{ id: string; title: string; refresh?: boolean } | null>(null)
 
 // Error details modal state - enhanced with full error information
 const errorDetails = ref<{
@@ -205,7 +205,8 @@ function closeErrorDetails() {
 }
 
 function confirmDelete(item: DownloadItem) {
-  deleteConfirm.value = { id: item.id, title: item.title }
+  // A tag refresh row points at files that were already in the library, so it offers list removal only.
+  deleteConfirm.value = { id: item.id, title: item.title, refresh: !!item.refresh }
 }
 
 async function executeDelete(deleteFiles: boolean) {
@@ -1024,6 +1025,7 @@ function copyAllErrorDetails() {
         </p>
         <div class="flex flex-col gap-2">
           <button
+            v-if="!deleteConfirm.refresh"
             @click="executeDelete(true)"
             class="btn bg-red-500 hover:bg-red-600 text-white w-full font-mono text-[11px] tracking-[0.1em] uppercase"
           >

@@ -311,6 +311,7 @@ const contextMenuItems = computed(() => {
               {{ albumDownloadState === 'downloading' ? t('albumView.inQueue') : albumDownloadState === 'completed' ? t('albumView.alreadyDownloaded') : t('albumView.downloadAlbum') }}
             </button>
             <button
+              v-if="(album as any).source !== 'qobuz'"
               @click="refreshAlbumTags"
               class="btn btn-secondary flex items-center gap-2"
               :title="t('retag.refreshTagsHint')"
