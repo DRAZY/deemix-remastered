@@ -766,3 +766,31 @@ test('reports: every value a FLAC key held is shown when it is replaced; an MP3 
   expectUntouched(await apply(m, STAMP, { trackNumber: true }, false), m, before, /^Not changed: /, 'NUMBER_FORM', others(m))
   const g = join(dir, 'b.flac'); await refusedBoth(g, flacFile(['TRACKNUMBER=n/a']), { trackNumber: true }, 'NUMBER_FORM', STAMP)
 })
+
+test('FLAC keys with several values: a first value that already matches keeps every value, the second release-type name included', async () => {
+  const apply = await writer(); const dir = tmp()
+  // ARTIST=Art, ARTIST=B with Art asked for: nothing to change, so B stays (as before this work).
+  const a = join(dir, 'a.flac'); const aBytes = flacFile(['ARTIST=Art', 'ARTIST=B']); fs.writeFileSync(a, aBytes)
+  const res = await apply(a, META, { artist: true }, false)
+  expect({ s: res.status, u: res.unchanged }).toEqual({ s: 'skipped', u: ['artist'] }); expect(fs.readFileSync(a).equals(aBytes)).toBe(true)
+  // RELEASETYPE=Album with MUSICBRAINZ_ALBUMTYPE=Album, Live: both names already say Album first, so Live stays.
+  const r = join(dir, 'r.flac'); const rBytes = flacFile(['RELEASETYPE=Album', 'MUSICBRAINZ_ALBUMTYPE=Album', 'MUSICBRAINZ_ALBUMTYPE=Live']); fs.writeFileSync(r, rBytes)
+  const kept = await apply(r, META, { releaseType: true }, false)
+  expect({ s: kept.status, u: kept.unchanged }).toEqual({ s: 'skipped', u: ['releaseType'] }); expect(fs.readFileSync(r).equals(rBytes)).toBe(true)
+  // The same file with another field changing still keeps both second-name values.
+  await apply(r, META, { releaseType: true, albumLabel: true }, false)
+  expect(texts(fs.readFileSync(r)).filter(t => t.startsWith('MUSICBRAINZ_ALBUMTYPE='))).toEqual(['MUSICBRAINZ_ALBUMTYPE=Album', 'MUSICBRAINZ_ALBUMTYPE=Live'])
+})
+
+test('Clear All reports every unfinished job cancelled, once, so playlist and artist sync stop waiting', async () => {
+  const { Downloader } = await import(REPO + '/electron/services/downloader.ts')
+  const d: any = new Downloader(); const seen: string[] = []
+  for (const e of ['cancelled', 'complete', 'error']) d.on(e, (p: any) => seen.push(`${e}:${p.id}`))
+  d.activeDownloads.set('busy', { id: 'busy', status: 'downloading' })
+  d.activeDownloads.set('queued', { id: 'queued', status: 'pending' })
+  d.activeDownloads.set('done', { id: 'done', status: 'completed' })
+  d.activeDownloads.set('failed', { id: 'failed', status: 'error', error: 'x' })
+  d.clearAll()
+  expect(seen.sort()).toEqual(['cancelled:busy', 'cancelled:queued'])
+  d.clearAll(); expect(seen.length).toBe(2)
+})

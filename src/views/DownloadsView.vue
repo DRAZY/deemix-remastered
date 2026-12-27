@@ -1021,7 +1021,7 @@ function copyAllErrorDetails() {
       <div class="bg-background-secondary border border-white/10 p-6 max-w-md w-full mx-4 shadow-2xl">
         <h3 class="font-display text-[15px] uppercase tracking-[0.06em] mb-2">{{ t('downloads.remove') }}</h3>
         <p class="text-foreground-muted mb-4">
-          {{ t('downloads.deleteFiles') }} "{{ deleteConfirm.title }}"?
+          {{ deleteConfirm.refresh ? t('downloads.remove') : t('downloads.deleteFiles') }} "{{ deleteConfirm.title }}"?
         </p>
         <div class="flex flex-col gap-2">
           <button

@@ -4745,9 +4745,15 @@ export class Downloader extends EventEmitter {
     }
     // Every job that has started is cancelled, not only those with a stream: a refresh or a job waiting for a
     // file must not carry on after its row is gone.
-    for (const [id, p] of this.activeDownloads) {
-      if (p.status !== 'pending' && p.status !== 'completed' && p.status !== 'error') this.cancelledDownloadIds.add(id)
+    // Every unfinished job is also reported cancelled, once, before its row goes: playlist and artist sync wait
+    // for a final event and would otherwise sit until their five-minute timeout.
+    const unfinished = Array.from(this.activeDownloads.entries()).filter(([, p]) => p.status !== 'completed' && p.status !== 'error')
+    for (const [id, p] of unfinished) {
+      if (p.status !== 'pending') this.cancelledDownloadIds.add(id)
+      p.status = 'error'
+      p.error = 'Cancelled'
     }
+    for (const [, p] of unfinished) this.emit('cancelled', p)
     this.downloadQueue = []
     this.activeDownloads.clear()
     this.currentDownloads = 0

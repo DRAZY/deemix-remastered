@@ -1099,7 +1099,8 @@ async function applyFlac(filePath: string, plan: PlannedField[], dryRun: boolean
       changes.push({ field: 'releaseType', from: primary.map(valueOf).join('; ') || null, to: wantType })
       drop('RELEASETYPE'); comments.push({ text: `RELEASETYPE=${wantType}` })
     }
-    if (alias.some(c => valueOf(c) !== wantType) || alias.length > 1) {
+    // Same rule for the second name: a first value that already matches keeps the tag, and any further values, as is.
+    if (alias.length > 0 && valueOf(alias[0]) !== wantType) {
       changes.push({ field: 'releaseType', from: alias.map(valueOf).join('; '), to: wantType, tag: 'MUSICBRAINZ_ALBUMTYPE' })
       drop('MUSICBRAINZ_ALBUMTYPE'); comments.push({ text: `MUSICBRAINZ_ALBUMTYPE=${wantType}` })
     } else if (alias.length === 0 && wrote) comments.push({ text: `MUSICBRAINZ_ALBUMTYPE=${wantType}` })
@@ -1110,9 +1111,12 @@ async function applyFlac(filePath: string, plan: PlannedField[], dryRun: boolean
     if (field === 'trackNumber' || field === 'discNumber' || field === 'trackTotal' || field === 'releaseType') continue
     const key = FLAC_FIELD_TO_KEY[field]
     if (!key) continue
-    // A key can hold several values (FLAC allows it): every one that is replaced is reported, joined with "; ".
+    // A key can hold several values (FLAC allows it). As before, a first value that already matches leaves the tag
+    // alone with any further values; genre is compared whole, since the resolved genre is the full "; "-joined list.
+    // When a key is replaced, every value it held is reported, joined with "; ".
     const prev = all(key).map(valueOf).join('; ') || null
-    if (prev === value) { unchanged.push(field); continue }
+    const first = all(key).map(valueOf)[0] ?? null
+    if ((field === 'genre' ? prev : first) === value) { unchanged.push(field); continue }
     changes.push({ field, from: prev, to: value })
     drop(key)
     // The resolved genre is "; "-joined, so split it back out (matches the download writer).
