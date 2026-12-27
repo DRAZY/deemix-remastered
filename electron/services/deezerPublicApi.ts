@@ -74,6 +74,7 @@ function quotaFromEnvelope(error: any): boolean {
 
 /** Bytes are decoded once, after the last chunk; text chunks are joined as text. */
 export function joinChunks(chunks: Array<Buffer | string>): string {
+  chunks = chunks.filter(c => c.length > 0)
   if (chunks.every(c => typeof c === 'string')) return (chunks as string[]).join('')
   return Buffer.concat(chunks.map(c => (typeof c === 'string' ? Buffer.from(c, 'utf8') : c))).toString('utf8')
 }

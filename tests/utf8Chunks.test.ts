@@ -53,3 +53,10 @@ test('text chunks are joined as text, so an emoji split between two text chunks 
   const b = Buffer.from(s, 'utf8')
   expect(JSON.parse(joinChunks([b.subarray(0, 12), b.subarray(12)])).title).toBe('🎵 Song')
 })
+
+test('an empty byte chunk does not stop text chunks joining as text', async () => {
+  const { joinChunks } = await import('../electron/services/deezerPublicApi')
+  const s = '{"title":"🎵"}'
+  const cut = s.indexOf('🎵') + 1
+  expect(JSON.parse(joinChunks([Buffer.alloc(0), s.slice(0, cut), s.slice(cut)])).title).toBe('🎵')
+})

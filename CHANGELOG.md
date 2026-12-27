@@ -11,8 +11,8 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 ## [Unreleased]
 
 ### Fixed
-- **Retag writes track and disc numbers correctly.** Updating the track number and total together could write the old number with the new total ("5/12" instead of "3/12"), a file with no number got "/12", and updating the disc number dropped the disc total. A tag save that failed was also reported as updated.
-- **Titles in non-Latin scripts are no longer garbled.** A character split across two pieces of a Deezer answer could come out as "���" in retag lookups and other Deezer requests.
+- **Retag writes track and disc numbers correctly.** In the Retag view, updating an MP3's track number and total together could write the old number with the new total ("5/12" instead of "3/12"), a file with no number got "/12", and updating the disc number dropped a disc total that still applied. A tag save that failed was also reported as updated.
+- **Titles in non-Latin scripts are no longer garbled in retag lookups.** A character split across two pieces of a Deezer answer could come out as "���" when Retag looked a track up, and in the app's shared Deezer requests (album details, sync, Spotify conversion).
 - **Quitting after a startup problem keeps your sync lists.** If the app's sync services never started, quitting saved empty sync lists over your real ones.
 - **Only one copy of the app runs at a time.** Opening it again while it was already running started a second copy that wrote over the first one's settings, queue and sync list. A second launch now just brings the open window forward (#225).
 - **A locked keychain no longer deletes your saved login.** If the system keychain or keyring couldn't be unlocked at startup, the app tried the still-encrypted login with Deezer, which refused it, and the app then deleted the saved login. It now waits and uses it on the next launch instead (#227).

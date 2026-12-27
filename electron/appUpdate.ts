@@ -223,11 +223,19 @@ function restartNow(): void {
   console.log(`[Update] restarting into ${status.latest}`)
   if (pendingRestart) return pendingRestart()
   // Windows installer: silent install, then start the new version. macOS: Squirrel.Mac swaps and relaunches.
-  // Let go of the single-instance lock first: the Linux AppImage updater starts the new version before this one
-  // has quit, and the new copy would otherwise find the lock held and exit, leaving nothing running.
+  // The Linux AppImage updater starts the new version before this one has quit, and the new copy would find the
+  // single-instance lock held and exit, leaving nothing running. So only there the lock is released first, and
+  // taken back if the update fails and this copy keeps running. The Windows installer, Squirrel.Mac and the
+  // portable swap all start the new version after this one has exited, so they keep the lock.
   setImmediate(() => {
-    app.releaseSingleInstanceLock()
-    autoUpdater.quitAndInstall(true, true)
+    const appImage = process.platform === 'linux' && !!process.env.APPIMAGE
+    if (appImage) app.releaseSingleInstanceLock()
+    try {
+      autoUpdater.quitAndInstall(true, true)
+    } catch (e) {
+      if (appImage) app.requestSingleInstanceLock()
+      throw e
+    }
   })
 }
 
@@ -255,6 +263,9 @@ function wireUpdater(): void {
     autoUpdater.on('update-downloaded', (info) => downloaded(info.version))
   }
   autoUpdater.on('error', (err) => {
+    // electron-updater reports a failed install here rather than throwing. If the AppImage restart had released the
+    // single-instance lock, take it back, since this copy keeps running.
+    if (process.platform === 'linux' && process.env.APPIMAGE) app.requestSingleInstanceLock()
     if (status.state === 'downloading' || status.state === 'ready') failInPlace(err)
     else console.warn('[Update] updater error:', err.message)
   })
@@ -334,9 +345,6 @@ function applyPortableAndRelaunch(exe: string, work: string, staged: string): vo
       if (settled) return
       settled = true
       console.log(`[Update] portable: swapping in ${staged} once Deemix exits, then relaunching`)
-      // Released only now that the swap script is running and this copy is quitting, so a failed start never
-      // leaves the app running without its single-instance lock.
-      app.releaseSingleInstanceLock()
       app.quit()
     })
   } catch (e) {

@@ -32,9 +32,13 @@ test('a second launch opens a window when none is open, once startup is done', (
   expect(main).toMatch(/createWindow\(\)\s*startupDone = true/)
 })
 
-test('an update restart releases the single-instance lock just before quitting', async () => {
+test('only the AppImage restart releases the lock, and a failed update takes it back', async () => {
   const { readFileSync } = await import('fs')
   const upd = readFileSync(join(import.meta.dir, '../electron/appUpdate.ts'), 'utf-8')
-  expect(upd).toMatch(/app\.releaseSingleInstanceLock\(\)\s*autoUpdater\.quitAndInstall\(true, true\)/)
-  expect(upd).toMatch(/app\.releaseSingleInstanceLock\(\)\s*app\.quit\(\)/)
+  // Released only for an AppImage, right before installing, and re-requested if the install throws
+  expect(upd).toMatch(/const appImage = process\.platform === 'linux' && !!process\.env\.APPIMAGE\s*if \(appImage\) app\.releaseSingleInstanceLock\(\)\s*try \{\s*autoUpdater\.quitAndInstall\(true, true\)\s*\} catch \(e\) \{\s*if \(appImage\) app\.requestSingleInstanceLock\(\)/)
+  // ...and when electron-updater reports the failure as an error event
+  expect(upd).toMatch(/autoUpdater\.on\('error'[\s\S]{0,400}process\.env\.APPIMAGE\) app\.requestSingleInstanceLock\(\)/)
+  // The portable swap waits for this copy to exit, so it never releases the lock
+  expect(upd.match(/releaseSingleInstanceLock/g)?.length).toBe(1)
 })

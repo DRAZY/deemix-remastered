@@ -457,7 +457,10 @@ function applyMp3(filePath: string, plan: PlannedField[], dryRun: boolean): { ch
   if (newDisc !== undefined && String(existing.partOfSet ?? '').split('/').length <= 2) {
     const [oldDisc, oldDiscTotal] = parts(existing.partOfSet)
     record('discNumber', oldDisc || null, newDisc)
-    if (newDisc !== oldDisc) tags.partOfSet = oldDiscTotal ? `${newDisc}/${oldDiscTotal}` : newDisc
+    // The old disc total is kept only if the new disc still fits inside it; "3/2" would be impossible, so the total
+    // is dropped then, as before this fix.
+    const keepTotal = oldDiscTotal && Number(newDisc) > 0 && Number(newDisc) <= Number(oldDiscTotal)
+    if (newDisc !== oldDisc) tags.partOfSet = keepTotal ? `${newDisc}/${oldDiscTotal}` : newDisc
   }
 
   for (const { field, value } of plan) {

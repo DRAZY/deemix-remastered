@@ -79,3 +79,13 @@ test('an unchanged number is left exactly as written, and an odd frame is left a
   expect((NodeID3.read(odd) as any).trackNumber).toBe('1/2/3')
   expect(res.changes).toEqual([])
 })
+
+test('a disc total is kept only when the new disc still fits inside it', async () => {
+  const { applyMergeFromMeta } = await import('../electron/services/retagger')
+  const fits = mp3({ partOfSet: '1/2' })
+  applyMergeFromMeta(fits, meta({ discNumber: '2' }), { discNumber: true } as any, false)
+  expect((NodeID3.read(fits) as any).partOfSet).toBe('2/2')
+  const beyond = mp3({ partOfSet: '1/2' })
+  applyMergeFromMeta(beyond, meta({ discNumber: '3' }), { discNumber: true } as any, false)
+  expect((NodeID3.read(beyond) as any).partOfSet).toBe('3') // never "3/2"
+})
