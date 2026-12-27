@@ -1,5 +1,4 @@
 import { app, BrowserWindow, ipcMain, shell, dialog, Menu, session, safeStorage, clipboard } from 'electron'
-import { downloadsStatePayload, readDownloadsState } from './downloadsStateShape'
 import { decodeCredential, type StoredCredential } from './credentialDecode'
 import { join, normalize, resolve } from 'path'
 import { rm, stat, readFile, writeFile, mkdir, rename } from 'fs/promises'
@@ -1241,21 +1240,25 @@ ipcMain.handle('storage:saveCredentials', async (_, credentials: { arl?: string;
 
 ipcMain.handle('storage:loadDownloadsState', async () => {
   try {
-    const target = getDownloadsStatePath()
-    const read = readDownloadsState(await readFile(target, 'utf-8'))
-    if (read.status === 'ok') return read.state
-    // Malformed: keep a copy before anything can save over it, so the history inside can still be recovered.
-    await rename(target, `${target}.malformed-${Date.now()}`).catch(() => {})
-    console.warn('[Main] downloads-state.json was malformed; set aside and starting from the fallback')
+    const raw = await readFile(getDownloadsStatePath(), 'utf-8')
+    const data = JSON.parse(raw)
+    if (data && typeof data === 'object') {
+      return {
+        downloads: Array.isArray(data.downloads) ? data.downloads : [],
+        downloadHistory: Array.isArray(data.downloadHistory) ? data.downloadHistory : []
+      }
+    }
   } catch { /* absent or unreadable — renderer falls back to localStorage/migration */ }
   return null
 })
 
 ipcMain.handle('storage:saveDownloadsState', async (_, state: { downloads: unknown[]; downloadHistory: unknown[] }) => {
   try {
-    // A snapshot whose lists aren't arrays is refused, never saved with them replaced by [] (that erased history)
-    const payload = downloadsStatePayload(state)
-    if (payload === null) return { success: false }
+    if (!state || typeof state !== 'object') return { success: false }
+    const payload = JSON.stringify({
+      downloads: Array.isArray(state.downloads) ? state.downloads : [],
+      downloadHistory: Array.isArray(state.downloadHistory) ? state.downloadHistory : []
+    })
     // Atomic write (tmp + rename) so a crash mid-write can never corrupt the
     // only copy of the user's queue and history.
     const target = getDownloadsStatePath()
