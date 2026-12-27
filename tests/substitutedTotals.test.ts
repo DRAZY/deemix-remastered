@@ -31,7 +31,12 @@ test('a substituted track takes its totals from the requested album, not the alt
   const asked: string[] = []
   swap(deezerAuth as any, 'getAlbumInfo', async (id: any) => { asked.push(String(id)); throw new Error('stop here') })
   swap(d, 'getPublicJson', async () => { throw new Error('offline') })
-  await d.download({ trackId: 700, outputPath: mkdtempSync(join(tmpdir(), 'sub-')), quality: 'MP3_320' })
+  // The stream fails at once, so the download ends without touching the network
+  swap(d, 'downloadFromUrl', async () => { throw new Error('no network in test') })
+  const id = await d.download({ trackId: 700, outputPath: mkdtempSync(join(tmpdir(), 'sub-')), quality: 'MP3_320' })
   for (let i = 0; i < 200 && asked.length === 0; i++) await new Promise(r => setTimeout(r, 5))
   expect(asked[0]).toBe('REQ')
+  // Let the download finish before restoring stubs, so nothing outlives this test
+  for (let i = 0; i < 400 && !['error', 'completed'].includes(d.activeDownloads.get(id)?.status); i++) await new Promise(r => setTimeout(r, 5))
+  for (let i = 0; i < 200 && d.currentDownloads > 0; i++) await new Promise(r => setTimeout(r, 5))
 })
