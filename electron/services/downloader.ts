@@ -5,7 +5,7 @@ import * as https from 'https'
 import * as crypto from 'crypto'
 import { Blowfish } from 'egoroof-blowfish'
 import { deezerAuth } from './deezerAuth'
-import { applyMergeFromMeta, isFileHeld, replayGainString, tryHoldFile, whenFileFree, type ResolvedMeta, type RetagFields } from './retagger'
+import { applyMergeFromMeta, isFileHeld, readIsrc, replayGainString, tryHoldFile, whenFileFree, type ResolvedMeta, type RetagFields } from './retagger'
 import { libraryIndex } from './libraryIndex'
 import { qobuzAuth } from './qobuzAuth'
 import { downloadQobuzTrack } from './qobuzDownloader'
@@ -1549,8 +1549,8 @@ export class Downloader extends EventEmitter {
       // layouts (playlist folder, album folder, prefix-agnostic glob) so a playlist
       // refresh doesn't silently skip files that live in album folders or whose
       // playlist position shifted (issue #79).
-      const located = this.locateExistingTrackFile(trackInfo, options, initialOutputPath, actualFormat)
-      await this.refreshExistingFileTags(located || initialOutputPath, trackInfo, options, progress)
+      const located = await this.locateExistingTrackFile(trackInfo, options, initialOutputPath, actualFormat)
+      await this.refreshExistingFileTags(located || initialOutputPath, trackInfo, options, progress, located === '')
       this.cancelledDownloadIds.delete(downloadId)
       return
     }
@@ -1885,14 +1885,15 @@ export class Downloader extends EventEmitter {
     filePath: string,
     trackInfo: any,
     options: DownloadOptions,
-    progress: DownloadProgress
+    progress: DownloadProgress,
+    rejected = false // the lookup rejected a file (#244): skip as if none were found
   ): Promise<void> {
     // Cancelled (the row, or Clear All) at any point: stop, and leave the row cancelled rather than completed.
     const cancelled = () => this.cancelledDownloadIds.has(progress.id)
     const endCancelled = () => { progress.status = 'error'; progress.error = 'Cancelled' }
     try {
       if (cancelled()) return endCancelled()
-      if (!fs.existsSync(filePath)) {
+      if (rejected || !fs.existsSync(filePath)) {
         console.log(`[Downloader] Refresh-tags: file not found, skipping: ${filePath}`)
         progress.status = 'completed'
         progress.progress = 100
@@ -2283,14 +2284,15 @@ export class Downloader extends EventEmitter {
    * the same track may sit in an album folder (downloaded via album), or the
    * playlist order shifted so the `%position%` prefix changed. Checking only the
    * one recomputed path made playlist refresh silently skip and rewrite nothing
-   * (issue #79). Returns the first existing candidate path, or null.
+   * (issue #79). Returns the first existing candidate path, null if there is none,
+   * or '' when the fallback rejected a file (#244): then nothing is refreshed.
    */
-  private locateExistingTrackFile(
+  private async locateExistingTrackFile(
     trackInfo: any,
     options: DownloadOptions,
     primaryPath: string,
     actualFormat?: string
-  ): string | null {
+  ): Promise<string | null> {
     const ext = (actualFormat || options.quality) === 'FLAC' ? '.flac' : '.mp3'
     const candidates: string[] = [primaryPath]
 
@@ -2328,6 +2330,7 @@ export class Downloader extends EventEmitter {
       : baseTitle
     const wantTitle = this.sanitizeFilename(titleBase).toLowerCase()
     const wantTrackNum = trackInfo.TRACK_NUMBER?.toString().padStart(2, '0')
+    const wantArtist = this.sanitizeFilename(trackInfo.ART_NAME || 'Unknown Artist').toLowerCase()
     if (wantTitle) {
       const dirs = Array.from(new Set(candidates.map(c => path.dirname(c)).filter(Boolean)))
       for (const dir of dirs) {
@@ -2338,13 +2341,22 @@ export class Downloader extends EventEmitter {
           const stem = name.slice(0, -ext.length).toLowerCase()
           return stem === wantTitle || stem.endsWith(`- ${wantTitle}`)
         })
-        if (matches.length === 1) return path.join(dir, matches[0])
-        if (matches.length > 1 && wantTrackNum) {
-          // Ambiguous (e.g. an album with two same-titled tracks). Disambiguate by
-          // the track-number prefix; if still not unique, do NOT guess — skip this
-          // dir rather than risk retagging the wrong file.
-          const byNum = matches.filter(n => n.startsWith(`${wantTrackNum} `))
-          if (byNum.length === 1) return path.join(dir, byNum[0])
+        // The 2.6.11 pick: the only same-titled file, or among several (e.g. an album with two
+        // same-titled tracks) the only one with this track number.
+        const byNum = matches.length > 1 && wantTrackNum ? matches.filter(n => n.startsWith(`${wantTrackNum} `)) : matches
+        if (byNum.length === 1) {
+          // The pick must also be this recording, or nothing is written (#244). A file's ISRC tag
+          // decides when it has one. An untagged file is trusted only if its name before the title
+          // is a number (`05 - Hello`), or a number and then exactly this artist (`003 - Lionel Richie - Hello`).
+          const isrc = String(trackInfo.ISRC || '').trim().toUpperCase()
+          const tag = (isrc && (await readIsrc(path.join(dir, byNum[0])))?.trim().toUpperCase()) || ''
+          const stem = byNum[0].slice(0, -ext.length).toLowerCase(), prefix = stem.slice(0, stem.length - wantTitle.length)
+          const trustedName = /^[\d\s._-]*$/.test(prefix) ||
+            (prefix.endsWith(`${wantArtist} - `) && /^(?:[\d\s._-]*\s)?$/.test(prefix.slice(0, -wantArtist.length - 3)))
+          if (tag ? tag === isrc : trustedName) return path.join(dir, byNum[0])
+          // 2.6.11 stopped at this pick, so a rejected one ends the search: the result is 2.6.11's pick or nothing.
+          console.log(`[Downloader] Refresh-tags: ${logSafe(byNum[0])} is not surely this recording, leaving it alone`)
+          return '' // not null: the caller then skips rather than refresh the expected path
         }
         // matches.length > 1 and not uniquely resolvable → fall through (no guess)
       }

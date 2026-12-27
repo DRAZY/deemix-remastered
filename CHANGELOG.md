@@ -12,6 +12,8 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 
 ### Fixed
 - **Large backups of synced playlists and artists can be restored.** A backup the app made could fail with "Request body too large" once its synced lists passed 1 MB, or 500 entries. Restores now take lists up to 24 MB each, names and paths in any language come through intact, and a list over that limit is named in a message while the rest of the backup restores (#245).
+- **Spotify songs with non-Latin titles are matched to the right song.** A title written only in Cyrillic, Japanese, Arabic, Hebrew or another non-Latin script was ignored, so any song by the same artist counted as a perfect match. Those titles are now compared letter for letter, and every other match scores exactly as before (#243).
+- **"Refresh tags" never writes to another artist's song.** When the file wasn't where expected, refresh could pick a same-titled file by another artist in that folder. It now updates only the file it would have picked before, and only when the file's own ISRC tag or its name confirms it's this recording; otherwise it skips the track (#244).
 - **"On app launch" syncs wait for the Deezer login.** They started before the app had signed in, so songs could fail only because the login wasn't ready. They now wait up to a minute for it, and start at once for users without a Deezer login (#242).
 
 ## [2.6.11] - 2026-12-27
