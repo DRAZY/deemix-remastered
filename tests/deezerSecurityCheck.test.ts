@@ -196,7 +196,7 @@ async function openHandlerPrelude(jar: Map<string, string>) {
   await new Function('session', 'DEEZER_LOGIN_PARTITION', `return (async () => { ${body} })()`)({ fromPartition: () => s }, 'deezer-login')
 }
 
-describe('login session isolation (kept from base)', () => {
+describe('login session isolation', () => {
   test('opening the window starts with no cookies from an earlier, unfinished attempt', async () => {
     const jar = new Map([['sec_cpt', 'passed'], ['sid', 'someone-else'], ['arl', 'a'.repeat(192)]])
     await openHandlerPrelude(jar)

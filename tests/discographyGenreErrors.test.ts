@@ -145,7 +145,7 @@ test('#206 unchanged: a discography that loads normally (several pages, or none)
   expect((await auth.getArtistDiscography(empty)).all.length).toBe(0)
 })
 
-// The Retry button reads /api/album and /api/playlist and drops the row if they error (#205 review HIGH 2): kept.
+// The Retry button reads /api/album and /api/playlist and drops the row if they error (#205): kept.
 test('#206 unchanged: the album and playlist pages the Retry button reads still answer when a later page fails', async () => {
   fakeDeezer((url: string) => !url.includes('/tracks') ? { id: 5, title: 'X', artist: { name: 'A' }, creator: { name: 'Me' } } : index(url) === 0 ? { data: tracks(1, 100), next: 'https://api.deezer.com/next' } : quota)
   const { s, sent } = await server()

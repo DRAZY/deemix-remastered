@@ -459,9 +459,9 @@ class SpotifyConverter {
 
     // Qobuz is isolated: a Qobuz-side failure (expired session, network blip,
     // throttle) must NOT discard the Deezer match we already have. Degrade to
-    // qobuz: null ("Deezer only") instead of losing the track entirely — the
-    // asymmetry the review flagged, where a mid-playlist Qobuz token expiry
-    // silently collapsed the whole matrix to "unavailable on both".
+    // qobuz: null ("Deezer only") instead of losing the track entirely. Otherwise
+    // a mid-playlist Qobuz token expiry would silently collapse the whole
+    // matrix to "unavailable on both".
     let qb: ServiceMatch | null = null
     try {
       qb = await this.convertTrackToQobuz(spotifyTrack)

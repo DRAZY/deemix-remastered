@@ -586,7 +586,7 @@ class ArtistSyncEngine extends EventEmitter {
 
   // Filtering rules per record_type. Deezer's "featured" record type isn't
   // exposed by the public /artist/{id}/albums endpoint — it requires the
-  // /related or /search route. For v1 we treat anything where the album's
+  // /related or /search route. For now we treat anything where the album's
   // primary artist differs from the synced artist as a "feature".
   private albumPassesFilters(album: DeezerArtistAlbum, artist: SyncedArtist): boolean {
     const recordType = (album.record_type || '').toLowerCase()

@@ -201,7 +201,7 @@ export const useBackupStore = defineStore('backup', () => {
       }
 
       // Stash a hint so a future "you haven't backed up in N days" banner has
-      // a hook (reserved per ISA decision; banner itself is out of scope for v1.7.6).
+      // a hook (reserved; the banner itself is not built yet).
       lastBackupAt.value = file.exportedAt
       try { localStorage.setItem('deemix.lastBackupAt', file.exportedAt) } catch { /* ignore */ }
 

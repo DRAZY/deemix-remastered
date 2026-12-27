@@ -114,7 +114,7 @@ if (!isPrimaryInstance) {
 } else {
   app.on('second-instance', () => {
     // On macOS the app keeps running with no window after the last one closes; a second launch then opens a
-    // window instead of doing nothing (review of #225).
+    // window instead of doing nothing (#225).
     if (!mainWindow || mainWindow.isDestroyed()) {
       if (startupDone) createWindow()
       return
@@ -399,7 +399,7 @@ async function initServer() {
       const credentialsPath = getCredentialsPath()
       const credData = JSON.parse(await readFile(credentialsPath, 'utf-8'))
       // The same decoder as storage:loadCredentials: an encrypted value that can't be decrypted now is no
-      // credential, never its encrypted text, including when encryption is unavailable (review of #227).
+      // credential, never its encrypted text, including when encryption is unavailable (#227).
       const decodeField = (stored: any): string => decodeCredential(stored, safeStorage) ?? ''
       const spotifyClientId = decodeField(credData.spotifyClientId)
       const spotifyClientSecret = decodeField(credData.spotifyClientSecret)
@@ -860,7 +860,7 @@ ipcMain.handle('safeStorage:decrypt', (_, encryptedBase64: string, isEncrypted: 
     // Data was stored as plaintext, return as-is
     return encryptedBase64
   }
-  // Encrypted while encryption is unavailable: no credential, never the encrypted text (review of #227)
+  // Encrypted while encryption is unavailable: no credential, never the encrypted text (#227)
   if (!safeStorage.isEncryptionAvailable()) return ''
   try {
     const buffer = Buffer.from(encryptedBase64, 'base64')

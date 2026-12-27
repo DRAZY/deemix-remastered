@@ -195,7 +195,7 @@ test('untouched tags, FLAC: a comment that is not valid UTF-8, the vendor string
   expect(now.audio.equals(FLAC_AUDIO)).toBe(true)
 })
 
-// ---- high 1: lengths that swallow audio -------------------------------------------------------------------------------
+// ---- lengths that swallow audio -------------------------------------------------------------------------------
 test('swallowed audio, MP3: a label frame whose length takes in the first audio frame is refused when it is replaced, and copied whole when it is not', async () => {
   const apply = await writer(); const dir = tmp()
   // TPUB claims its text plus the first MPEG frame; the tag length agrees; the second frame sits where the tag ends.
@@ -238,7 +238,7 @@ test('audio proof: one frame header is not enough for MP3; a FLAC frame needs a 
   await refusedBoth(join(dir, 'f1.flac'), flacFile(['TITLE=Old'], [], FLAC_AUDIO.subarray(FLAC_F1)), { title: true }, 'AUDIO_START')                  // starts at frame 1
 })
 
-// ---- boundaries (from v1) ---------------------------------------------------------------------------------------------
+// ---- boundaries ---------------------------------------------------------------------------------------------
 const TAG: Fr[] = [['TIT2', tx(0, 'Old')], ['TALB', tx(0, 'Album')]]
 const badMp3: Array<[string, Buffer, string]> = [
   ['a tag length that runs one frame into the audio', id3(3, TAG, { sizeDelta: F1 }), 'ID3_LENGTH'],
@@ -273,7 +273,7 @@ for (const [name, bytes, code] of badFlac) {
   test(`boundary, FLAC with ${name}: refused in preview and in write, file byte-identical`, async () => { await refusedBoth(join(tmp(), 'b.flac'), bytes, { albumLabel: true }, code) })
 }
 
-// ---- medium 7: frame flags ----------------------------------------------------------------------------------------------
+// ---- frame flags ----------------------------------------------------------------------------------------------
 test('frame flags: a compressed, grouped or length-prefixed frame of the kind being written is refused; a read-only one is refused only when it is the target', async () => {
   const apply = await writer(); const dir = tmp()
   const barcode = tx(3, 'BARCODE', '111')
@@ -288,7 +288,7 @@ test('frame flags: a compressed, grouped or length-prefixed frame of the kind be
   expect(framesOf(fs.readFileSync(ok)).frames.slice(1)).toEqual(framesOf(bytes).frames.slice(1))
 })
 
-// ---- medium 9: numbers and second names ---------------------------------------------------------------------------------
+// ---- numbers and second names ---------------------------------------------------------------------------------
 test('numbers, MP3: TRCK and TPOS are built once, the unselected half is kept as written, and each half is reported on its own', async () => {
   const apply = await writer(); const dir = tmp(); let i = 0
   const run = async (tags: any, fields: any, meta: any = META) => { const f = join(dir, `${i++}.mp3`); fs.writeFileSync(f, MPEG); NodeID3.write({ title: 'Old', ...tags }, f); const res = await apply(f, meta, fields, false); const t = NodeID3.read(f); return { status: res.status, changes: flat(res), trck: t.trackNumber, tpos: t.partOfSet } }
@@ -328,7 +328,7 @@ test('second names: a release type that differs only under its MusicBrainz name 
   expect(texts(fs.readFileSync(f))).toEqual(['RELEASETYPE=Album', 'MUSICBRAINZ_ALBUMTYPE=Album'])
 })
 
-// ---- high 2 (v1): a failed write never costs the file -----------------------------------------------------------------
+// ---- a failed write never costs the file -----------------------------------------------------------------
 const real = { writeSync: fs.writeSync, writeFileSync: fs.writeFileSync, fsyncSync: fs.fsyncSync, renameSync: fs.renameSync, openSync: fs.openSync, closeSync: fs.closeSync, unlinkSync: fs.unlinkSync, readFileSync: fs.readFileSync }
 let fault: null | 'EIO' | 'ENOSPC' | 'FSYNC' | 'RENAME' | 'FLIP_HEAD' | 'FLIP_AUDIO' | 'EXTRA' | 'ZERO' = null
 let budget = 0
@@ -410,7 +410,7 @@ test('staging: a staged copy that is swapped for another file or a link before t
   expect(fs.readFileSync(b).equals(bBefore)).toBe(true); expect(fs.readFileSync(victim).toString()).toBe('do not touch')
 })
 
-// ---- medium 11: rename retries, without blocking -----------------------------------------------------------------------
+// ---- rename retries, without blocking -----------------------------------------------------------------------
 test('rename: a briefly held file is retried without blocking; a lasting hold fails safely; other errors are not retried', async () => {
   const apply = await writer(); const dir = tmp()
   const a = join(dir, 'a.mp3'); await appFile(a)
@@ -425,7 +425,7 @@ test('rename: a briefly held file is retried without blocking; a lasting hold fa
   expect(fs.readdirSync(dir).sort()).toEqual(['a.mp3', 'b.mp3'])
 })
 
-// ---- high 3: another writer ---------------------------------------------------------------------------------------------
+// ---- another writer ---------------------------------------------------------------------------------------------
 test('another writer: a file replaced or rewritten after it was read is not overwritten', async () => {
   const apply = await writer(); const dir = tmp()
   for (const how of ['replaced', 'rewritten']) {
@@ -562,7 +562,7 @@ test('audio proofs, directly: MPEG frames chain by their own lengths; the scan f
   expect(s.synchsafe(Buffer.from([0, 0, 0x80, 0]), 0)).toBe(-1); expect(s.synchsafe(Buffer.from([0, 0, 1, 2]), 0)).toBe(130)
 })
 
-// ---- medium 6 (v1): the refresh caller --------------------------------------------------------------------------------
+// ---- the refresh caller --------------------------------------------------------------------------------
 test('refresh: a write that fails or is refused reaches the error path, not "completed"; a write that works still completes', async () => {
   const { Downloader } = await import(REPO + '/electron/services/downloader.ts'); const dir = tmp()
   const run = async (file: string, d: any = new Downloader()) => {
@@ -602,7 +602,7 @@ test('attributes: a staged copy whose owner or mode does not match the original 
 })
 
 // =====================================================================================================================
-// v3
+// more edge cases
 // =====================================================================================================================
 const STAMP: any = { title: 'zz title', artist: 'zz artist', album: 'zz album', albumArtist: 'zz aa', trackNumber: '97', trackTotal: '98', discNumber: '96', isrc: 'ZZX9P7654321', upc: '4006381333931', label: 'zz label', copyright: 'zz (c)', year: '', date: '', bpm: '99', genre: 'zz genre', duration: '999', explicit: true, recordType: 'compile', gain: '-1.2', source: 'deezer' }
 const EVERY = { ...DEFAULTS, title: true, artist: true, album: true, albumArtist: true, trackNumber: true, trackTotal: true, discNumber: true, isrc: true, bpm: true, genre: true, trackLength: true, explicitLyrics: true, replayGain: true }
@@ -754,7 +754,7 @@ test('reports: every value a FLAC key held is shown when it is replaced; an MP3 
   const f = join(dir, 'a.flac'); fs.writeFileSync(f, flacFile(['ARTIST=A', 'ARTIST=B']))
   const res = await apply(f, META, { artist: true }, false)
   expect(flat(res)).toEqual(['artist:A; B->Art']); expect(texts(fs.readFileSync(f))).toEqual(['ARTIST=Art'])
-  // Two release types: when the first is already the one asked for, both are kept, as before this work.
+  // Two release types: when the first is already the one asked for, both are kept, as before.
   const two = join(dir, 'two.flac'); const twoBytes = flacFile(['RELEASETYPE=Album', 'RELEASETYPE=Live']); fs.writeFileSync(two, twoBytes)
   const kept = await apply(two, META, { releaseType: true }, false)
   expect({ s: kept.status, u: kept.unchanged }).toEqual({ s: 'skipped', u: ['releaseType'] }); expect(fs.readFileSync(two).equals(twoBytes)).toBe(true)
@@ -769,7 +769,7 @@ test('reports: every value a FLAC key held is shown when it is replaced; an MP3 
 
 test('FLAC keys with several values: a first value that already matches keeps every value, the second release-type name included', async () => {
   const apply = await writer(); const dir = tmp()
-  // ARTIST=Art, ARTIST=B with Art asked for: nothing to change, so B stays (as before this work).
+  // ARTIST=Art, ARTIST=B with Art asked for: nothing to change, so B stays (as before).
   const a = join(dir, 'a.flac'); const aBytes = flacFile(['ARTIST=Art', 'ARTIST=B']); fs.writeFileSync(a, aBytes)
   const res = await apply(a, META, { artist: true }, false)
   expect({ s: res.status, u: res.unchanged }).toEqual({ s: 'skipped', u: ['artist'] }); expect(fs.readFileSync(a).equals(aBytes)).toBe(true)

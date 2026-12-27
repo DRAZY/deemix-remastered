@@ -180,7 +180,7 @@
     --logo-end: #88C0D0;
   }
 
-  /* Signal Theme - v2 "Signal Deck" acid chartreuse on blue-black */
+  /* Signal Theme - "Signal Deck" acid chartreuse on blue-black */
   [data-theme="signal"] {
     --bg-main: 10 14 18;
     --bg-secondary: 14 20 27;

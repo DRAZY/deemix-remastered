@@ -1,7 +1,7 @@
 /**
  * Qobuz download spike (feature/qobuz-integration). Proves the native no-decrypt
  * download path pulls a real, complete hi-res FLAC. Needs QOBUZ_USER_ID +
- * QOBUZ_AUTH_TOKEN in the environment (from ~/.claude/.env — never committed).
+ * QOBUZ_AUTH_TOKEN in your environment (or .env — never committed).
  *   bun scripts/qobuz-download-spike.ts
  */
 import os from 'os'

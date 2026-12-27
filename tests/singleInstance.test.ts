@@ -3,7 +3,7 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 
 // #225: two running copies wrote over each other's settings, queue and sync files. main.ts can't run outside
-// Electron, so this checks its shape; the RC test plan launches the app twice for the real proof.
+// Electron, so this checks its shape; launching the app twice by hand is the real proof.
 const main = readFileSync(join(import.meta.dir, '../electron/main.ts'), 'utf-8')
 
 test('the app takes the single-instance lock before it starts anything', () => {
@@ -26,7 +26,7 @@ test('the first copy brings its window forward when a second launch is attempted
   expect(main).toMatch(/app\.on\('second-instance'[\s\S]{0,800}mainWindow\.focus\(\)/)
 })
 
-// Review of #225: a windowless macOS app swallowed a second launch.
+// #225: a windowless macOS app must not swallow a second launch.
 test('a second launch opens a window when none is open, once startup is done', () => {
   expect(main).toMatch(/app\.on\('second-instance'[\s\S]{0,400}if \(!mainWindow \|\| mainWindow\.isDestroyed\(\)\) \{\s*(\/\/[^\n]*\n\s*)*if \(startupDone\) createWindow\(\)/)
   expect(main).toMatch(/createWindow\(\)\s*startupDone = true/)

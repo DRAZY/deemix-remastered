@@ -108,7 +108,7 @@ test('#237: a song the saved index already has, at a file that still exists, kee
   expect(onDisk().SAVED0000001.path).toBe(before)
 })
 
-// ---- Keeping the saved index must not keep what a download has since made untrue (review of the first version). ----
+// ---- Keeping the saved index must not keep what a download has since made untrue. ----
 // Each starts with the option off and nothing loaded, then looks the song up in the next run with the option on.
 test('#237: a download written over another recording\'s file: the other recording is no longer "already in the library"', async () => {
   const { index, saved, onDisk, nextRunWithTheOptionOn } = await restart()
@@ -183,7 +183,7 @@ test('#237: a skipped download never moves a mapping, whatever the file at its p
   expect((await nextRunWithTheOptionOn()).findExisting('UPGRADED0001')).toBe(before)
 })
 
-// These two pass on the base too: the paths that already worked keep working.
+// The paths that already worked keep working.
 test('the option on: load, look up, download, as before', async () => {
   const { index, song, saved } = await restart()
   await index.ensureLoaded()

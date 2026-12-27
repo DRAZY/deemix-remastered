@@ -8,7 +8,7 @@ mock.module('electron', () => ({
   safeStorage: { isEncryptionAvailable: () => false }
 }))
 
-// MyLife #9: FLAC tags were written straight over the only copy of the track, so a crash mid-write could damage it.
+// FLAC tags were written straight over the only copy of the track, so a crash mid-write could damage it.
 // They now go through writeFileAtomic (temp file, then rename), like MP3 tags and cover art.
 function tinyFlac(audio: Buffer): Buffer {
   const header = Buffer.from([0x80, 0, 0, 34]) // last block, STREAMINFO, 34 bytes
