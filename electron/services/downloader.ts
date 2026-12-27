@@ -3591,7 +3591,9 @@ export class Downloader extends EventEmitter {
 
       // Unsynced Lyrics
       if (tagSettings.unsyncLyrics && trackInfo.LYRICS?.LYRICS_TEXT) {
-        comments.push(`LYRICS=${trackInfo.LYRICS.LYRICS_TEXT.replace(/\n/g, '\\n')}`)
+        // Real line breaks: a Vorbis comment can hold them. They were written as the two characters \n, which players
+        // showed literally (discussion #105). Windows line endings become plain ones.
+        comments.push(`LYRICS=${trackInfo.LYRICS.LYRICS_TEXT.replace(/\r\n?/g, '\n')}`)
       }
 
       // Synced Lyrics (stored as LRC format in SYNCEDLYRICS field)
