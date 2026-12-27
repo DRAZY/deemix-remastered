@@ -44,3 +44,12 @@ test('retag lookups keep a character split between chunks', async () => {
   const meta: any = await resolveByIsrc('JPX000000001')
   expect(meta.title).toBe('試聴')
 })
+
+test('text chunks are joined as text, so an emoji split between two text chunks survives', async () => {
+  const { joinChunks } = await import('../electron/services/deezerPublicApi')
+  const s = '{"title":"🎵 Song"}'
+  const cut = s.indexOf('🎵') + 1 // between the two halves of the emoji
+  expect(JSON.parse(joinChunks([s.slice(0, cut), s.slice(cut)])).title).toBe('🎵 Song')
+  const b = Buffer.from(s, 'utf8')
+  expect(JSON.parse(joinChunks([b.subarray(0, 12), b.subarray(12)])).title).toBe('🎵 Song')
+})

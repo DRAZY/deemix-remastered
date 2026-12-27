@@ -31,3 +31,10 @@ test('a second launch opens a window when none is open, once startup is done', (
   expect(main).toMatch(/app\.on\('second-instance'[\s\S]{0,400}if \(!mainWindow \|\| mainWindow\.isDestroyed\(\)\) \{\s*(\/\/[^\n]*\n\s*)*if \(startupDone\) createWindow\(\)/)
   expect(main).toMatch(/createWindow\(\)\s*startupDone = true/)
 })
+
+test('an update restart releases the single-instance lock just before quitting', async () => {
+  const { readFileSync } = await import('fs')
+  const upd = readFileSync(join(import.meta.dir, '../electron/appUpdate.ts'), 'utf-8')
+  expect(upd).toMatch(/app\.releaseSingleInstanceLock\(\)\s*autoUpdater\.quitAndInstall\(true, true\)/)
+  expect(upd).toMatch(/app\.releaseSingleInstanceLock\(\)\s*app\.quit\(\)/)
+})

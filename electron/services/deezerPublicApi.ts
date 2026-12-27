@@ -72,16 +72,23 @@ function quotaFromEnvelope(error: any): boolean {
          msg.includes('rate limit') || msg.includes('too many requests')
 }
 
+/** Bytes are decoded once, after the last chunk; text chunks are joined as text. */
+export function joinChunks(chunks: Array<Buffer | string>): string {
+  if (chunks.every(c => typeof c === 'string')) return (chunks as string[]).join('')
+  return Buffer.concat(chunks.map(c => (typeof c === 'string' ? Buffer.from(c, 'utf8') : c))).toString('utf8')
+}
+
 // --- single GET (paced, parses the Deezer error envelope) ------------------
 function rawGetJson<T = any>(url: string): Promise<T> {
   return new Promise((resolve, reject) => {
     https.get(url, { timeout: 20000 }, (res) => {
-      // Raw bytes, decoded once: string concatenation garbled characters split between chunks.
-      const chunks: Buffer[] = []
-      res.on('data', (chunk: Buffer | string) => chunks.push(typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk))
+      // Raw bytes, decoded once: string concatenation garbled characters split between chunks. Text chunks (a stream
+      // with an encoding set) are already decoded and are joined as text.
+      const chunks: Array<Buffer | string> = []
+      res.on('data', (chunk: Buffer | string) => chunks.push(chunk))
       res.on('end', () => {
         try {
-          const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+          const parsed = JSON.parse(joinChunks(chunks))
           if (parsed && parsed.error) {
             if (quotaFromEnvelope(parsed.error)) {
               reject(new DeezerQuotaError(parsed.error.message || 'Quota limit exceeded'))

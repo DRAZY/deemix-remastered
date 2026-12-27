@@ -13,6 +13,7 @@
 //    existing tag. Files with no ISRC are reported, never guessed.
 
 import * as fs from 'fs'
+import { joinChunks } from './deezerPublicApi'
 import * as path from 'path'
 import * as https from 'https'
 import { qobuzAuth } from './qobuzAuth'
@@ -114,10 +115,10 @@ function getJson(url: string): Promise<any> {
     const req = https.get(url, { timeout: 15000 }, (res) => {
       // Collect the raw bytes and decode once: adding chunks as strings broke any character split between two
       // chunks, so non-Latin titles came back garbled.
-      const chunks: Buffer[] = []
-      res.on('data', (c: Buffer | string) => chunks.push(typeof c === 'string' ? Buffer.from(c, 'utf8') : c))
+      const chunks: Array<Buffer | string> = []
+      res.on('data', (c: Buffer | string) => chunks.push(c))
       res.on('end', () => {
-        try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))) } catch { resolve({}) }
+        try { resolve(JSON.parse(joinChunks(chunks))) } catch { resolve({}) }
       })
     })
     req.on('timeout', () => req.destroy(new Error('Deezer API request timed out')))

@@ -223,7 +223,12 @@ function restartNow(): void {
   console.log(`[Update] restarting into ${status.latest}`)
   if (pendingRestart) return pendingRestart()
   // Windows installer: silent install, then start the new version. macOS: Squirrel.Mac swaps and relaunches.
-  setImmediate(() => autoUpdater.quitAndInstall(true, true))
+  // Let go of the single-instance lock first: the Linux AppImage updater starts the new version before this one
+  // has quit, and the new copy would otherwise find the lock held and exit, leaving nothing running.
+  setImmediate(() => {
+    app.releaseSingleInstanceLock()
+    autoUpdater.quitAndInstall(true, true)
+  })
 }
 
 // ---- electron-updater (Windows installer, macOS Developer ID, Linux AppImage) ----
@@ -329,6 +334,9 @@ function applyPortableAndRelaunch(exe: string, work: string, staged: string): vo
       if (settled) return
       settled = true
       console.log(`[Update] portable: swapping in ${staged} once Deemix exits, then relaunching`)
+      // Released only now that the swap script is running and this copy is quitting, so a failed start never
+      // leaves the app running without its single-instance lock.
+      app.releaseSingleInstanceLock()
       app.quit()
     })
   } catch (e) {
