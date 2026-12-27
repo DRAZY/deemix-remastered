@@ -68,3 +68,14 @@ test('a write that fails is reported as failed, not updated', async () => {
     chmodSync(file, 0o644)
   }
 })
+
+test('an unchanged number is left exactly as written, and an odd frame is left alone', async () => {
+  const { applyMergeFromMeta } = await import('../electron/services/retagger')
+  const spaced = mp3({ trackNumber: '3/ 10 ', title: 'Old' })
+  applyMergeFromMeta(spaced, meta({ title: 'New' }), { title: true, trackNumber: true } as any, false)
+  expect((NodeID3.read(spaced) as any).trackNumber).toBe('3/ 10 ')
+  const odd = mp3({ trackNumber: '1/2/3' })
+  const res = applyMergeFromMeta(odd, meta(), { trackNumber: true, trackTotal: true } as any, false)
+  expect((NodeID3.read(odd) as any).trackNumber).toBe('1/2/3')
+  expect(res.changes).toEqual([])
+})

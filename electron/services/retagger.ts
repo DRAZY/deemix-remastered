@@ -442,18 +442,21 @@ function applyMp3(filePath: string, plan: PlannedField[], dryRun: boolean): { ch
   const newNum = planned('trackNumber')
   const newTotal = planned('trackTotal')
   const num = newNum ?? oldNum
+  // A frame that isn't plain "n" or "n/total" (extra slashes) is left exactly as it is, and so is one whose parts
+  // all already match: the frame is rewritten only when a part actually changes.
+  const plainTrck = String(existing.trackNumber ?? '').split('/').length <= 2
   // A total with no track number to go with it would be written as "/12"; leave the frame alone instead.
-  if (newNum !== undefined || (newTotal !== undefined && num)) {
+  if (plainTrck && (newNum !== undefined || (newTotal !== undefined && num))) {
     if (newNum !== undefined) record('trackNumber', oldNum || null, newNum)
     if (newTotal !== undefined && num) record('trackTotal', oldTotal || null, newTotal)
     const total = (num ? newTotal : undefined) ?? oldTotal
-    tags.trackNumber = total ? `${num}/${total}` : num
+    if (num !== oldNum || total !== oldTotal) tags.trackNumber = total ? `${num}/${total}` : num
   }
   const newDisc = planned('discNumber')
-  if (newDisc !== undefined) {
+  if (newDisc !== undefined && String(existing.partOfSet ?? '').split('/').length <= 2) {
     const [oldDisc, oldDiscTotal] = parts(existing.partOfSet)
     record('discNumber', oldDisc || null, newDisc)
-    tags.partOfSet = oldDiscTotal ? `${newDisc}/${oldDiscTotal}` : newDisc
+    if (newDisc !== oldDisc) tags.partOfSet = oldDiscTotal ? `${newDisc}/${oldDiscTotal}` : newDisc
   }
 
   for (const { field, value } of plan) {
