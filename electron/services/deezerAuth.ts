@@ -1805,8 +1805,8 @@ export class DeezerAuth extends EventEmitter {
         })
 
         if (response.error && Object.keys(response.error).length > 0) {
-          console.error('[DeezerAuth] Discography fetch error:', response.error)
-          break
+          // Not the end of the list: a partial discography would be cached and shown as complete
+          throw new Error(`Discography page refused: ${JSON.stringify(response.error)}`)
         }
 
         const data = response.results?.data || []
@@ -1887,7 +1887,7 @@ export class DeezerAuth extends EventEmitter {
       return result
     } catch (error: any) {
       console.error('[DeezerAuth] Failed to get artist discography:', logSafe(error.message))
-      return result
+      throw error // the server answers an error and the artist page shows its public API list instead
     }
   }
 

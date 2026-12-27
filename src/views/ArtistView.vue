@@ -154,7 +154,9 @@ function processAlbums(albumsData: Album[], artistData: Artist): Album[] {
 }
 
 // Load artist data - extracted to function for reuse
+let loadGen = 0 // bumped per load: a load for an artist the user has left writes nothing
 async function loadArtist(artistId: string) {
+  const gen = ++loadGen
   // Reset state for new artist
   isLoading.value = true
   hasError.value = false
@@ -317,6 +319,7 @@ async function loadArtist(artistId: string) {
       // Start fetching featured-in albums in parallel
       const featuredPromise = deezerAPI.getArtistFeaturedIn(artistId, artistData.name, 100)
         .then(featured => {
+          if (gen !== loadGen) return
           featuredInAlbums.value = processAndSort(featured)
           isLoadingFeatured.value = false
         })
@@ -330,17 +333,20 @@ async function loadArtist(artistId: string) {
         artistId,
         1000,
         (updatedAlbums, loaded, total) => {
+          if (gen !== loadGen) return
           albums.value = processAlbums(updatedAlbums, artistData)
           detailsLoadedCount.value = loaded
           detailsTotalCount.value = total
         }
       )
+      if (gen !== loadGen) return
       isLoadingDetails.value = false
 
       await featuredPromise
     }
   } catch (error) {
     console.error('Failed to load artist:', error)
+    if (gen !== loadGen) return
     hasError.value = true
     isLoading.value = false
     isLoadingDetails.value = false
