@@ -76,7 +76,7 @@ function selectFailedOnly() {
 const summary = computed(() => {
   let updated = 0, skipped = 0, failed = 0
   for (const r of Object.values(results)) {
-    if (r.status === 'updated' || r.status === 'preview') updated++
+    if (r.status === (dryRun.value ? 'preview' : 'updated')) updated++
     else if (r.status === 'skipped') skipped++
     else if (r.status === 'failed') failed++
   }
@@ -155,6 +155,7 @@ async function runTargets(targets: ScannedFile[], preview: boolean, retryFields?
   const run = runs.start(folder.value, runFields, replaceExisting, preview)
   if (!run) return
   if (run.modeChanged) Object.keys(results).forEach(k => delete results[k]) // never mix results from the two modes
+  lastAttempt.value = attemptKey({ status: 'pending', changes: [], preview, fields: run.fields })
   overwriteShown.value = run.replaceExisting
   dryRun.value = preview
   isRunning.value = true
@@ -193,10 +194,8 @@ const failedFiles = computed(() => matchedFiles.value.filter(f => results[f.path
 // A retry repeats the attempt that failed: the same mode and the same fields, never the ones ticked since. "Retry
 // failed" takes the rows that failed in the last run's way; a row that failed another way keeps its own retry.
 const attemptKey = (r?: FileResult) => JSON.stringify([r?.preview ?? dryRun.value, r?.fields ? Object.keys(r.fields).sort() : null])
-const retryableFailed = computed(() => {
-  const last = failedFiles.value.map(f => results[f.path]).find(r => r?.preview === dryRun.value) ?? results[failedFiles.value[0]?.path]
-  return failedFiles.value.filter(f => attemptKey(results[f.path]) === attemptKey(last))
-})
+const lastAttempt = ref<string | null>(null)
+const retryableFailed = computed(() => anyFieldSelected.value ? failedFiles.value.filter(f => attemptKey(results[f.path]) === lastAttempt.value) : [])
 async function retryFailed() {
   const same = retryableFailed.value
   if (same.length === 0 || isRunning.value) return
@@ -206,7 +205,7 @@ async function retryFailed() {
 
 // Re-run a single file without disturbing the rest.
 async function retryOne(f: ScannedFile) {
-  if (isRunning.value) return
+  if (isRunning.value || !anyFieldSelected.value) return
   await runTargets([f], results[f.path]?.preview ?? dryRun.value, results[f.path]?.fields)
 }
 
@@ -298,7 +297,7 @@ function resultClass(status?: string) {
           class="btn btn-ghost font-mono text-[10.5px] tracking-[0.1em] uppercase text-red-400"
           @click="retryFailed"
         >
-          {{ t('retag.retryFailed', { count: retryableFailed.length }) }}
+          {{ t('retag.retryFailed', { count: retryableFailed.length }) }}<template v-if="results[retryableFailed[0].path]?.preview"> · {{ t('retag.previewed') }}</template>
         </button>
         <div v-if="isRunning" class="font-mono text-[11px] tracking-[0.08em] text-foreground-muted ml-2">
           {{ progress.current }} / {{ progress.total }}
@@ -394,11 +393,11 @@ function resultClass(status?: string) {
           </div>
           <div v-if="results[f.path]" class="flex items-center gap-2 flex-shrink-0">
             <button
-              v-if="results[f.path].status === 'failed' && !isRunning"
+              v-if="results[f.path].status === 'failed' && !isRunning && anyFieldSelected"
               class="font-mono text-[10px] tracking-[0.08em] uppercase text-primary-400 hover:underline"
               @click="retryOne(f)"
             >
-              {{ t('retag.retry') }}
+              {{ t('retag.retry') }}<template v-if="results[f.path].preview"> · {{ t('retag.previewed') }}</template>
             </button>
             <!-- Cross-catalog disclosure (#108): tags sourced from Qobuz's catalog
                  because Deezer had no match for this ISRC -->
