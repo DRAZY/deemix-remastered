@@ -12,9 +12,6 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 
 ## [2.6.11] - 2026-12-27
 
-### Thanks
-- **@radialmonster** reported and diagnosed nearly every issue fixed in this release: #205, #213, #218, #223, #225, #227, #229, #231, #233, #235 and #237. Thank you.
-
 ### Note for Windows portable users
 - **On 2.6.8 or earlier? Download this version by hand once.** The in-app update in those versions can't replace the running app and stops with "EBUSY: resource busy or locked". 2.6.9 and later update themselves after the app closes, so from here on updates work in the app.
 
@@ -29,7 +26,7 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 - **Every "On app launch" sync starts, and a failed first check no longer downloads an artist's whole back catalogue.** Launch syncs past the first three now wait their turn; an artist set to watch for new releases only is never treated as new after a failed first check; Cancel and Clear All really stop a sync and never count against its retries (#229).
 - **Pause and Cancel reach songs that are still being prepared,** a paused Qobuz song waits instead of failing, and a playlist's file waits for every song before it's written (#231).
 - **A Deezer error partway through an album or playlist download is shown, not taken as the end of the list.** A long list that hit a rate limit used to download only its first part with no error; the page is now retried and, if Deezer keeps refusing, the row says why (#205).
-- **Login with Deezer finishes after its security check.** When Deezer ran its "Security check in progress" and then dropped you back on its login form, you had to press Log in again; the app now does that once for you, only on Deezer's own login page with the form you filled in. The login box also forgets the typed email and password once the browser login succeeds. Reported and diagnosed by @radialmonster (#218).
+- **Login with Deezer finishes after its security check.** When Deezer ran its "Security check in progress" and then dropped you back on its login form, you had to press Log in again; the app now does that once for you, only on Deezer's own login page with the form you filled in. The login box also forgets the typed email and password once the browser login succeeds. (#218).
 - **Unsynced lyrics in FLAC files keep their line breaks.** Each line used to start with a literal "\n" in players; the lyrics are now saved with real line breaks (reported by @ENG963).
 - **A Deezer error no longer leaves an artist's discography or a genre page short.** A partly loaded discography isn't cached (the artist page uses its public-API fallback instead), a genre page that hit a rate limit keeps its More button, and switching artists while one loads never shows the previous artist's albums.
 - **Link Analyzer playlist downloads write their playlist file,** in playlist order, beside the songs. An existing playlist file is never replaced (#213).
