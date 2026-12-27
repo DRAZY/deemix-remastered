@@ -5,7 +5,7 @@ import { rm, stat, readFile, writeFile, mkdir } from 'fs/promises'
 import { existsSync, rmSync, writeFileSync, renameSync } from 'fs'
 import { DeemixServer } from './server'
 import { API_TOKEN_HEADER, isApiUrl } from './apiGuard'
-import { DEEZER_LOGIN_PARTITION, QOBUZ_LOGIN_PARTITION, isDeezerCookieDomain, oldLoginPartitionDirs } from './loginPartitions'
+import { DEEZER_LOGIN_PARTITION, QOBUZ_LOGIN_PARTITION, isDeezerCookieDomain, oldLoginPartitionDirs, retryLoginAfterCheck } from './loginPartitions'
 import { playlistSync } from './services/playlistSync'
 import { artistSync } from './services/artistSync'
 import { spotifyAPI } from './services/spotifyAPI'
@@ -909,6 +909,7 @@ ipcMain.handle('deezer:openLoginWindow', async () => {
     let resolved = false
 
     const cleanup = () => {
+      stopCheckWatch()
       if (cookieCheckInterval) {
         clearInterval(cookieCheckInterval)
         cookieCheckInterval = null
@@ -951,6 +952,8 @@ ipcMain.handle('deezer:openLoginWindow', async () => {
         partition: DEEZER_LOGIN_PARTITION // in memory only, see above
       }
     })
+
+    const stopCheckWatch = retryLoginAfterCheck(loginWindow.webContents)
 
     // Load Deezer login page
     loginWindow.loadURL('https://www.deezer.com/login')

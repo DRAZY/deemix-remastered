@@ -92,14 +92,18 @@ async function selectQobuzFeed(type: string) {
   await resetQobuzGrid()
 }
 
+let qGen = 0 // bumped per genre or feed: an answer for one the user has left writes nothing
 async function resetQobuzGrid() {
+  qGen++
   qItems.value = []
   qTotal.value = 0
+  qLoadingMore.value = false // a page still loading for the previous genre no longer blocks this one
   await loadQobuzPage(true)
 }
 
 async function loadQobuzPage(initial = false) {
   if (qLoadingMore.value || !qActiveGenre.value) return
+  const gen = qGen
   qLoadingMore.value = true
   if (initial) { isLoading.value = true; hasError.value = false }
   try {
@@ -108,15 +112,18 @@ async function loadQobuzPage(initial = false) {
     )
     if (!r.ok) throw new Error(`feed: ${r.status}`)
     const d = await r.json()
+    if (gen !== qGen) return
     const existing = new Set(qItems.value.map(a => String(a.id)))
     qItems.value = [...qItems.value, ...(d.items || []).map(mapQobuzAlbum).filter((a: Album) => !existing.has(String(a.id)))]
     qTotal.value = d.total ?? qItems.value.length
   } catch (e: any) {
     console.error('Failed to load Qobuz genre feed:', e)
-    if (qItems.value.length === 0) { hasError.value = true; errorMessage.value = e?.message || '' }
+    if (gen === qGen && source.value === 'qobuz' && qItems.value.length === 0) { hasError.value = true; errorMessage.value = e?.message || '' }
   } finally {
-    qLoadingMore.value = false
-    if (initial) isLoading.value = false
+    if (gen === qGen) {
+      qLoadingMore.value = false
+      if (initial) isLoading.value = false
+    }
   }
 }
 
@@ -142,8 +149,10 @@ async function loadDeezerGenres() {
   if (genres.value.length > 0) await selectGenre(genres.value[0].id)
 }
 
+let genreGen = 0 // bumped per genre: an answer for a genre the user has left writes nothing
 async function selectGenre(id: number) {
   if (activeGenre.value === id && picks.value.length) return
+  const gen = ++genreGen
   activeGenre.value = id
   isLoading.value = true
   hasError.value = false
@@ -155,17 +164,18 @@ async function selectGenre(id: number) {
     const r = await fetch(`http://127.0.0.1:${await serverPort()}/api/deezer/genre-browse?id=${id}`)
     if (!r.ok) throw new Error(`genre-browse: ${r.status}`)
     const d = await r.json()
+    if (gen !== genreGen) return
     picks.value = d.picks || []
     chartTracks.value = d.chartTracks || []
     chartAlbums.value = d.chartAlbums || []
-    if (!picks.value.length && !chartTracks.value.length && !chartAlbums.value.length) {
+    if (!picks.value.length && !chartTracks.value.length && !chartAlbums.value.length && source.value === 'deezer') {
       hasError.value = true
     }
   } catch (e) {
     console.error('Failed to load genre browse:', e)
-    hasError.value = true
+    if (gen === genreGen && source.value === 'deezer') hasError.value = true // never on the Qobuz page
   } finally {
-    isLoading.value = false
+    if (gen === genreGen) isLoading.value = false
   }
 }
 
@@ -180,6 +190,7 @@ async function loadDeezerChartPage(kind: 'tracks' | 'albums') {
   const state = dzChart.value[kind]
   if (activeGenre.value == null || state.loading) return
   state.loading = true
+  const gen = genreGen
   try {
     const list = kind === 'tracks' ? chartTracks : chartAlbums
     const r = await fetch(
@@ -187,6 +198,7 @@ async function loadDeezerChartPage(kind: 'tracks' | 'albums') {
     )
     if (r.ok) {
       const d = await r.json()
+      if (gen !== genreGen) return
       const existing = new Set(list.value.map((x: any) => String(x.id)))
       const fresh = (d.items || []).filter((x: any) => !existing.has(String(x.id)))
       if (fresh.length === 0) state.exhausted = true

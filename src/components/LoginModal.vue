@@ -101,6 +101,8 @@ async function handleBrowserLogin() {
       // Login with the captured ARL
       const loginSuccess = await authStore.login(result.arl)
       if (loginSuccess) {
+        email.value = ''
+        password.value = ''
         authStore.clearCaptcha()
         showNotification(t('login.success'), 'success')
         setTimeout(() => {

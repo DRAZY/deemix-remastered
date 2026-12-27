@@ -3723,7 +3723,8 @@ export class DeemixServer extends EventEmitter {
       deezerAuth.hydrateAlbumTrackCounts(data.picks),
       deezerAuth.hydrateAlbumTrackCounts(data.chartAlbums),
     ])
-    this.deezerGenreBrowseCache.set(id, { data, timestamp: Date.now() })
+    // Only a complete answer is kept: a row Deezer refused (a rate limit, say) would stay empty for half an hour
+    if (selection && !selection.error && charts && !charts.error) this.deezerGenreBrowseCache.set(id, { data, timestamp: Date.now() })
     this.sendJSON(res, data)
   }
 
@@ -3741,7 +3742,8 @@ export class DeemixServer extends EventEmitter {
     const index = Math.max(0, Number(url.searchParams.get('index')) || 0)
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50))
     try {
-      const r = await this.deezerPublicAPI(`/chart/${id}/${kind}?index=${index}&limit=${limit}`)
+      // Paced and retried; a page Deezer refuses is an error, so More stays and a later click retries
+      const r = await fetchDeezerPublicJson<any>(`https://api.deezer.com/chart/${id}/${kind}?index=${index}&limit=${limit}`, { label: 'genre chart' })
       if (kind === 'albums') await deezerAuth.hydrateAlbumTrackCounts(r?.data)
       this.sendJSON(res, { items: r?.data || [], total: r?.total ?? (r?.data?.length || 0) })
     } catch (error: any) {
