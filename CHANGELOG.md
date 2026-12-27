@@ -11,7 +11,7 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 ## [Unreleased]
 
 ### Fixed
-- **Retag writes track and disc numbers correctly.** In the Retag view, updating an MP3's track number and total together could write the old number with the new total ("5/12" instead of "3/12"), a file with no number got "/12", and updating the disc number dropped a disc total that still applied. A tag save that failed was also reported as updated.
+- **A failed tag save in Retag is reported as failed.** When an MP3's tags couldn't be written (a read-only file, for example), Retag still reported it as updated.
 - **Titles in non-Latin scripts are no longer garbled in retag lookups.** A character split across two pieces of a Deezer answer could come out as "���" when Retag looked a track up, and in the app's shared Deezer requests (album details, sync, Spotify conversion).
 - **Quitting after a startup problem keeps your sync lists.** If the app's sync services never started, quitting saved empty sync lists over your real ones.
 - **Only one copy of the app runs at a time.** Opening it again while it was already running started a second copy that wrote over the first one's settings, queue and sync list. A second launch now just brings the open window forward (#225).

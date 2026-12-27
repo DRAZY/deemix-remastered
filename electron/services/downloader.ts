@@ -1255,8 +1255,6 @@ export class Downloader extends EventEmitter {
     this.emit('start', progress)
     console.log(`[Downloader] Status set to downloading, getting track info...`)
 
-    // The album the track's position belongs to, when an alternate release is used (set below)
-    let positionAlbumId: string | number | undefined
     // Get track info
     let trackInfo
     try {
@@ -1384,11 +1382,6 @@ export class Downloader extends EventEmitter {
         // a different album where it has a different position
         const originalTrackNumber = trackInfo.TRACK_NUMBER
         const originalDiskNumber = trackInfo.DISK_NUMBER
-        // The track and disc totals must come from the same release as the restored position. The alternate's
-        // album can be a one-track single, and position 7 with its total 1 was written as "7/1".
-        positionAlbumId = trackInfo.ALB_ID
-        const originalTracksCount = trackInfo.TRACKS_COUNT
-        const originalDisksCount = trackInfo.DISKS_COUNT
         const resolvedInfo = await deezerAuth.getTrackInfo(result.resolvedTrackId, { withCopyright: options.metadataSettings?.tags?.copyright === true })
         if (resolvedInfo) {
           const resolvedIsrc = String(resolvedInfo.ISRC || '').trim().toUpperCase()
@@ -1412,10 +1405,6 @@ export class Downloader extends EventEmitter {
           // (#102/#103).
           trackInfo.TRACK_NUMBER = originalTrackNumber || options.trackNumber || trackInfo.TRACK_NUMBER
           trackInfo.DISK_NUMBER = originalDiskNumber || options.discNumber || trackInfo.DISK_NUMBER
-          // Totals belong with the position: the requested release's, never the alternate's. Left empty here, they
-          // are looked up below on the requested album (positionAlbumId).
-          trackInfo.TRACKS_COUNT = originalTracksCount ?? undefined
-          trackInfo.DISKS_COUNT = originalDisksCount ?? undefined
           // Update progress display with resolved track info
           const resolvedVersion = trackInfo.VERSION ? trackInfo.VERSION.replace(/^\((.+)\)$/, '$1') : ''
           progress.trackTitle = resolvedVersion
@@ -1477,11 +1466,9 @@ export class Downloader extends EventEmitter {
     if (trackInfo.DISKS_COUNT == null && options.albumContext?.totalDiscs) {
       trackInfo.DISKS_COUNT = options.albumContext.totalDiscs
     }
-    // Totals come from the release the track's position belongs to: the requested album when an alternate was used.
-    const totalsAlbumId = positionAlbumId ?? trackInfo.ALB_ID
-    if ((trackInfo.TRACKS_COUNT == null || trackInfo.DISKS_COUNT == null) && totalsAlbumId) {
+    if ((trackInfo.TRACKS_COUNT == null || trackInfo.DISKS_COUNT == null) && trackInfo.ALB_ID) {
       try {
-        const albumMeta = await deezerAuth.getAlbumInfo(totalsAlbumId)
+        const albumMeta = await deezerAuth.getAlbumInfo(trackInfo.ALB_ID)
         if (trackInfo.TRACKS_COUNT == null && albumMeta?.NUMBER_TRACK) {
           trackInfo.TRACKS_COUNT = Number(albumMeta.NUMBER_TRACK)
         }
