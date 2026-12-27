@@ -73,11 +73,9 @@ function quotaFromEnvelope(error: any): boolean {
 }
 
 // --- single GET (paced, parses the Deezer error envelope) ------------------
-// keepErrors: hand back a non-quota error envelope (e.g. 800 "no data") instead of rejecting, for callers that
-// read `.error` themselves. A quota envelope always rejects so the caller's retry sees it.
-function rawGetJson<T = any>(url: string, keepErrors = false, timeoutMs = 20000): Promise<T> {
+function rawGetJson<T = any>(url: string): Promise<T> {
   return new Promise((resolve, reject) => {
-    https.get(url, { timeout: timeoutMs }, (res) => {
+    https.get(url, { timeout: 20000 }, (res) => {
       // Raw bytes, decoded once: string concatenation garbled characters split between chunks.
       const chunks: Buffer[] = []
       res.on('data', (chunk: Buffer | string) => chunks.push(typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk))
@@ -87,8 +85,6 @@ function rawGetJson<T = any>(url: string, keepErrors = false, timeoutMs = 20000)
           if (parsed && parsed.error) {
             if (quotaFromEnvelope(parsed.error)) {
               reject(new DeezerQuotaError(parsed.error.message || 'Quota limit exceeded'))
-            } else if (keepErrors) {
-              resolve(parsed as T)
             } else {
               reject(new Error(parsed.error.message || 'Deezer API error'))
             }
@@ -109,7 +105,7 @@ function rawGetJson<T = any>(url: string, keepErrors = false, timeoutMs = 20000)
 // exponential backoff; throws the last error if all attempts fail.
 export async function fetchDeezerPublicJson<T = any>(
   url: string,
-  opts: { maxRetries?: number; baseDelayMs?: number; label?: string; keepErrors?: boolean; timeoutMs?: number } = {}
+  opts: { maxRetries?: number; baseDelayMs?: number; label?: string } = {}
 ): Promise<T> {
   const maxRetries = opts.maxRetries ?? 4
   const baseDelayMs = opts.baseDelayMs ?? 800
@@ -118,7 +114,7 @@ export async function fetchDeezerPublicJson<T = any>(
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     await awaitPacingSlot()
     try {
-      return await rawGetJson<T>(url, opts.keepErrors, opts.timeoutMs)
+      return await rawGetJson<T>(url)
     } catch (err: any) {
       lastError = err
       if (!isRetryable(err) || attempt === maxRetries) throw err
