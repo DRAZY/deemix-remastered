@@ -101,3 +101,13 @@ test('restoring a backup without a Spotify login leaves the saved one alone, eve
   expect(secure.arl).toBe('backup-arl')
   expect(secure).toMatchObject({ spotifyClientId: 'saved-id', spotifyClientSecret: 'saved-secret', spotifyUsername: 'me' })
 })
+
+// A save that can't reach secure storage (the saved-logins file couldn't be read) must fail the restore, not
+// report success while the login went nowhere safe.
+test('a restore whose login save fails reports an error', async () => {
+  await stores()
+  const { useBackupStore } = await import('../src/stores/backupStore')
+  ;(window as any).electronAPI.storage.saveCredentials = async () => ({ success: false, error: 'Could not read the saved logins (EIO); nothing was changed' })
+  const result = await useBackupStore().applyBackup({ segments: { credentials: { arl: 'backup-arl' } } } as any, { credentials: true } as any)
+  expect(result.credentials).toBe('error')
+})
