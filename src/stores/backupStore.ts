@@ -402,16 +402,13 @@ export const useBackupStore = defineStore('backup', () => {
           // A login is written only when the backup carries it. The current value can read as empty while a saved
           // login exists (a locked keychain), and writing that empty value back deleted the saved login.
           const has = (value: unknown): value is string => typeof value === 'string' && value.length > 0
-          // A save that didn't reach secure storage (the saved-logins file couldn't be read) fails the restore
-          // instead of reporting success.
-          if (has(c.arl) && !(await settingsStore.setArl(c.arl))) throw new Error(i18n.global.t('settings.backup.errors.credentialsRestoreFailed'))
+          if (has(c.arl)) await settingsStore.setArl(c.arl)
           if (has(c.spotifyClientId) && has(c.spotifyClientSecret)) {
-            const saved = await settingsStore.setSpotifyCredentials(
+            await settingsStore.setSpotifyCredentials(
               c.spotifyClientId,
               c.spotifyClientSecret,
               has(c.spotifyUsername) ? c.spotifyUsername : settingsStore.settings.spotifyUsername
             )
-            if (!saved) throw new Error(i18n.global.t('settings.backup.errors.credentialsRestoreFailed'))
           }
           result.credentials = 'ok'
         } catch (e: any) {

@@ -628,8 +628,7 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  // Returns whether the login reached secure storage (false when only the localStorage fallback took it)
-  async function saveSecureArl(arl: string): Promise<boolean> {
+  async function saveSecureArl(arl: string) {
     console.log('[Settings] Saving ARL, length:', arl?.length || 0)
 
     // Try Electron's userData storage first
@@ -637,7 +636,7 @@ export const useSettingsStore = defineStore('settings', () => {
       try {
         const result = await window.electronAPI.storage.saveCredentials({ arl })
         console.log('[Settings] ARL saved to userData, success:', result.success)
-        if (result.success) return true
+        if (result.success) return
       } catch (e) {
         console.error('[Settings] Failed to save ARL to userData:', e)
       }
@@ -648,7 +647,7 @@ export const useSettingsStore = defineStore('settings', () => {
     try {
       if (!arl) {
         localStorage.removeItem(LEGACY_ARL_STORAGE_KEY)
-        return !window.electronAPI?.storage
+        return
       }
 
       if (window.electronAPI?.safeStorage) {
@@ -667,13 +666,10 @@ export const useSettingsStore = defineStore('settings', () => {
       }
     } catch (e) {
       console.error('[Settings] Failed to save ARL to localStorage:', e)
-      return false
     }
-    // In Electron this fallback means secure storage failed; in a plain browser localStorage is the store.
-    return !window.electronAPI?.storage
   }
 
-  async function saveSecureSpotifyCredentials(clientId: string, clientSecret: string, username: string): Promise<boolean> {
+  async function saveSecureSpotifyCredentials(clientId: string, clientSecret: string, username: string) {
     // Try Electron's userData storage first
     if (window.electronAPI?.storage) {
       try {
@@ -684,7 +680,7 @@ export const useSettingsStore = defineStore('settings', () => {
         })
         if (result.success) {
           console.log('[Settings] Spotify credentials saved to userData')
-          return true
+          return
         }
       } catch (e) {
         console.error('[Settings] Failed to save Spotify credentials to userData:', e)
@@ -696,7 +692,7 @@ export const useSettingsStore = defineStore('settings', () => {
     try {
       if (!clientId && !clientSecret) {
         localStorage.removeItem(LEGACY_SPOTIFY_STORAGE_KEY)
-        return !window.electronAPI?.storage
+        return
       }
 
       // The client secret is only ever persisted through safeStorage encryption.
@@ -722,16 +718,14 @@ export const useSettingsStore = defineStore('settings', () => {
       localStorage.setItem(LEGACY_SPOTIFY_STORAGE_KEY, JSON.stringify(data))
     } catch (e) {
       console.error('[Settings] Failed to save Spotify credentials to localStorage:', e)
-      return false
     }
-    return !window.electronAPI?.storage
   }
 
   async function setSpotifyCredentials(clientId: string, clientSecret: string, username: string = '') {
     settings.value.spotifyClientId = clientId
     settings.value.spotifyClientSecret = clientSecret
     settings.value.spotifyUsername = username
-    return saveSecureSpotifyCredentials(clientId, clientSecret, username)
+    await saveSecureSpotifyCredentials(clientId, clientSecret, username)
   }
 
   const isQobuzConnected = computed(() => !!settings.value.qobuzUserId && !!settings.value.qobuzToken)
@@ -914,12 +908,11 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  async function setArl(arl: string): Promise<boolean> {
+  async function setArl(arl: string) {
     console.log('[Settings] setArl called, length:', arl?.length || 0)
     settings.value.arl = arl
-    const saved = await saveSecureArl(arl)
+    await saveSecureArl(arl)
     console.log('[Settings] setArl complete')
-    return saved
   }
 
   function updateSetting<K extends keyof Settings>(key: K, value: Settings[K]) {

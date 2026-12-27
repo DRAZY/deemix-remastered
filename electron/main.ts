@@ -1,5 +1,4 @@
 import { app, BrowserWindow, ipcMain, shell, dialog, Menu, session, safeStorage, clipboard } from 'electron'
-import { readCredentialFileForSave } from './credentialFile'
 import { decodeCredential, type StoredCredential } from './credentialDecode'
 import { join, normalize, resolve } from 'path'
 import { rm, stat, readFile, writeFile, mkdir, rename } from 'fs/promises'
@@ -1180,12 +1179,15 @@ ipcMain.handle('qobuz:openLoginWindow', async () => {
 ipcMain.handle('storage:saveCredentials', async (_, credentials: { arl?: string; spotifyClientId?: string; spotifyClientSecret?: string; spotifyUsername?: string; qobuzUserId?: string; qobuzToken?: string; qobuzAppId?: string; qobuzAppSecret?: string }) => {
   try {
     const credentialsPath = getCredentialsPath()
-    // Load existing credentials first. Only a missing file starts empty; a read error stops the save, so a passing
-    // failure can never write the file back without the other saved logins.
-    const data: any = await readCredentialFileForSave(credentialsPath, {
-      readFile: (f) => readFile(f, 'utf-8'),
-      rename: (from, to) => rename(from, to)
-    })
+    const data: any = {}
+
+    // Load existing credentials first
+    try {
+      const existing = await readFile(credentialsPath, 'utf-8')
+      Object.assign(data, JSON.parse(existing))
+    } catch {
+      // File doesn't exist yet, start fresh
+    }
 
     // Check if encryption is available
     const encryptionAvailable = safeStorage.isEncryptionAvailable()
