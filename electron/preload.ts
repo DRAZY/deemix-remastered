@@ -120,6 +120,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     loadDownloadsState: () => ipcRenderer.invoke('storage:loadDownloadsState'),
     saveDownloadsState: (state: { downloads: unknown[]; downloadHistory: unknown[] }) =>
       ipcRenderer.invoke('storage:saveDownloadsState', state),
+    // Synchronous on purpose: the only save that still finishes while the window is closing (#235)
+    saveDownloadsStateSync: (state: { downloads: unknown[]; downloadHistory: unknown[] }) =>
+      ipcRenderer.sendSync('storage:saveDownloadsStateSync', state),
     saveSettings: (settings: object) => ipcRenderer.invoke('storage:saveSettings', settings),
     loadSettings: () => ipcRenderer.invoke('storage:loadSettings'),
     saveProfiles: (data: object) => ipcRenderer.invoke('storage:saveProfiles', data),
@@ -205,6 +208,7 @@ declare global {
         loadCredentials: () => Promise<CredentialsLoadResult>
         loadDownloadsState: () => Promise<{ downloads: unknown[]; downloadHistory: unknown[] } | null>
         saveDownloadsState: (state: { downloads: unknown[]; downloadHistory: unknown[] }) => Promise<StorageResult>
+        saveDownloadsStateSync: (state: { downloads: unknown[]; downloadHistory: unknown[] }) => StorageResult
         saveSettings: (settings: object) => Promise<StorageResult>
         loadSettings: () => Promise<SettingsLoadResult>
         saveProfiles: (data: object) => Promise<StorageResult>

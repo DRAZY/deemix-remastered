@@ -1153,7 +1153,7 @@ export class Downloader extends EventEmitter {
       // downloads — from either service — de-dup against it. Deezer
       // completions have always done this; Qobuz ones were invisible to the
       // skip check until a manual library rescan. No-op without an ISRC.
-      libraryIndex.add(shim.ISRC, result.path)
+      libraryIndex.add(shim.ISRC, result.path, gotFlac ? 'FLAC' : (qobuzProbe?.tier || 'MP3_OTHER'))
       progress.path = result.path
       this.emit('complete', { ...progress })
     } catch (error: any) {
@@ -1800,7 +1800,7 @@ export class Downloader extends EventEmitter {
 
       // Record this recording in the library index (by ISRC) so future downloads can
       // de-dup against it when the user has that option on. No-op without an ISRC.
-      libraryIndex.add(trackInfo.ISRC, decryptedPath)
+      libraryIndex.add(trackInfo.ISRC, decryptedPath, actualFormat)
 
       progress.path = decryptedPath
       this.emit('complete', { ...progress })

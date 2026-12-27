@@ -1,8 +1,8 @@
 import { app, BrowserWindow, ipcMain, shell, dialog, Menu, session, safeStorage, clipboard } from 'electron'
 import { decodeCredential, type StoredCredential } from './credentialDecode'
 import { join, normalize, resolve } from 'path'
-import { rm, stat, readFile, writeFile, mkdir, rename } from 'fs/promises'
-import { existsSync, rmSync } from 'fs'
+import { rm, stat, readFile, writeFile, mkdir } from 'fs/promises'
+import { existsSync, rmSync, writeFileSync, renameSync } from 'fs'
 import { DeemixServer } from './server'
 import { API_TOKEN_HEADER, isApiUrl } from './apiGuard'
 import { DEEZER_LOGIN_PARTITION, QOBUZ_LOGIN_PARTITION, isDeezerCookieDomain, oldLoginPartitionDirs } from './loginPartitions'
@@ -1252,6 +1252,9 @@ ipcMain.handle('storage:loadDownloadsState', async () => {
   return null
 })
 
+// Saves made as the window closed, so far. A save that started before one must not land after it (#235).
+let closeSaves = 0
+
 ipcMain.handle('storage:saveDownloadsState', async (_, state: { downloads: unknown[]; downloadHistory: unknown[] }) => {
   try {
     if (!state || typeof state !== 'object') return { success: false }
@@ -1263,12 +1266,34 @@ ipcMain.handle('storage:saveDownloadsState', async (_, state: { downloads: unkno
     // only copy of the user's queue and history.
     const target = getDownloadsStatePath()
     const tmp = `${target}.tmp`
+    const before = closeSaves
     await writeFile(tmp, payload, 'utf-8')
-    await rename(tmp, target)
+    // The window closed while this was being written and saved something newer: leave that in place.
+    // renameSync, so nothing can run between this check and the rename.
+    if (before !== closeSaves) return { success: true }
+    renameSync(tmp, target)
     return { success: true }
   } catch (e: any) {
     console.error('[Main] Failed to save downloads state:', e.message)
     return { success: false }
+  }
+})
+
+// The page's last save, sent as its window closes (#235). The save above runs 0.8 s after a change and is
+// asynchronous, so a change made just before closing, and "Clear queue on close", never reached the file.
+// The page waits for this reply (sendSync), so the reply is always set.
+ipcMain.on('storage:saveDownloadsStateSync', (event, state: { downloads: unknown[]; downloadHistory: unknown[] }) => {
+  try {
+    if (!state || !Array.isArray(state.downloads) || !Array.isArray(state.downloadHistory)) throw new Error('not a queue and a history')
+    const target = getDownloadsStatePath()
+    const tmp = `${target}.close.tmp` // its own name: the save above may have the other one open and half written
+    writeFileSync(tmp, JSON.stringify({ downloads: state.downloads, downloadHistory: state.downloadHistory }), 'utf-8')
+    renameSync(tmp, target)
+    closeSaves++
+    event.returnValue = { success: true }
+  } catch (e: any) {
+    console.error('[Main] Failed to save downloads state on close:', e.message)
+    event.returnValue = { success: false }
   }
 })
 

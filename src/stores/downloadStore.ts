@@ -1676,10 +1676,21 @@ export const useDownloadStore = defineStore('downloads', () => {
     cancelDownload(id)
   }
 
+  // Rows taken out of the queue by Retry whose replacement is not in it yet. The save made as the window closes
+  // writes them too: closing while a retry loads its track list must not lose the row (#235). A row stops being
+  // one as soon as its replacement is in the queue (saveDownloads) or the queue is cleared (clearAll), so that
+  // removing the replacement, or clearing, never brings the failed row back.
+  const retrying = new Set<DownloadItem>()
+
   async function retryDownload(id: string) {
     const item = downloads.value.find(d => d.id === id)
     if (!item || item.status !== 'error') return
+    retrying.add(item)
+    try { await retryRow(item) } finally { retrying.delete(item) }
+  }
 
+  async function retryRow(item: DownloadItem) {
+    const id = item.id
     const toastStore = useToastStore()
 
     // Remove the failed item first
@@ -1848,6 +1859,7 @@ export const useDownloadStore = defineStore('downloads', () => {
 
   function clearAll() {
     downloads.value = []
+    retrying.clear() // a retry still loading must not bring its row back into a queue the user cleared
     pollingGroups.clear()
     stopUnifiedPolling()
     // Clear all lookup Maps
@@ -1925,6 +1937,8 @@ export const useDownloadStore = defineStore('downloads', () => {
   }
 
   function saveDownloads() {
+    // Runs after every change to the queue: a row out for a retry is replaced once its kind and title are back in
+    for (const r of retrying) if (downloads.value.some(d => d.type === r.type && d.title === r.title)) retrying.delete(r)
     if (saveDebounceTimer) {
       clearTimeout(saveDebounceTimer)
     }
@@ -1953,8 +1967,13 @@ export const useDownloadStore = defineStore('downloads', () => {
     if (idleCallbackId) {
       cancelIdleCallback(idleCallbackId)
     }
+    // The window is closing, so the 0.8 s timer in persistStateToDisk would never fire: write the file now, and
+    // wait for it (#235). Before localStorage, so a full localStorage can't stop it.
+    window.electronAPI?.storage?.saveDownloadsStateSync?.({
+      downloads: JSON.parse(JSON.stringify([...retrying, ...downloads.value])),
+      downloadHistory: JSON.parse(JSON.stringify(downloadHistory.value))
+    })
     localStorage.setItem('downloads', JSON.stringify(downloads.value))
-    persistStateToDisk()
   }
 
   /**
