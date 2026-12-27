@@ -195,6 +195,8 @@ const failedFiles = computed(() => matchedFiles.value.filter(f => results[f.path
 // failed" takes the rows that failed in the last run's way; a row that failed another way keeps its own retry.
 const attemptKey = (r?: FileResult) => JSON.stringify([r?.preview ?? dryRun.value, r?.fields ? Object.keys(r.fields).sort() : null])
 const lastAttempt = ref<string | null>(null)
+// Every retry button says whether it previews or applies, and its tooltip names the fields it will send.
+const retryFields = (r?: FileResult) => Object.keys(r?.fields || {}).map(k => t('settings.tags.' + k)).join(', ')
 const retryableFailed = computed(() => anyFieldSelected.value ? failedFiles.value.filter(f => attemptKey(results[f.path]) === lastAttempt.value) : [])
 async function retryFailed() {
   const same = retryableFailed.value
@@ -295,9 +297,10 @@ function resultClass(status?: string) {
         <button
           v-if="!isRunning && retryableFailed.length"
           class="btn btn-ghost font-mono text-[10.5px] tracking-[0.1em] uppercase text-red-400"
+          :title="retryFields(results[retryableFailed[0].path])"
           @click="retryFailed"
         >
-          {{ t('retag.retryFailed', { count: retryableFailed.length }) }}<template v-if="results[retryableFailed[0].path]?.preview"> · {{ t('retag.previewed') }}</template>
+          {{ t('retag.retryFailed', { count: retryableFailed.length }) }} · {{ results[retryableFailed[0].path]?.preview ? t('retag.previewed') : t('settings.apply') }}
         </button>
         <div v-if="isRunning" class="font-mono text-[11px] tracking-[0.08em] text-foreground-muted ml-2">
           {{ progress.current }} / {{ progress.total }}
@@ -395,9 +398,10 @@ function resultClass(status?: string) {
             <button
               v-if="results[f.path].status === 'failed' && !isRunning && anyFieldSelected"
               class="font-mono text-[10px] tracking-[0.08em] uppercase text-primary-400 hover:underline"
+              :title="retryFields(results[f.path])"
               @click="retryOne(f)"
             >
-              {{ t('retag.retry') }}<template v-if="results[f.path].preview"> · {{ t('retag.previewed') }}</template>
+              {{ t('retag.retry') }} · {{ results[f.path].preview ? t('retag.previewed') : t('settings.apply') }}
             </button>
             <!-- Cross-catalog disclosure (#108): tags sourced from Qobuz's catalog
                  because Deezer had no match for this ISRC -->
