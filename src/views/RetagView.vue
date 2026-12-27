@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToastStore } from '../stores/toastStore'
-import { retagSession, fieldKeys, type ScannedFile, type FileResult } from '../utils/retagSession'
+import { retagSession, fieldKeys, DEFAULT_FIELDS, type ScannedFile, type FileResult } from '../utils/retagSession'
 
 const { t } = useI18n()
 const toastStore = useToastStore()
@@ -50,6 +50,9 @@ async function pickFolder() {
     isRunning.value = false
     replaceExisting.value = false
     overwriteShown.value = false
+    // A new folder starts from the default fields: a field ticked for another folder (perhaps on an earlier visit,
+    // now the session is kept) must not quietly rewrite this one's tags.
+    if (picked !== folder.value) Object.assign(fields, DEFAULT_FIELDS)
     folder.value = picked
     files.value = []
     Object.keys(results).forEach(k => delete results[k])

@@ -43,3 +43,14 @@ test('leaving Retag mid-run keeps the run going; coming back shows it, and a sec
   expect(files.every(f => again.results[f.path]?.status === 'updated')).toBe(true)
   expect(toasts.length).toBe(1)                 // the completion notice still comes
 }, 20_000)
+
+test('picking another folder starts from the default fields, so a field ticked earlier does not carry over', async () => {
+  const component = await loadView('RetagView')
+  const page = setupOf(component)
+  page.fields.title = true
+  ;(globalThis as any).window.electronAPI = { selectFolder: async () => '/other' }
+  await page.pickFolder()
+  expect(page.folder.value).toBe('/other')
+  expect(page.fields.title).toBe(false)
+  expect(page.fields.albumLabel).toBe(true)
+})

@@ -32,7 +32,7 @@ export const fieldKeys = [
   'trackNumber', 'trackTotal', 'discNumber', 'explicitLyrics', 'albumArtist', 'album', 'artist', 'title'
 ] as const
 export type FieldKey = typeof fieldKeys[number]
-const DEFAULT_FIELDS: Record<FieldKey, boolean> = {
+export const DEFAULT_FIELDS: Record<FieldKey, boolean> = {
   albumBarcode: true, albumLabel: true, copyright: true, releaseType: true, replayGain: false, genre: false, isrc: false, year: false, date: false,
   bpm: false, trackLength: false, trackNumber: false, trackTotal: false, discNumber: false,
   explicitLyrics: false, albumArtist: false, album: false, artist: false, title: false
