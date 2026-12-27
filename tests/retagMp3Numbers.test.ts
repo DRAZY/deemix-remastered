@@ -89,3 +89,16 @@ test('a disc total is kept only when the new disc still fits inside it', async (
   applyMergeFromMeta(beyond, meta({ discNumber: '3' }), { discNumber: true } as any, false)
   expect((NodeID3.read(beyond) as any).partOfSet).toBe('3') // never "3/2"
 })
+
+test('a number above its total is never written: the contradicting total is left out', async () => {
+  const { applyMergeFromMeta } = await import('../electron/services/retagger')
+  // Refresh with an alternate single: position 7 from the requested album, total 1 from the single
+  const sub = mp3({ trackNumber: '1/1' })
+  const res = applyMergeFromMeta(sub, meta({ trackNumber: '7', trackTotal: '1' }), { trackNumber: true, trackTotal: true } as any, false)
+  expect((NodeID3.read(sub) as any).trackNumber).toBe('7')
+  expect(res.changes.map((c: any) => c.field)).toEqual(['trackNumber'])
+  // An old total the new number exceeds is dropped too
+  const old = mp3({ trackNumber: '2/5' })
+  applyMergeFromMeta(old, meta({ trackNumber: '9' }), { trackNumber: true } as any, false)
+  expect((NodeID3.read(old) as any).trackNumber).toBe('9')
+})

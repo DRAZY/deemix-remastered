@@ -448,9 +448,13 @@ function applyMp3(filePath: string, plan: PlannedField[], dryRun: boolean): { ch
   const plainTrck = String(existing.trackNumber ?? '').split('/').length <= 2
   // A total with no track number to go with it would be written as "/12"; leave the frame alone instead.
   if (plainTrck && (newNum !== undefined || (newTotal !== undefined && num))) {
+    // A number above its total ("7/1") is impossible. A new total that the number exceeds is not applied, and an
+    // old total the new number exceeds is dropped, so the frame never contradicts itself.
+    const fits = (n: string, t: string) => !(Number(n) > 0 && Number(t) > 0 && Number(n) > Number(t))
+    const applyTotal = newTotal !== undefined && !!num && fits(num, newTotal)
+    const total = applyTotal ? newTotal! : (oldTotal && fits(num, oldTotal) ? oldTotal : '')
     if (newNum !== undefined) record('trackNumber', oldNum || null, newNum)
-    if (newTotal !== undefined && num) record('trackTotal', oldTotal || null, newTotal)
-    const total = (num ? newTotal : undefined) ?? oldTotal
+    if (applyTotal) record('trackTotal', oldTotal || null, newTotal!)
     if (num !== oldNum || total !== oldTotal) tags.trackNumber = total ? `${num}/${total}` : num
   }
   const newDisc = planned('discNumber')
