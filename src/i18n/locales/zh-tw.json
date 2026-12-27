@@ -1116,7 +1116,13 @@
     "refreshTagsHint": "從此確切版本重寫已下載檔案的標籤 — 不重新下載，音訊不受影響",
     "upToDate": "已是最新 — 標籤與 Deezer 相符。",
     "alreadyCorrect": "已正確",
-    "notOnDeezer": "Deezer 上無法取得"
+    "notOnDeezer": "Deezer 上無法取得",
+    "replaceExisting": "取代現有的專輯資訊",
+    "replaceExistingWarning": "會覆寫檔案中已有的專輯、曲目編號、條碼和其他發行標籤。如果目錄比對到另一個版本或單曲，你原有的值將遺失。",
+    "keptExisting": "保留原有",
+    "notFilledAlbum": "未填入（專輯標籤不相符）",
+    "notFilledBarcode": "未填入（條碼不相符）",
+    "notFilledNumber": "未填入（編號會超過總數）"
   },
   "genres": {
     "title": "曲風",

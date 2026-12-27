@@ -1116,7 +1116,13 @@
     "refreshTagsHint": "Ghi lại thẻ trên các tập tin đã tải từ đúng bản phát hành này — không tải lại, không đụng đến âm thanh",
     "upToDate": "Đã cập nhật — thẻ khớp với Deezer.",
     "alreadyCorrect": "Đã chính xác",
-    "notOnDeezer": "Không có trên Deezer"
+    "notOnDeezer": "Không có trên Deezer",
+    "replaceExisting": "Thay thế thông tin album hiện có",
+    "replaceExistingWarning": "Ghi đè album, số bài, mã vạch và các thẻ phát hành khác đã có trong tệp của bạn. Nếu danh mục khớp với một phiên bản khác hoặc một đĩa đơn, giá trị của bạn sẽ mất.",
+    "keptExisting": "Giữ giá trị hiện có",
+    "notFilledAlbum": "Không điền (thẻ album không khớp)",
+    "notFilledBarcode": "Không điền (mã vạch không khớp)",
+    "notFilledNumber": "Không điền (số sẽ vượt quá tổng)"
   },
   "genres": {
     "title": "Thể loại",

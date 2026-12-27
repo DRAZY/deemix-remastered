@@ -1134,7 +1134,13 @@
     "refreshTagsHint": "Prepiši oznake na već preuzetim datotekama iz ovog točnog izdanja — bez ponovnog preuzimanja, zvuk ostaje nepromijenjen",
     "upToDate": "Već ažurno — oznake se podudaraju s Deezerom.",
     "alreadyCorrect": "Već ispravno",
-    "notOnDeezer": "Nije dostupno na Deezeru"
+    "notOnDeezer": "Nije dostupno na Deezeru",
+    "replaceExisting": "Zamijeni postojeće podatke o albumu",
+    "replaceExistingWarning": "Prepisuje album, brojeve pjesama, barkod i druge oznake izdanja koje su već u vašim datotekama. Ako katalog pogodi drugo izdanje ili singl, vaše se vrijednosti gube.",
+    "keptExisting": "Zadržano postojeće",
+    "notFilledAlbum": "Nije popunjeno (oznaka albuma se ne podudara)",
+    "notFilledBarcode": "Nije popunjeno (barkod se ne podudara)",
+    "notFilledNumber": "Nije popunjeno (broj bi bio veći od ukupnog)"
   },
   "titleBar": {
     "qobuzLinkedTip": "Qobuz povezan",

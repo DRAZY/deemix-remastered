@@ -13,7 +13,7 @@ import { spotifyConverter } from './services/spotifyConverter'
 import { qobuzAuth, QOBUZ_FORMAT } from './services/qobuzAuth'
 import { playlistSync } from './services/playlistSync'
 import { artistSync, type FirstSyncMode, type ArtistSyncFilters } from './services/artistSync'
-import { scanFolder, retagFile, retagFileInFolder, type RetagFields } from './services/retagger'
+import { scanFolder, retagFile, retagFileInFolder, parseReplaceExisting, type RetagFields } from './services/retagger'
 import { libraryIndex } from './services/libraryIndex'
 import { buildAlbumContext } from './services/albumContext'
 import { fetchDeezerPublicJson, fetchDeezerPublicPaginated } from './services/deezerPublicApi'
@@ -3346,16 +3346,23 @@ export class DeemixServer extends EventEmitter {
   private async handleRetagFile(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.method !== 'POST') { res.writeHead(405); res.end('Method Not Allowed'); return }
     try {
-      const { path: filePath, folder, fields, dryRun } = await this.parseBody(req)
+      const body = await this.parseBody(req)
+      const { path: filePath, folder, fields, dryRun } = body
       if (!filePath || typeof filePath !== 'string') {
         this.sendJSON(res, { error: 'path is required' }, 400)
+        return
+      }
+      // Fill-only unless the request says, with a real boolean, to replace existing album details (#223).
+      const consent = parseReplaceExisting(body)
+      if (!consent.ok) {
+        this.sendJSON(res, { error: consent.error }, 400)
         return
       }
       // Album-aware when a folder is supplied (resolves the whole folder against
       // its one authoritative Deezer album); per-file ISRC lookup otherwise.
       const result = folder && typeof folder === 'string'
-        ? await retagFileInFolder(filePath, folder, (fields || {}) as RetagFields, dryRun === true)
-        : await retagFile(filePath, (fields || {}) as RetagFields, dryRun === true)
+        ? await retagFileInFolder(filePath, folder, (fields || {}) as RetagFields, dryRun === true, consent)
+        : await retagFile(filePath, (fields || {}) as RetagFields, dryRun === true, consent)
       this.sendJSON(res, result)
     } catch (error: any) {
       this.sendJSON(res, { error: sanitizeErrorMessage(error) }, 500)

@@ -2,6 +2,7 @@
 import { ref, computed, reactive, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToastStore } from '../stores/toastStore'
+import { createRetagRuns } from '../utils/retagRuns'
 
 const { t } = useI18n()
 const toastStore = useToastStore()
@@ -12,6 +13,10 @@ const isScanning = ref(false)
 const isRunning = ref(false)
 const dryRun = ref(false)
 const cancelRequested = ref(false)
+// Off by default and after every run: by default a retag only fills tags a file lacks (#223).
+const replaceExisting = ref(false)
+const overwriteShown = ref(false) // the results on screen came from a run that replaced existing details
+const runs = createRetagRuns()
 
 interface ScannedFile {
   path: string
@@ -26,6 +31,8 @@ interface FileResult {
   changes: TagChange[]
   unavailable?: string[]
   unchanged?: string[]
+  kept?: string[]  // release tags left alone because the file already had a different value
+  withheld?: Array<{ field: string; why: 'album' | 'barcode' | 'number' }>  // empty release tags not filled, and why
   reason?: string
   error?: string
   source?: 'deezer' | 'qobuz'  // which catalog sourced the tags (#108) — disclosed as a chip
@@ -84,6 +91,10 @@ async function pickFolder() {
   if (!window.electronAPI?.selectFolder) return
   const picked = await window.electronAPI.selectFolder(folder.value || undefined)
   if (picked) {
+    runs.invalidate()
+    isRunning.value = false
+    replaceExisting.value = false
+    overwriteShown.value = false
     folder.value = picked
     files.value = []
     Object.keys(results).forEach(k => delete results[k])
@@ -93,6 +104,11 @@ async function pickFolder() {
 
 async function scan() {
   if (!folder.value) return
+  const scanned = folder.value
+  runs.invalidate()
+  isRunning.value = false
+  replaceExisting.value = false
+  overwriteShown.value = false
   isScanning.value = true
   files.value = []
   Object.keys(results).forEach(k => delete results[k])
@@ -103,6 +119,7 @@ async function scan() {
       body: JSON.stringify({ folder: folder.value })
     })
     const data = await res.json()
+    if (folder.value !== scanned) return // another folder was picked meanwhile
     if (data.error) { toastStore.error(data.error); return }
     files.value = data.files || []
     // Default to all matched files selected — one click still retags everything.
@@ -124,49 +141,40 @@ function buildSelectedFields(): Record<string, boolean> {
   return selectedFields
 }
 
-// Retag one file, writing its result. Shared by the full run, "retry failed",
-// and per-file retry — so a transient Deezer timeout on one track doesn't force
-// a re-run of the whole list.
-async function retagOne(path: string, preview: boolean, selectedFields: Record<string, boolean>) {
-  results[path] = { status: 'pending', changes: [] }
-  try {
-    const res = await fetch(apiUrl('/api/retag/file'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path, folder: folder.value, fields: selectedFields, dryRun: preview })
-    })
-    const data = await res.json()
-    results[path] = data.error
-      ? { status: 'failed', changes: [], error: data.error }
-      : { status: data.status, changes: data.changes || [], unavailable: data.unavailable || [], unchanged: data.unchanged || [], reason: data.reason, error: data.error }
-  } catch (e: any) {
-    results[path] = { status: 'failed', changes: [], error: e?.message || t('common.requestFailed') }
-  }
-}
-
-// Sequentially retag a set of files (does NOT clear existing results, so a retry
-// leaves the already-succeeded rows alone). The full run clears first; retries don't.
+// Retag a set of files, one at a time (does NOT clear existing results, so a retry leaves the already-succeeded
+// rows alone). Shared by the full run, "retry failed" and per-file retry. Only one run is out at a time; it takes
+// its folder, fields and mode when it starts, which also unticks "replace existing", and once a folder pick or
+// rescan supersedes it nothing more is sent for it or shown from it.
 async function runTargets(targets: ScannedFile[], preview: boolean) {
   if (targets.length === 0 || !anyFieldSelected.value) return
+  const run = runs.start(folder.value, buildSelectedFields(), replaceExisting, preview)
+  if (!run) return
+  if (run.modeChanged) Object.keys(results).forEach(k => delete results[k]) // never mix results from the two modes
+  overwriteShown.value = run.replaceExisting
   dryRun.value = preview
   isRunning.value = true
   cancelRequested.value = false
   progress.current = 0
   progress.total = targets.length
-  const selectedFields = buildSelectedFields()
-
-  for (const f of targets) {
-    if (cancelRequested.value) break
-    await retagOne(f.path, preview, selectedFields)
-    progress.current++
-    // Politeness: small gap between public-API calls to avoid hammering Deezer.
-    await new Promise(r => setTimeout(r, 250))
-  }
-
-  isRunning.value = false
-  if (!cancelRequested.value && !preview) {
-    toastStore.success(t('retag.summary', summary.value))
-  }
+  const post = async (body: object) => (await fetch(apiUrl('/api/retag/file'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })).json()
+  await runs.drive(run, targets.map(f => f.path), post, {
+    pending: (path) => { results[path] = { status: 'pending', changes: [] } },
+    result: (path, data) => {
+      results[path] = data.error
+        ? { status: 'failed', changes: [], error: data.error }
+        : { status: data.status, changes: data.changes || [], unavailable: data.unavailable || [], unchanged: data.unchanged || [], kept: data.kept || [], withheld: data.withheld || [], reason: data.reason, source: data.source }
+      progress.current++
+    },
+    failed: (path, message) => { results[path] = { status: 'failed', changes: [], error: message || t('common.requestFailed') }; progress.current++ },
+    done: () => {
+      isRunning.value = false
+      if (!cancelRequested.value && !preview) toastStore.success(t('retag.summary', summary.value))
+    }
+  }, () => cancelRequested.value)
 }
 
 async function run(preview: boolean) {
@@ -183,10 +191,10 @@ async function retryFailed() {
   await runTargets([...failedFiles.value], dryRun.value)
 }
 
-// Re-run a single file without disturbing the rest (no full progress bar).
+// Re-run a single file without disturbing the rest.
 async function retryOne(f: ScannedFile) {
-  if (isRunning.value || results[f.path]?.status === 'pending' || !anyFieldSelected.value) return
-  await retagOne(f.path, dryRun.value, buildSelectedFields())
+  if (isRunning.value) return
+  await runTargets([f], dryRun.value)
 }
 
 function cancel() { cancelRequested.value = true }
@@ -248,6 +256,11 @@ function resultClass(status?: string) {
             <span>{{ t('settings.tags.' + key) }}</span>
           </label>
         </div>
+        <label class="flex items-center gap-2 text-sm cursor-pointer select-none">
+          <input type="checkbox" v-model="replaceExisting" :disabled="isRunning" class="accent-primary-500" />
+          <span>{{ t('retag.replaceExisting') }}</span>
+        </label>
+        <p v-if="replaceExisting" class="font-mono text-[10px] tracking-[0.04em] text-amber-400/80">{{ t('retag.replaceExistingWarning') }}</p>
       </div>
 
       <!-- Actions -->
@@ -290,6 +303,7 @@ function resultClass(status?: string) {
       <!-- Summary -->
       <div v-if="Object.keys(results).length" class="font-mono text-[11px] tracking-[0.04em]">
         <span class="text-green-400">{{ summary.updated }} {{ dryRun ? t('retag.previewWouldChange') : t('retag.resultUpdated') }}</span>
+        <span v-if="overwriteShown" class="text-amber-400/80">{{ t('retag.replaceExisting') }}</span>
         · <span class="text-foreground-muted">{{ summary.skipped }} {{ t('retag.resultSkipped') }}</span>
         · <span class="text-red-400">{{ summary.failed }} {{ t('retag.resultFailed') }}</span>
       </div>
@@ -355,6 +369,15 @@ function resultClass(status?: string) {
             >
               {{ t('retag.notOnDeezer') }}: {{ (results[f.path]?.unavailable || []).map(k => t('settings.tags.' + k)).join(', ') }}
             </p>
+            <!-- Fill-only (#223): release tags the file already had, and empty ones that were not filled, with why -->
+            <p v-if="results[f.path]?.kept?.length" class="text-xs text-foreground-muted mt-1">
+              {{ t('retag.keptExisting') }}: {{ (results[f.path]?.kept || []).map(k => t('settings.tags.' + k)).join(', ') }}
+            </p>
+            <template v-for="[why, label] in ([['album', 'retag.notFilledAlbum'], ['barcode', 'retag.notFilledBarcode'], ['number', 'retag.notFilledNumber']] as const)" :key="why">
+              <p v-if="results[f.path]?.withheld?.some(w => w.why === why)" class="text-xs text-amber-400/80 mt-1">
+                {{ t(label) }}: {{ (results[f.path]?.withheld || []).filter(w => w.why === why).map(w => t('settings.tags.' + w.field)).join(', ') }}
+              </p>
+            </template>
           </div>
           <div v-if="results[f.path]" class="flex items-center gap-2 flex-shrink-0">
             <button

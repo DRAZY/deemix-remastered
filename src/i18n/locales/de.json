@@ -1134,7 +1134,13 @@
     "refreshTagsHint": "Schreibt die Tags bereits heruntergeladener Dateien dieser genauen Veröffentlichung neu — kein erneuter Download, Audio bleibt unverändert",
     "upToDate": "Bereits aktuell — Tags stimmen mit Deezer überein.",
     "alreadyCorrect": "Bereits korrekt",
-    "notOnDeezer": "Nicht auf Deezer verfügbar"
+    "notOnDeezer": "Nicht auf Deezer verfügbar",
+    "replaceExisting": "Vorhandene Albumdetails ersetzen",
+    "replaceExistingWarning": "Überschreibt Album, Titelnummern, Barcode und andere Veröffentlichungs-Tags, die bereits in deinen Dateien stehen. Trifft der Katalog eine andere Edition oder eine Single, gehen deine Werte verloren.",
+    "keptExisting": "Vorhandenes behalten",
+    "notFilledAlbum": "Nicht ergänzt (Album-Tag stimmt nicht überein)",
+    "notFilledBarcode": "Nicht ergänzt (Barcode stimmt nicht überein)",
+    "notFilledNumber": "Nicht ergänzt (Nummer wäre größer als die Gesamtzahl)"
   },
   "titleBar": {
     "qobuzLinkedTip": "Qobuz verbunden",

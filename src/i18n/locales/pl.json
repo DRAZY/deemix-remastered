@@ -1134,7 +1134,13 @@
     "refreshTagsHint": "Zapisuje ponownie tagi w już pobranych plikach z tego dokładnego wydania — bez ponownego pobierania, dźwięk pozostaje nietknięty",
     "upToDate": "Już aktualne — tagi zgadzają się z Deezer.",
     "alreadyCorrect": "Już poprawne",
-    "notOnDeezer": "Niedostępne w Deezer"
+    "notOnDeezer": "Niedostępne w Deezer",
+    "replaceExisting": "Zastąp istniejące dane albumu",
+    "replaceExistingWarning": "Nadpisuje album, numery utworów, kod kreskowy i inne tagi wydania, które są już w twoich plikach. Jeśli katalog dopasuje inną edycję lub singiel, twoje wartości przepadną.",
+    "keptExisting": "Zachowano istniejące",
+    "notFilledAlbum": "Nie uzupełniono (tag albumu się nie zgadza)",
+    "notFilledBarcode": "Nie uzupełniono (kod kreskowy się nie zgadza)",
+    "notFilledNumber": "Nie uzupełniono (numer przekroczyłby łączną liczbę)"
   },
   "titleBar": {
     "qobuzLinkedTip": "Qobuz połączony",

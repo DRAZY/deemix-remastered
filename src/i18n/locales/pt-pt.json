@@ -1134,7 +1134,13 @@
     "refreshTagsHint": "Reescreve as tags de ficheiros já transferidos a partir deste lançamento exato — sem nova transferência, o áudio não é alterado",
     "upToDate": "Já está atualizado — as tags correspondem ao Deezer.",
     "alreadyCorrect": "Já está correto",
-    "notOnDeezer": "Não disponível no Deezer"
+    "notOnDeezer": "Não disponível no Deezer",
+    "replaceExisting": "Substituir os detalhes de álbum existentes",
+    "replaceExistingWarning": "Substitui o álbum, os números de faixa, o código de barras e outras etiquetas de lançamento que já estão nos seus ficheiros. Se o catálogo corresponder a outra edição ou a um single, os seus valores perdem-se.",
+    "keptExisting": "Existente mantido",
+    "notFilledAlbum": "Não preenchido (a etiqueta de álbum não corresponde)",
+    "notFilledBarcode": "Não preenchido (o código de barras não corresponde)",
+    "notFilledNumber": "Não preenchido (o número excederia o total)"
   },
   "titleBar": {
     "qobuzLinkedTip": "Qobuz ligado",

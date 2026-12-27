@@ -54,7 +54,13 @@
     "upToDate": "Already up to date — tags match Deezer.",
     "alreadyCorrect": "Already correct",
     "notOnDeezer": "Not available on Deezer",
-    "viaQobuzTip": "Tags sourced from Qobuz — Deezer had no match for this ISRC"
+    "viaQobuzTip": "Tags sourced from Qobuz — Deezer had no match for this ISRC",
+    "replaceExisting": "Replace existing album details",
+    "replaceExistingWarning": "Overwrites the album, track numbers, barcode and other release tags already in your files. If the catalog matches a different edition or a single, your values are lost.",
+    "keptExisting": "Kept existing",
+    "notFilledAlbum": "Not filled (album tag doesn't match)",
+    "notFilledBarcode": "Not filled (barcode doesn't match)",
+    "notFilledNumber": "Not filled (number would exceed the total)"
   },
   "sidebar": {
     "appName": "Deemix Remastered",

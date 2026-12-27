@@ -107,6 +107,10 @@ export interface RetagResult {
   unavailable?: string[]
   // Selected fields that already matched Deezer (shown as "✓ already correct").
   unchanged?: string[]
+  // Fill-only mode: release tags left alone because the file already had a different value, and release tags
+  // the file lacks that were not filled, each with why (the album tag, a barcode, or an impossible number).
+  kept?: string[]
+  withheld?: Array<{ field: string; why: 'album' | 'barcode' | 'number' }>
   reason?: string
   error?: string
   // A stable code when the write was refused (the file was left untouched); `error` says why in words.
@@ -859,9 +863,146 @@ export function tryHoldFile(p: string): (() => void) | null {
 /** For tests and the read-only survey: the layout proofs and the read-back checks, callable on their own. */
 export const safeWriteInternals = { inspectMp3, inspectFlac, mpegFrameAt, mpegAudioAt, endsInMpegFrame, flacFrameAt, hidesFlacAudio, verifyMp3Head, verifyFlacHead, readWithId, assertSameWritableFile, replaceFileSafely, synchsafe }
 
+// --- Fill-only retag (#223) ---------------------------------------------------
+// Retag's default. The album it resolves can be the wrong one (a single, another edition), so by default it never
+// replaces a release tag the file already has: a different existing value is kept and reported. A release tag the
+// file lacks is filled only when the file's own ALBUM tag names the resolved album and nothing on the file says
+// otherwise; when it is not filled, the result says why.
+const RELEASE_FIELDS = new Set(['album', 'albumArtist', 'trackNumber', 'trackTotal', 'discNumber', 'albumBarcode',
+  'albumLabel', 'year', 'date', 'releaseType', 'copyright', 'genre'])
+type WhyNot = 'album' | 'barcode' | 'number'
+const blank = (v: any) => v === null || v === undefined || String(v).trim() === ''
+const present = (vals: any[]): string[] => vals.filter(v => !blank(v)).map(v => String(v))
+const isInt = (s: string) => /^\d+$/.test(s.trim())
+const above = (n: string, totals: string[]) => isInt(n) && totals.some(t => isInt(t) && parseInt(n, 10) > parseInt(t, 10))
+const sameBarcode = (a: string, b: string) => {
+  const x = a.trim(), y = b.trim()
+  return isInt(x) && isInt(y) ? x.replace(/^0+/, '') === y.replace(/^0+/, '') : x === y
+}
+function sameValue(field: string, cur: string, value: string): boolean {
+  if (field === 'trackNumber' || field === 'trackTotal' || field === 'discNumber') {
+    const a = field === 'trackTotal' ? cur.trim() : cur.split('/')[0].trim()
+    return isInt(a) && isInt(value) ? parseInt(a, 10) === parseInt(value, 10) : a === value
+  }
+  return field === 'isrc' ? cur.trim().toUpperCase() === value.trim().toUpperCase() : cur === value
+}
+
+/** What the file already says, read once by its format's reader. */
+interface Existing {
+  of: (field: string, value: string) => string[] // every non-blank value the file holds for a field, other names included
+  albums: string[]    // every ALBUM value; `null` entries stand for values that cannot be read apart
+  barcodes: string[]
+  nums: string[]      // every track number the file states
+  tots: string[]      // every track total
+  discTots: string[]  // every disc total
+  loneTotal: boolean  // the format cannot store a total without a number (MP3 TRCK)
+}
+interface FillRule { album: string; upc: string }
+interface Applied { changes: TagChange[]; unchanged: string[]; kept: string[]; withheld: Array<{ field: string; why: WhyNot }> }
+
+/** Why the file's empty release tags may not be filled from this album, or null when they may. */
+function whyNotFill(ex: Existing, rule: FillRule): WhyNot | null {
+  const want = norm(rule.album.normalize('NFC'))
+  if (blank(rule.album) || ex.albums.length === 0 || !ex.albums.every(a => norm(a.normalize('NFC')) === want)) return 'album'
+  // A barcode on the file names its release. It must be this one; a catalog entry with no barcode cannot say so.
+  if (ex.barcodes.length > 0 && (blank(rule.upc) || ex.barcodes.some(b => !sameBarcode(b, rule.upc)))) return 'barcode'
+  return null
+}
+
+function keepExisting(plan: PlannedField[], ex: Existing, rule: FillRule, kept: string[], unchanged: string[], withheld: Array<{ field: string; why: WhyNot }>): PlannedField[] {
+  const why = whyNotFill(ex, rule)
+  let out = plan.filter(({ field, value }) => {
+    if (!RELEASE_FIELDS.has(field) && field !== 'isrc') return true
+    const cur = ex.of(field, value)
+    if (cur.length === 0) {
+      if (!why || field === 'isrc') return true // nothing there and the file names this album: the writer fills it
+      withheld.push({ field, why })
+      return false
+    }
+    if (cur.every(v => sameValue(field, v, value))) unchanged.push(field)
+    else kept.push(field)
+    return false
+  })
+  // No impossible numbers: a fill may not leave any track or disc number above its total.
+  const fill = (f: string) => out.find(e => e.field === f)?.value
+  const drop = (f: string) => { out = out.filter(e => e.field !== f); withheld.push({ field: f, why: 'number' }) }
+  const n = fill('trackNumber'), t = fill('trackTotal'), d = fill('discNumber')
+  if ((n !== undefined ? [n] : ex.nums).some(x => above(x, t !== undefined ? [t] : ex.tots))) {
+    if (n !== undefined) drop('trackNumber')
+    if (t !== undefined) drop('trackTotal')
+  }
+  if (ex.loneTotal && fill('trackTotal') !== undefined && blank(fill('trackNumber') ?? ex.nums[0])) drop('trackTotal')
+  if (d !== undefined && above(d, ex.discTots)) drop('discNumber')
+  return out
+}
+/** Year and date are read together: a year that an existing date contradicts is not a fill, and the reverse. */
+function yearDate(field: string, value: string, year: string[], date: string[]): string[] {
+  if (field === 'year') return year.length ? year : date.map(d => d.slice(0, 4))
+  return date.length ? date : year.filter(y => !value.startsWith(y))
+}
+function existingMp3(existing: any, udt: Array<{ description: string; value: string }>, albumFrames: number): Existing {
+  const txxx = (...names: string[]) => udt.filter(e => names.includes(String(e.description).toUpperCase())).map(e => e.value)
+  const trck = blank(existing.trackNumber) ? '' : String(existing.trackNumber)
+  const seg = trck.split('/')
+  const of = (field: string, value: string): string[] => {
+    switch (field) {
+      case 'album': return present([existing.album])
+      case 'albumArtist': return present([existing.performerInfo])
+      case 'trackNumber': return present([seg[0]])
+      case 'trackTotal': return present([seg[1]])
+      case 'discNumber': return present([existing.partOfSet]) // any content, so "/2" is never rebuilt
+      case 'year': case 'date': return yearDate(field, value, present([existing.year]), present([existing.date, existing.recordingTime]))
+      case 'genre': return present([existing.genre])
+      case 'albumLabel': return present([existing.publisher, ...txxx('LABEL')])
+      case 'copyright': return present([existing.copyright])
+      case 'albumBarcode': return present(txxx('BARCODE', 'UPC', 'EAN'))
+      case 'releaseType': return present(txxx('RELEASETYPE', 'MUSICBRAINZ ALBUM TYPE'))
+      case 'isrc': return present([existing.ISRC])
+      default: return []
+    }
+  }
+  // node-id3 shows one album even when the tag holds several TALB frames; several frames cannot all be trusted.
+  const albums = albumFrames > 1 ? [''] : of('album', '')
+  return { of, albums, barcodes: of('albumBarcode', ''), nums: present([seg[0]]), tots: present([seg[1]]), discTots: [], loneTotal: true }
+}
+function existingFlac(comments: string[]): Existing {
+  const get = (...keys: string[]) => comments
+    .filter(c => keys.includes(c.slice(0, Math.max(0, c.indexOf('='))).toUpperCase()))
+    .map(c => c.slice(c.indexOf('=') + 1))
+  const after = (key: string) => get(key).map(v => v.split('/')[1])
+  const of = (field: string, value: string): string[] => {
+    switch (field) {
+      case 'album': return present(get('ALBUM'))
+      case 'albumArtist': return present(get('ALBUMARTIST', 'ALBUM ARTIST'))
+      case 'trackNumber': return present(get('TRACKNUMBER')) // any content, so a combined "5/10" is never rebuilt
+      case 'trackTotal': return present([...get('TRACKTOTAL', 'TOTALTRACKS'), ...after('TRACKNUMBER')])
+      case 'discNumber': return present(get('DISCNUMBER'))
+      case 'year': case 'date': return yearDate(field, value, present(get('YEAR')), present(get('DATE')))
+      case 'genre': { const g = present(get('GENRE')); return g.length ? [g.join('; ')] : [] }
+      case 'albumLabel': return present(get('LABEL', 'ORGANIZATION', 'PUBLISHER'))
+      case 'copyright': return present(get('COPYRIGHT'))
+      case 'albumBarcode': return present(get('BARCODE', 'UPC', 'EAN'))
+      case 'releaseType': return present(get('RELEASETYPE', 'MUSICBRAINZ_ALBUMTYPE'))
+      case 'isrc': return present(get('ISRC'))
+      default: return []
+    }
+  }
+  return {
+    of, albums: of('album', ''), barcodes: of('albumBarcode', ''), nums: present(get('TRACKNUMBER').map(v => v.split('/')[0])),
+    tots: of('trackTotal', ''), discTots: present([...get('DISCTOTAL', 'TOTALDISCS'), ...after('DISCNUMBER')]), loneTotal: false
+  }
+}
+
+/** The retag route's overwrite flag: absent means fill-only, and anything but a boolean is a bad request. */
+export function parseReplaceExisting(body: any): { ok: true; replaceExisting: boolean } | { ok: false; error: string } {
+  const v = body?.replaceExisting
+  if (v === undefined) return { ok: true, replaceExisting: false }
+  return typeof v === 'boolean' ? { ok: true, replaceExisting: v } : { ok: false, error: 'replaceExisting must be true or false' }
+}
+
 // --- MP3 merge writer (read once -> mutate targeted -> replace only what changed) ---
 
-async function applyMp3(filePath: string, plan: PlannedField[], dryRun: boolean, cancelled?: () => boolean): Promise<{ changes: TagChange[]; unchanged: string[] }> {
+async function applyMp3(filePath: string, plan: PlannedField[], dryRun: boolean, cancelled?: () => boolean, fill?: FillRule): Promise<Applied> {
   const { bytes: original, id } = readWithId(filePath)
   const existing: any = NodeID3.read(original) || {}
   const changes: TagChange[] = []
@@ -876,6 +1017,12 @@ async function applyMp3(filePath: string, plan: PlannedField[], dryRun: boolean,
   const udt: Array<{ description: string; value: string }> = Array.isArray(existing.userDefinedText)
     ? existing.userDefinedText.map((e: any) => ({ ...e }))
     : []
+  const kept: string[] = [], withheld: Applied['withheld'] = []
+  if (fill) {
+    let albumFrames = 1
+    try { albumFrames = inspectMp3(original).frames.filter(f => f.id === 'TALB').length } catch { /* the write refuses this file below */ }
+    plan = keepExisting(plan, existingMp3(existing, udt, albumFrames), fill, kept, unchanged, withheld)
+  }
   const planned = (f: string) => plan.find(e => e.field === f)?.value
 
   // Track number and total share one frame (TRCK "n/total"); disc number and total share TPOS. Each frame is built
@@ -977,7 +1124,7 @@ async function applyMp3(filePath: string, plan: PlannedField[], dryRun: boolean,
     const { head, audioStart } = buildMp3Head(original, existing, tags)
     if (!dryRun) await replaceFileSafely(filePath, id, original, head, audioStart, cancelled)
   }
-  return { changes, unchanged }
+  return { changes, unchanged, kept, withheld }
 }
 
 // --- FLAC merge writer (overlay Vorbis comments, preserve PICTURE + audio) -
@@ -996,7 +1143,7 @@ const FLAC_FIELD_TO_KEY: Record<string, string> = {
 /** One Vorbis comment. `raw` is the original bytes, kept for every comment this write does not rewrite. */
 interface FlacComment { text: string; raw?: Buffer }
 
-async function applyFlac(filePath: string, plan: PlannedField[], dryRun: boolean, cancelled?: () => boolean): Promise<{ changes: TagChange[]; unchanged: string[] }> {
+async function applyFlac(filePath: string, plan: PlannedField[], dryRun: boolean, cancelled?: () => boolean, fill?: FillRule): Promise<Applied> {
   const { bytes: flacData, id } = readWithId(filePath)
   if (flacData.toString('utf8', 0, 4) !== 'fLaC') throw new Error('Not a valid FLAC file')
 
@@ -1042,6 +1189,8 @@ async function applyFlac(filePath: string, plan: PlannedField[], dryRun: boolean
   const discarded: FlacComment[] = []
   const rewrite = (old: FlacComment, text: string) => { discarded.push(old); comments[comments.indexOf(old)] = { text } }
   const drop = (key: string) => { discarded.push(...all(key)); comments = comments.filter(c => keyOf(c) !== key) }
+  const kept: string[] = [], withheld: Applied['withheld'] = []
+  if (fill) plan = keepExisting(plan, existingFlac(comments.map(c => c.text)), fill, kept, unchanged, withheld)
   const one = (key: string): FlacComment | undefined => {
     const hits = all(key)
     if (hits.length > 1) refuse('DUPLICATE', `it has more than one ${key} tag, so there is no single value to replace`)
@@ -1123,7 +1272,7 @@ async function applyFlac(filePath: string, plan: PlannedField[], dryRun: boolean
     for (const v of field === 'genre' ? value.split('; ') : [value]) comments.push({ text: `${key}=${v}` })
   }
 
-  if (changes.length === 0) return { changes, unchanged }
+  if (changes.length === 0) return { changes, unchanged, kept, withheld }
 
   // Preview runs every check the write runs. Nothing below copies the audio.
   assertSameWritableFile(filePath, id)
@@ -1162,7 +1311,7 @@ async function applyFlac(filePath: string, plan: PlannedField[], dryRun: boolean
   const head = Buffer.concat(chunks) // the new metadata only; the audio is appended from the original when writing
   verifyFlacHead(flacData, layout, head, outComments, outVendor)
   if (!dryRun) await replaceFileSafely(filePath, id, flacData, head, layout.audioStart, cancelled)
-  return { changes, unchanged }
+  return { changes, unchanged, kept, withheld }
 }
 
 function serializeVorbis(vendorBytes: Buffer, commentBuffers: Buffer[]): Buffer {
@@ -1188,7 +1337,7 @@ function serializeVorbis(vendorBytes: Buffer, commentBuffers: Buffer[]): Buffer 
  * (exact IDs — no ISRC reverse-lookup ambiguity); the standalone retag calls it
  * after resolving by ISRC.
  */
-export async function applyMergeFromMeta(filePath: string, meta: ResolvedMeta, fields: RetagFields, dryRun: boolean, opts: { cancelled?: () => boolean } = {}): Promise<RetagResult> {
+export async function applyMergeFromMeta(filePath: string, meta: ResolvedMeta, fields: RetagFields, dryRun: boolean, opts: { cancelled?: () => boolean; fillOnly?: boolean } = {}): Promise<RetagResult> {
   const fmt = formatOf(filePath)
   if (!fmt) return { path: filePath, status: 'skipped', changes: [], reason: 'unsupported format' }
 
@@ -1204,9 +1353,13 @@ export async function applyMergeFromMeta(filePath: string, meta: ResolvedMeta, f
   let release: (() => void) | undefined
   try {
     if (!dryRun) release = tryHoldFile(filePath) ?? refuse('BUSY', 'a download or another tag update is using it right now')
-    const { changes, unchanged } = fmt === 'flac' ? await applyFlac(filePath, plan, dryRun, opts.cancelled) : await applyMp3(filePath, plan, dryRun, opts.cancelled)
-    if (changes.length === 0) return { path: filePath, status: 'skipped', changes: [], unchanged, unavailable, reason: 'tags already up to date', source: meta.source }
-    return { path: filePath, status: dryRun ? 'preview' : 'updated', changes, unchanged, unavailable, source: meta.source }
+    const fill = opts.fillOnly === true ? { album: meta.album, upc: meta.upc } : undefined
+    const { changes, unchanged, kept, withheld } = await (fmt === 'flac' ? applyFlac : applyMp3)(filePath, plan, dryRun, opts.cancelled, fill)
+    // `kept` and `withheld` exist only in fill-only mode, so the refresh path gets exactly the result it always got.
+    const extra = fill ? { kept, withheld } : {}
+    const idle = kept.length ? 'existing album details kept' : withheld.length ? `not filled: ${withheld[0].why}` : 'tags already up to date'
+    if (changes.length === 0) return { path: filePath, status: 'skipped', changes: [], unchanged, unavailable, ...extra, reason: idle, source: meta.source }
+    return { path: filePath, status: dryRun ? 'preview' : 'updated', changes, unchanged, unavailable, ...extra, source: meta.source }
   } catch (e: any) {
     return { path: filePath, status: 'failed', changes: [], unavailable, error: e?.message || String(e), ...(e instanceof Refusal ? { refusal: e.refusal } : {}) }
   } finally {
@@ -1215,7 +1368,7 @@ export async function applyMergeFromMeta(filePath: string, meta: ResolvedMeta, f
 }
 
 /** Retag (or preview) a single file by reverse ISRC lookup, then merge-write. */
-export async function retagFile(filePath: string, fields: RetagFields, dryRun: boolean): Promise<RetagResult> {
+export async function retagFile(filePath: string, fields: RetagFields, dryRun: boolean, opts: { replaceExisting?: boolean } = {}): Promise<RetagResult> {
   const fmt = formatOf(filePath)
   if (!fmt) return { path: filePath, status: 'skipped', changes: [], reason: 'unsupported format' }
 
@@ -1232,7 +1385,7 @@ export async function retagFile(filePath: string, fields: RetagFields, dryRun: b
     return { path: filePath, status: 'failed', changes: [], error: `no ${tried} match for ISRC ${isrc}` }
   }
 
-  return applyMergeFromMeta(filePath, meta, fields, dryRun)
+  return applyMergeFromMeta(filePath, meta, fields, dryRun, { fillOnly: opts.replaceExisting !== true })
 }
 
 /** Recursively scan a folder for .mp3/.flac files and read ISRC + album tags. */
@@ -1333,7 +1486,7 @@ async function resolveFolderAlbum(folder: string): Promise<FolderAlbumContext> {
  * (correct track position/total/UPC for every track), falling back to per-file
  * ISRC lookup when the file isn't part of that album or no album was determined.
  */
-export async function retagFileInFolder(filePath: string, folder: string, fields: RetagFields, dryRun: boolean): Promise<RetagResult> {
+export async function retagFileInFolder(filePath: string, folder: string, fields: RetagFields, dryRun: boolean, opts: { replaceExisting?: boolean } = {}): Promise<RetagResult> {
   const fmt = formatOf(filePath)
   if (!fmt) return { path: filePath, status: 'skipped', changes: [], reason: 'unsupported format' }
 
@@ -1356,5 +1509,5 @@ export async function retagFileInFolder(filePath: string, folder: string, fields
     return { path: filePath, status: 'failed', changes: [], error: `no ${tried} match for ISRC ${tags.isrc}` }
   }
 
-  return applyMergeFromMeta(filePath, meta, fields, dryRun)
+  return applyMergeFromMeta(filePath, meta, fields, dryRun, { fillOnly: opts.replaceExisting !== true })
 }
