@@ -695,7 +695,8 @@
         "playlistSyncRestoreFailed": "กู้คืนการซิงค์เพลย์ลิสต์ไม่สำเร็จ",
         "artistSyncRestoreFailed": "กู้คืนการซิงค์ศิลปินไม่สำเร็จ",
         "favouritesRestoreFailed": "กู้คืนรายการโปรดไม่สำเร็จ",
-        "credentialsRestoreFailed": "กู้คืนข้อมูลเข้าสู่ระบบไม่สำเร็จ"
+        "credentialsRestoreFailed": "กู้คืนข้อมูลเข้าสู่ระบบไม่สำเร็จ",
+        "tooLarge": "{segment}: มีขนาดใหญ่เกินกว่าจะกู้คืนได้ ({size} MB; จำกัดไว้ที่ {limit} MB) ส่วนอื่นของข้อมูลสำรองยังกู้คืนได้ตามปกติ"
       }
     },
     "templateVariables": "ตัวแปร: {vars}",

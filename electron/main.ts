@@ -508,8 +508,11 @@ async function initServer() {
       }
     })
 
+    // "On app launch" syncs wait for the window to sign in with the saved login (it is not open yet), at most a minute (#242)
+    const signedIn = server.whenSignedIn(60_000)
+
     // Initialize playlist sync engine
-    await playlistSync.init()
+    await playlistSync.init(signedIn)
     console.log('[Main] Playlist sync engine initialized')
 
     // Forward sync events to renderer
@@ -590,7 +593,7 @@ async function initServer() {
       }
     })
 
-    await artistSync.init()
+    await artistSync.init(signedIn)
     console.log('[Main] Artist sync engine initialized')
 
     artistSync.on('sync:start', (artistId: string) => {

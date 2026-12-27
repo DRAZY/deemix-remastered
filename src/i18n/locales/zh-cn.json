@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "播放列表同步恢复失败",
         "artistSyncRestoreFailed": "艺人同步恢复失败",
         "favouritesRestoreFailed": "收藏恢复失败",
-        "credentialsRestoreFailed": "登录凭据恢复失败"
+        "credentialsRestoreFailed": "登录凭据恢复失败",
+        "tooLarge": "{segment}：太大，无法恢复（{size} MB，上限为 {limit} MB）。备份的其他部分仍可恢复。"
       }
     },
     "templateVariables": "变量：{vars}",

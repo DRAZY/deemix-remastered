@@ -695,7 +695,8 @@
         "playlistSyncRestoreFailed": "Khôi phục đồng bộ playlist thất bại",
         "artistSyncRestoreFailed": "Khôi phục đồng bộ nghệ sĩ thất bại",
         "favouritesRestoreFailed": "Khôi phục yêu thích thất bại",
-        "credentialsRestoreFailed": "Khôi phục thông tin đăng nhập thất bại"
+        "credentialsRestoreFailed": "Khôi phục thông tin đăng nhập thất bại",
+        "tooLarge": "{segment}: quá lớn để khôi phục ({size} MB; giới hạn là {limit} MB). Các phần khác của bản sao lưu vẫn có thể khôi phục."
       }
     },
     "templateVariables": "Biến: {vars}",

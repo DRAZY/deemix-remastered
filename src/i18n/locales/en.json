@@ -723,7 +723,8 @@
         "playlistSyncRestoreFailed": "Playlist sync restore failed",
         "artistSyncRestoreFailed": "Artist sync restore failed",
         "favouritesRestoreFailed": "Favourites restore failed",
-        "credentialsRestoreFailed": "Credentials restore failed"
+        "credentialsRestoreFailed": "Credentials restore failed",
+        "tooLarge": "{segment}: too large to restore ({size} MB; the limit is {limit} MB). The other parts of the backup can still be restored."
       }
     },
     "qobuz": {

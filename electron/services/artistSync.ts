@@ -176,6 +176,7 @@ class ArtistSyncEngine extends EventEmitter {
   // 'launch' entries still waiting for one of the three sync slots, and the Clear All count when they began (#229)
   private launchQueue: string[] = []
   private launchClears = 0
+  private launchHeld = false // until the app's sign-in has been answered (#242)
   private schedulerInterval: NodeJS.Timeout | null = null
   private isInitialized = false
   private settingsProvider: ArtistSettingsProvider | null = null
@@ -188,7 +189,8 @@ class ArtistSyncEngine extends EventEmitter {
     return join(app.getPath('userData'), 'artist-sync.json')
   }
 
-  async init(): Promise<void> {
+  // `signedIn`: see playlistSync.init (#242).
+  async init(signedIn?: Promise<unknown>): Promise<void> {
     this.launchClears = downloader.clearGeneration
     await this.loadState()
     this.startScheduler()
@@ -197,13 +199,15 @@ class ArtistSyncEngine extends EventEmitter {
     // Past the third, a launch sync was soft-skipped by syncArtist, and the scheduler never retries 'launch'
     // entries, so it never ran. The rest now wait here and start as running syncs finish (#229).
     this.launchQueue = this.state.artists.filter(a => a.enabled && a.schedule === 'launch').map(a => a.id)
+    this.launchHeld = !!signedIn
+    signedIn?.then(() => { this.launchHeld = false; this.startLaunchSyncs() })
     this.startLaunchSyncs()
   }
 
   private startLaunchSyncs(): void {
     // Clear All drops the launch syncs that have not started.
     if (downloader.clearGeneration !== this.launchClears) this.launchQueue = []
-    while (this.activeSyncs.size < 3 && this.launchQueue.length > 0) {
+    while (!this.launchHeld && this.activeSyncs.size < 3 && this.launchQueue.length > 0) {
       const id = this.launchQueue.shift()!
       // Looked up again now: it may have been disabled, rescheduled or removed while it waited.
       const artist = this.state.artists.find(a => a.id === id)

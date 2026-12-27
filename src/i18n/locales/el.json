@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Η επαναφορά συγχρονισμού λιστών απέτυχε",
         "artistSyncRestoreFailed": "Η επαναφορά συγχρονισμού καλλιτεχνών απέτυχε",
         "favouritesRestoreFailed": "Η επαναφορά αγαπημένων απέτυχε",
-        "credentialsRestoreFailed": "Η επαναφορά διαπιστευτηρίων απέτυχε"
+        "credentialsRestoreFailed": "Η επαναφορά διαπιστευτηρίων απέτυχε",
+        "tooLarge": "{segment}: πολύ μεγάλο για επαναφορά ({size} MB· το όριο είναι {limit} MB). Τα υπόλοιπα μέρη του αντιγράφου ασφαλείας μπορούν ακόμη να επαναφερθούν."
       }
     },
     "templateVariables": "Μεταβλητές: {vars}",

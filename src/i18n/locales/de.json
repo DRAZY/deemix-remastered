@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Wiederherstellung der Playlist-Synchronisierung fehlgeschlagen",
         "artistSyncRestoreFailed": "Wiederherstellung der Künstler-Synchronisierung fehlgeschlagen",
         "favouritesRestoreFailed": "Wiederherstellung der Favoriten fehlgeschlagen",
-        "credentialsRestoreFailed": "Wiederherstellung der Zugangsdaten fehlgeschlagen"
+        "credentialsRestoreFailed": "Wiederherstellung der Zugangsdaten fehlgeschlagen",
+        "tooLarge": "{segment}: zu groß zum Wiederherstellen ({size} MB; das Limit liegt bei {limit} MB). Die übrigen Teile der Sicherung lassen sich weiterhin wiederherstellen."
       }
     },
     "templateVariables": "Variablen: {vars}",

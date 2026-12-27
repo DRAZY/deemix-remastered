@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Gagal memulihkan sinkronisasi playlist",
         "artistSyncRestoreFailed": "Gagal memulihkan sinkronisasi artis",
         "favouritesRestoreFailed": "Gagal memulihkan favorit",
-        "credentialsRestoreFailed": "Gagal memulihkan kredensial"
+        "credentialsRestoreFailed": "Gagal memulihkan kredensial",
+        "tooLarge": "{segment}: terlalu besar untuk dipulihkan ({size} MB; batasnya {limit} MB). Bagian lain dari cadangan masih bisa dipulihkan."
       }
     },
     "templateVariables": "Variabel: {vars}",

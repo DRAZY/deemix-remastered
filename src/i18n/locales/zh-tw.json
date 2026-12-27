@@ -695,7 +695,8 @@
         "playlistSyncRestoreFailed": "播放清單同步還原失敗",
         "artistSyncRestoreFailed": "藝人同步還原失敗",
         "favouritesRestoreFailed": "收藏還原失敗",
-        "credentialsRestoreFailed": "登入資訊還原失敗"
+        "credentialsRestoreFailed": "登入資訊還原失敗",
+        "tooLarge": "{segment}：檔案過大，無法還原（{size} MB，上限為 {limit} MB）。備份的其他部分仍可還原。"
       }
     },
     "templateVariables": "變數：{vars}",

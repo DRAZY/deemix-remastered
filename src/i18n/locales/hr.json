@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Vraćanje sinkronizacije popisa za reprodukciju nije uspjelo",
         "artistSyncRestoreFailed": "Vraćanje sinkronizacije izvođača nije uspjelo",
         "favouritesRestoreFailed": "Vraćanje favorita nije uspjelo",
-        "credentialsRestoreFailed": "Vraćanje podataka za prijavu nije uspjelo"
+        "credentialsRestoreFailed": "Vraćanje podataka za prijavu nije uspjelo",
+        "tooLarge": "{segment}: prevelik za vraćanje ({size} MB; ograničenje je {limit} MB). Ostali dijelovi sigurnosne kopije i dalje se mogu vratiti."
       }
     },
     "templateVariables": "Varijable: {vars}",

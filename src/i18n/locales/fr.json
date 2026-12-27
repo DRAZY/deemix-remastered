@@ -723,7 +723,8 @@
         "playlistSyncRestoreFailed": "Échec de la restauration de la synchronisation des playlists",
         "artistSyncRestoreFailed": "Échec de la restauration de la synchronisation des artistes",
         "favouritesRestoreFailed": "Échec de la restauration des favoris",
-        "credentialsRestoreFailed": "Échec de la restauration des informations de connexion"
+        "credentialsRestoreFailed": "Échec de la restauration des informations de connexion",
+        "tooLarge": "{segment} : trop volumineux pour être restauré ({size} Mo ; la limite est de {limit} Mo). Les autres parties de la sauvegarde peuvent toujours être restaurées."
       }
     },
     "qobuz": {

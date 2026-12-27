@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Przywracanie synchronizacji playlist nie powiodło się",
         "artistSyncRestoreFailed": "Przywracanie synchronizacji artystów nie powiodło się",
         "favouritesRestoreFailed": "Przywracanie ulubionych nie powiodło się",
-        "credentialsRestoreFailed": "Przywracanie danych logowania nie powiodło się"
+        "credentialsRestoreFailed": "Przywracanie danych logowania nie powiodło się",
+        "tooLarge": "{segment}: zbyt duże do przywrócenia ({size} MB; limit to {limit} MB). Pozostałe części kopii zapasowej nadal można przywrócić."
       }
     },
     "templateVariables": "Zmienne: {vars}",

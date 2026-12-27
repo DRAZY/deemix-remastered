@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Ripristino della sincronizzazione playlist non riuscito",
         "artistSyncRestoreFailed": "Ripristino della sincronizzazione artisti non riuscito",
         "favouritesRestoreFailed": "Ripristino dei preferiti non riuscito",
-        "credentialsRestoreFailed": "Ripristino delle credenziali non riuscito"
+        "credentialsRestoreFailed": "Ripristino delle credenziali non riuscito",
+        "tooLarge": "{segment}: troppo grande per il ripristino ({size} MB; il limite è {limit} MB). Le altre parti del backup possono comunque essere ripristinate."
       }
     },
     "templateVariables": "Variabili: {vars}",

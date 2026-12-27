@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Falha ao restaurar a sincronização de playlists",
         "artistSyncRestoreFailed": "Falha ao restaurar a sincronização de artistas",
         "favouritesRestoreFailed": "Falha ao restaurar os favoritos",
-        "credentialsRestoreFailed": "Falha ao restaurar as credenciais"
+        "credentialsRestoreFailed": "Falha ao restaurar as credenciais",
+        "tooLarge": "{segment}: demasiado grande para restaurar ({size} MB; o limite é {limit} MB). As restantes partes da cópia de segurança ainda podem ser restauradas."
       }
     },
     "templateVariables": "Variáveis: {vars}",

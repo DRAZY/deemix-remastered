@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Çalma listesi senkronizasyonu geri yüklenemedi",
         "artistSyncRestoreFailed": "Sanatçı senkronizasyonu geri yüklenemedi",
         "favouritesRestoreFailed": "Favoriler geri yüklenemedi",
-        "credentialsRestoreFailed": "Giriş bilgileri geri yüklenemedi"
+        "credentialsRestoreFailed": "Giriş bilgileri geri yüklenemedi",
+        "tooLarge": "{segment}: geri yüklenemeyecek kadar büyük ({size} MB; sınır {limit} MB). Yedeğin diğer bölümleri yine de geri yüklenebilir."
       }
     },
     "templateVariables": "Değişkenler: {vars}",

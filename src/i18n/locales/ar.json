@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "فشلت استعادة مزامنة قوائم التشغيل",
         "artistSyncRestoreFailed": "فشلت استعادة مزامنة الفنانين",
         "favouritesRestoreFailed": "فشلت استعادة المفضلة",
-        "credentialsRestoreFailed": "فشلت استعادة معلومات تسجيل الدخول"
+        "credentialsRestoreFailed": "فشلت استعادة معلومات تسجيل الدخول",
+        "tooLarge": "{segment}: الحجم كبير جدًا للاستعادة ({size} ميغابايت؛ الحد الأقصى {limit} ميغابايت). لا يزال بالإمكان استعادة بقية أجزاء النسخة الاحتياطية."
       }
     },
     "templateVariables": "المتغيرات: {vars}",

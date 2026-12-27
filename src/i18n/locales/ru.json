@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Не удалось восстановить синхронизацию плейлистов",
         "artistSyncRestoreFailed": "Не удалось восстановить синхронизацию исполнителей",
         "favouritesRestoreFailed": "Не удалось восстановить избранное",
-        "credentialsRestoreFailed": "Не удалось восстановить учётные данные"
+        "credentialsRestoreFailed": "Не удалось восстановить учётные данные",
+        "tooLarge": "{segment}: слишком большой объём для восстановления ({size} МБ; предел — {limit} МБ). Остальные части резервной копии по-прежнему можно восстановить."
       }
     },
     "templateVariables": "Переменные: {vars}",

@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Nabigo ang pag-restore ng playlist sync",
         "artistSyncRestoreFailed": "Nabigo ang pag-restore ng artist sync",
         "favouritesRestoreFailed": "Nabigo ang pag-restore ng mga paborito",
-        "credentialsRestoreFailed": "Nabigo ang pag-restore ng mga kredensyal"
+        "credentialsRestoreFailed": "Nabigo ang pag-restore ng mga kredensyal",
+        "tooLarge": "{segment}: masyadong malaki para i-restore ({size} MB; ang limitasyon ay {limit} MB). Maaari pa ring i-restore ang ibang bahagi ng backup."
       }
     },
     "templateVariables": "Mga variable: {vars}",
