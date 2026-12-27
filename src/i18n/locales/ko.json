@@ -1134,7 +1134,13 @@
     "refreshTagsHint": "이 정확한 릴리스로 이미 다운로드한 파일의 태그를 다시 씁니다 — 재다운로드 없이, 오디오는 그대로 유지됩니다",
     "upToDate": "이미 최신 상태입니다 — 태그가 Deezer와 일치합니다.",
     "alreadyCorrect": "이미 올바름",
-    "notOnDeezer": "Deezer에서 이용 불가"
+    "notOnDeezer": "Deezer에서 이용 불가",
+    "replaceExisting": "기존 앨범 정보 바꾸기",
+    "replaceExistingWarning": "파일에 이미 있는 앨범, 트랙 번호, 바코드 및 기타 발매 태그를 덮어씁니다. 카탈로그가 다른 에디션이나 싱글과 일치하면 기존 값이 사라집니다.",
+    "keptExisting": "기존 값 유지",
+    "notFilledAlbum": "채우지 않음(앨범 태그 불일치)",
+    "notFilledBarcode": "채우지 않음(바코드 불일치)",
+    "notFilledNumber": "채우지 않음(번호가 전체 수를 넘음)"
   },
   "titleBar": {
     "qobuzLinkedTip": "Qobuz 연결됨",

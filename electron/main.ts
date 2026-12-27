@@ -1,7 +1,8 @@
 import { app, BrowserWindow, ipcMain, shell, dialog, Menu, session, safeStorage, clipboard } from 'electron'
+import { decodeCredential, type StoredCredential } from './credentialDecode'
 import { join, normalize, resolve } from 'path'
-import { rm, stat, readFile, writeFile, mkdir, rename } from 'fs/promises'
-import { existsSync, rmSync } from 'fs'
+import { rm, stat, readFile, writeFile, mkdir } from 'fs/promises'
+import { existsSync, rmSync, writeFileSync, renameSync } from 'fs'
 import { DeemixServer } from './server'
 import { API_TOKEN_HEADER, isApiUrl } from './apiGuard'
 import { DEEZER_LOGIN_PARTITION, QOBUZ_LOGIN_PARTITION, isDeezerCookieDomain, oldLoginPartitionDirs } from './loginPartitions'
@@ -100,6 +101,29 @@ const isLinux = process.platform === 'linux'
 
 // Set the app name for macOS menu (overrides package.json "name" field)
 app.setName('Deemix Remastered')
+
+// One running copy (#225). A second copy would start its own server on the next port and write its own memory
+// over the same settings, queue and sync files, so whichever saved last won. The second copy shows the first one's
+// window and leaves at once with app.exit, which skips before-quit: its sync services never loaded their state,
+// and their shutdown would otherwise save that empty state over the real files.
+const isPrimaryInstance = app.requestSingleInstanceLock()
+// Set once startup has created the first window, so a second launch can open a new one.
+let startupDone = false
+if (!isPrimaryInstance) {
+  app.exit(0)
+} else {
+  app.on('second-instance', () => {
+    // On macOS the app keeps running with no window after the last one closes; a second launch then opens a
+    // window instead of doing nothing (review of #225).
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      if (startupDone) createWindow()
+      return
+    }
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+  })
+}
 
 const DEFAULT_PORT = 6595
 const HOST = '127.0.0.1'
@@ -374,17 +398,9 @@ async function initServer() {
     try {
       const credentialsPath = getCredentialsPath()
       const credData = JSON.parse(await readFile(credentialsPath, 'utf-8'))
-      const decodeField = (stored: any): string => {
-        if (!stored || !stored.data) return ''
-        if (stored.encrypted && safeStorage.isEncryptionAvailable()) {
-          // Encrypted but unreadable (keychain access denied): no credential, never the ciphertext.
-          try { return safeStorage.decryptString(Buffer.from(stored.data, 'base64')) } catch { return '' }
-        }
-        if (stored.obfuscated) {
-          try { return Buffer.from(stored.data.split('').reverse().join(''), 'base64').toString('utf-8') } catch { /* fall through */ }
-        }
-        return stored.data || ''
-      }
+      // The same decoder as storage:loadCredentials: an encrypted value that can't be decrypted now is no
+      // credential, never its encrypted text, including when encryption is unavailable (review of #227).
+      const decodeField = (stored: any): string => decodeCredential(stored, safeStorage) ?? ''
       const spotifyClientId = decodeField(credData.spotifyClientId)
       const spotifyClientSecret = decodeField(credData.spotifyClientSecret)
       if (spotifyClientId && spotifyClientSecret) {
@@ -604,6 +620,7 @@ async function initServer() {
 }
 
 app.whenReady().then(async () => {
+  if (!isPrimaryInstance) return
   removeOldLoginPartitions()
 
   // Load window state before creating window
@@ -617,6 +634,7 @@ app.whenReady().then(async () => {
   }
 
   createWindow()
+  startupDone = true
 
   cleanupPortableUpdate()
   setUpdateBusyCheck(() => downloader.getAllProgress().some(p => p.status === 'pending' || p.status === 'downloading' || p.status === 'decrypting' || p.status === 'tagging'))
@@ -639,6 +657,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', async () => {
+  if (!isPrimaryInstance) return
   await playlistSync.shutdown()
   await artistSync.shutdown()
   server?.stop()
@@ -837,10 +856,12 @@ ipcMain.handle('safeStorage:encrypt', (_, plaintext: string) => {
 })
 
 ipcMain.handle('safeStorage:decrypt', (_, encryptedBase64: string, isEncrypted: boolean) => {
-  if (!isEncrypted || !safeStorage.isEncryptionAvailable()) {
+  if (!isEncrypted) {
     // Data was stored as plaintext, return as-is
     return encryptedBase64
   }
+  // Encrypted while encryption is unavailable: no credential, never the encrypted text (review of #227)
+  if (!safeStorage.isEncryptionAvailable()) return ''
   try {
     const buffer = Buffer.from(encryptedBase64, 'base64')
     return safeStorage.decryptString(buffer)
@@ -1231,6 +1252,9 @@ ipcMain.handle('storage:loadDownloadsState', async () => {
   return null
 })
 
+// Saves made as the window closed, so far. A save that started before one must not land after it (#235).
+let closeSaves = 0
+
 ipcMain.handle('storage:saveDownloadsState', async (_, state: { downloads: unknown[]; downloadHistory: unknown[] }) => {
   try {
     if (!state || typeof state !== 'object') return { success: false }
@@ -1242,12 +1266,34 @@ ipcMain.handle('storage:saveDownloadsState', async (_, state: { downloads: unkno
     // only copy of the user's queue and history.
     const target = getDownloadsStatePath()
     const tmp = `${target}.tmp`
+    const before = closeSaves
     await writeFile(tmp, payload, 'utf-8')
-    await rename(tmp, target)
+    // The window closed while this was being written and saved something newer: leave that in place.
+    // renameSync, so nothing can run between this check and the rename.
+    if (before !== closeSaves) return { success: true }
+    renameSync(tmp, target)
     return { success: true }
   } catch (e: any) {
     console.error('[Main] Failed to save downloads state:', e.message)
     return { success: false }
+  }
+})
+
+// The page's last save, sent as its window closes (#235). The save above runs 0.8 s after a change and is
+// asynchronous, so a change made just before closing, and "Clear queue on close", never reached the file.
+// The page waits for this reply (sendSync), so the reply is always set.
+ipcMain.on('storage:saveDownloadsStateSync', (event, state: { downloads: unknown[]; downloadHistory: unknown[] }) => {
+  try {
+    if (!state || !Array.isArray(state.downloads) || !Array.isArray(state.downloadHistory)) throw new Error('not a queue and a history')
+    const target = getDownloadsStatePath()
+    const tmp = `${target}.close.tmp` // its own name: the save above may have the other one open and half written
+    writeFileSync(tmp, JSON.stringify({ downloads: state.downloads, downloadHistory: state.downloadHistory }), 'utf-8')
+    renameSync(tmp, target)
+    closeSaves++
+    event.returnValue = { success: true }
+  } catch (e: any) {
+    console.error('[Main] Failed to save downloads state on close:', e.message)
+    event.returnValue = { success: false }
   }
 })
 
@@ -1257,43 +1303,17 @@ ipcMain.handle('storage:loadCredentials', async () => {
     const fileData = await readFile(credentialsPath, 'utf-8')
     const data = JSON.parse(fileData)
 
-    // Helper to decode credential based on storage format
-    const decodeCredential = (stored: { data: string; encrypted?: boolean; obfuscated?: boolean } | undefined): string | undefined => {
-      if (!stored || !stored.data) return undefined
-
-      // Encrypted with safeStorage
-      if (stored.encrypted && safeStorage.isEncryptionAvailable()) {
-        try {
-          const buffer = Buffer.from(stored.data, 'base64')
-          return safeStorage.decryptString(buffer)
-        } catch {
-          // Fall through to other methods
-        }
-      }
-
-      // Obfuscated (base64 reversed) - fallback when encryption wasn't available
-      if (stored.obfuscated) {
-        try {
-          const deobfuscated = stored.data.split('').reverse().join('')
-          return Buffer.from(deobfuscated, 'base64').toString('utf-8')
-        } catch {
-          // Fall through to plaintext
-        }
-      }
-
-      // Legacy plaintext storage
-      return stored.data
-    }
+    const decode = (stored: StoredCredential | undefined) => decodeCredential(stored, safeStorage)
 
     const result: { arl?: string; spotifyClientId?: string; spotifyClientSecret?: string; spotifyUsername?: string; qobuzUserId?: string; qobuzToken?: string; qobuzAppId?: string; qobuzAppSecret?: string } = {}
-    result.arl = decodeCredential(data.arl)
-    result.spotifyClientId = decodeCredential(data.spotifyClientId)
-    result.spotifyClientSecret = decodeCredential(data.spotifyClientSecret)
-    result.spotifyUsername = decodeCredential(data.spotifyUsername)
-    result.qobuzUserId = decodeCredential(data.qobuzUserId)
-    result.qobuzToken = decodeCredential(data.qobuzToken)
-    result.qobuzAppId = decodeCredential(data.qobuzAppId)
-    result.qobuzAppSecret = decodeCredential(data.qobuzAppSecret)
+    result.arl = decode(data.arl)
+    result.spotifyClientId = decode(data.spotifyClientId)
+    result.spotifyClientSecret = decode(data.spotifyClientSecret)
+    result.spotifyUsername = decode(data.spotifyUsername)
+    result.qobuzUserId = decode(data.qobuzUserId)
+    result.qobuzToken = decode(data.qobuzToken)
+    result.qobuzAppId = decode(data.qobuzAppId)
+    result.qobuzAppSecret = decode(data.qobuzAppSecret)
 
     console.log('[Main] Credentials loaded from userData')
     return { success: true, credentials: result }

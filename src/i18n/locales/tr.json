@@ -1095,7 +1095,13 @@
     "refreshTagsHint": "Bu tam sürümden zaten indirilmiş dosyaların etiketlerini yeniden yazar — yeniden indirme yok, ses dosyasına dokunulmaz",
     "upToDate": "Zaten güncel — etiketler Deezer ile eşleşiyor.",
     "alreadyCorrect": "Zaten doğru",
-    "notOnDeezer": "Deezer'da mevcut değil"
+    "notOnDeezer": "Deezer'da mevcut değil",
+    "replaceExisting": "Mevcut albüm ayrıntılarını değiştir",
+    "replaceExistingWarning": "Dosyalarınızda zaten bulunan albüm, parça numaraları, barkod ve diğer yayın etiketlerinin üzerine yazar. Katalog başka bir baskıyla veya bir single'la eşleşirse değerleriniz kaybolur.",
+    "keptExisting": "Mevcut olan korundu",
+    "notFilledAlbum": "Doldurulmadı (albüm etiketi eşleşmiyor)",
+    "notFilledBarcode": "Doldurulmadı (barkod eşleşmiyor)",
+    "notFilledNumber": "Doldurulmadı (numara toplamı aşardı)"
   },
   "genres": {
     "title": "Türler",

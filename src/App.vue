@@ -80,11 +80,12 @@ const handleBeforeUnload = () => {
   // Flush the debounced downloads save synchronously — rows created within the
   // last ~1s (e.g. a just-clicked retry) are otherwise lost if the app closes
   // inside the debounce window, leaving finished files with no queue record.
-  downloadStore.saveDownloadsImmediate()
-  // Optionally clear the download queue on close (off by default)
+  // Optionally clear the download queue on close (off by default). Before the save, so the save writes the
+  // cleared queue (#235).
   if (settingsStore.settings.clearQueueOnClose) {
     downloadStore.clearAll()
   }
+  downloadStore.saveDownloadsImmediate()
 }
 
 onMounted(async () => {
@@ -107,6 +108,11 @@ onMounted(async () => {
   loadingMessage.value = t('app.connectingDeezer')
   await downloadStore.init()
   console.log('[App] Download store initialized')
+
+  // Save on close from here on: the settings and the queue are loaded. Before this there is nothing loaded to
+  // save. Left until the end of this function, a close during sign-in (up to 10 s), auto-resume or the favorites
+  // load skipped the save and "Clear queue on close" (#235).
+  window.addEventListener('beforeunload', handleBeforeUnload)
 
   // Auth initialization with timeout - don't block app loading if Deezer is unreachable
   loadingMessage.value = t('app.authenticating')
@@ -148,9 +154,6 @@ onMounted(async () => {
 
   // Global paste handler — detect Deezer links pasted anywhere and route to Search
   window.addEventListener('paste', handleGlobalPaste)
-
-  // Add beforeunload handler to save settings on close
-  window.addEventListener('beforeunload', handleBeforeUnload)
 
   isLoading.value = false
   console.log('[App] Initialization complete')

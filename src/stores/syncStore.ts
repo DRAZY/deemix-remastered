@@ -284,8 +284,8 @@ export const useSyncStore = defineStore('sync', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id })
       })
-      activeSyncIds.value = activeSyncIds.value.filter(i => i !== id)
-      syncProgress.value.delete(id)
+      // The row stays "syncing" until the sync reports that it ended (sync:complete or sync:error): the songs
+      // already downloading finish first, and until then the backend will not start this playlist again (#229).
     } catch (e) {
       console.error('[SyncStore] Failed to cancel sync:', e)
     }

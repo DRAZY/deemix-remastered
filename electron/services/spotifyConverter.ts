@@ -254,12 +254,12 @@ class SpotifyConverter {
   /**
    * Convert a Spotify playlist to Deezer tracks
    */
-  async convertPlaylist(playlist: SpotifyPlaylist, onProgress?: (current: number, total: number) => void): Promise<ConversionResult> {
+  async convertPlaylist(playlist: SpotifyPlaylist, onProgress?: (current: number, total: number) => void, shouldStop?: () => boolean): Promise<ConversionResult> {
     const tracks = playlist.tracks.items
       .map(item => item.track)
       .filter(track => track && track.id) // Filter out null/deleted tracks
 
-    return this.convertTracks(tracks, onProgress)
+    return this.convertTracks(tracks, onProgress, shouldStop)
   }
 
   /**
@@ -276,11 +276,13 @@ class SpotifyConverter {
   /**
    * Convert an array of Spotify tracks
    */
-  async convertTracks(tracks: SpotifyTrack[], onProgress?: (current: number, total: number) => void): Promise<ConversionResult> {
+  async convertTracks(tracks: SpotifyTrack[], onProgress?: (current: number, total: number) => void, shouldStop?: () => boolean): Promise<ConversionResult> {
     const matched: DeezerMatch[] = []
     const unmatched: SpotifyTrack[] = []
 
     for (let i = 0; i < tracks.length; i++) {
+      // The caller has given up (a sync that was cancelled or ran out of time): stop asking Deezer about the rest.
+      if (shouldStop?.()) break
       const track = tracks[i]
 
       // Rate limiting: wait 100ms between requests to avoid hitting Deezer limits

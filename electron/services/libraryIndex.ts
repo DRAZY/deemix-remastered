@@ -13,6 +13,7 @@ import * as fs from 'fs'
 import { readFile, readdir, stat } from 'fs/promises'
 import { safeWriteJson } from './playlistSync'
 import { readIsrc } from './retagger'
+import { isLowerTier } from './audioProbe'
 
 interface LibraryIndexEntry {
   path: string
@@ -29,6 +30,8 @@ const AUDIO_EXTS = new Set(['.mp3', '.flac'])
 class LibraryIndex {
   private state: LibraryIndexState = { version: 1, byIsrc: {} }
   private loaded = false
+  // One load, shared by every caller: a second read finishing later would replace entries added after the first
+  private loading: Promise<void> | null = null
   private savePromise: Promise<void> = Promise.resolve()
 
   private getPath(): string {
@@ -40,8 +43,11 @@ class LibraryIndex {
   }
 
   /** Load the index from disk once. Safe to call repeatedly. */
-  async ensureLoaded(): Promise<void> {
-    if (this.loaded) return
+  ensureLoaded(): Promise<void> {
+    return (this.loading ??= this.load())
+  }
+
+  private async load(): Promise<void> {
     try {
       const data = await readFile(this.getPath(), 'utf-8')
       const parsed = JSON.parse(data)
@@ -85,14 +91,35 @@ class LibraryIndex {
     return entry.path
   }
 
-  /** Record an ISRC -> path mapping. Keeps the first still-on-disk entry we saw. */
-  add(isrc: string | null | undefined, filePath: string): void {
-    if (!isrc || !filePath) return
-    const key = this.norm(isrc)
-    const existing = this.state.byIsrc[key]
-    if (existing && fs.existsSync(existing.path)) return // already tracked and valid
-    this.state.byIsrc[key] = { path: filePath, addedAt: new Date().toISOString() }
-    this.save()
+  /**
+   * Record an ISRC -> path mapping. Keeps the first still-on-disk entry we saw.
+   * `written` is the format a download has just written to filePath. Leave it out when the file was already
+   * there and the download was skipped: only a real write says what the file holds now.
+   */
+  add(isrc: string | null | undefined, filePath: string, written?: string): void {
+    if (!filePath || (!isrc && !written)) return
+    // Every download records its track here, but only "skip tracks already in my library" loaded the saved
+    // index. With that option off, the first download after a restart replaced the file with itself (#237).
+    if (!this.loaded) {
+      void this.ensureLoaded().then(() => this.add(isrc, filePath, written))
+      return
+    }
+    const key = isrc ? this.norm(isrc) : ''
+    let changed = false
+    // The file was written over: another recording indexed at this path is not there any more.
+    if (written) {
+      for (const [other, entry] of Object.entries(this.state.byIsrc)) {
+        if (other !== key && entry?.path === filePath) { delete this.state.byIsrc[other]; changed = true }
+      }
+    }
+    const existing = key ? this.state.byIsrc[key] : undefined
+    // Already tracked and valid, unless this download wrote a better copy somewhere else (the MP3 kept, a FLAC added)
+    const keep = existing && fs.existsSync(existing.path) && !(written && existing.path !== filePath && isLowerTier(existing.path, written))
+    if (key && !keep) {
+      this.state.byIsrc[key] = { path: filePath, addedAt: new Date().toISOString() }
+      changed = true
+    }
+    if (changed) this.save()
   }
 
   count(): number {

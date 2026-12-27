@@ -705,6 +705,12 @@ function getScheduleLabel(schedule: SyncSchedule): string {
               <span>{{ t('sync.lastSync') }}: {{ formatDate(artist.lastSyncAt) }}</span>
             </div>
 
+            <!-- Why the last check failed, as the playlist rows show it. Failed albums have their own list below. -->
+            <p
+              v-if="artist.lastSyncError && artist.lastSyncStatus === 'error' && artist.failedAlbums.length === 0"
+              class="mt-2 px-2 py-1.5 text-[12px] leading-relaxed border text-red-400 bg-red-500/10 border-red-500/20"
+            >{{ artist.lastSyncError }}</p>
+
             <!-- Sync Progress -->
             <div v-if="artistSyncStore.isSyncing(artist.id)" class="mt-2">
               <div class="flex items-center gap-2 text-xs text-primary-400">

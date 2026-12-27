@@ -13,10 +13,10 @@ import { spotifyConverter } from './services/spotifyConverter'
 import { qobuzAuth, QOBUZ_FORMAT } from './services/qobuzAuth'
 import { playlistSync } from './services/playlistSync'
 import { artistSync, type FirstSyncMode, type ArtistSyncFilters } from './services/artistSync'
-import { scanFolder, retagFile, retagFileInFolder, type RetagFields } from './services/retagger'
+import { scanFolder, retagFile, retagFileInFolder, parseReplaceExisting, type RetagFields } from './services/retagger'
 import { libraryIndex } from './services/libraryIndex'
 import { buildAlbumContext } from './services/albumContext'
-import { fetchDeezerPublicJson, fetchDeezerPublicPaginated } from './services/deezerPublicApi'
+import { DeezerQuotaError, fetchDeezerPublicJson, fetchDeezerPublicPaginated } from './services/deezerPublicApi'
 import { logSafe } from './services/logSafe'
 import { API_TOKEN_HEADER, createApiToken, isLocalHostHeader, isPublicPath, isValidToken } from './apiGuard'
 
@@ -280,6 +280,16 @@ function validateFolderArtist(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const name = value.trim().slice(0, 150)
   return name && !/^\.+$/.test(name) ? name : undefined
+}
+
+/** Why a download's track list could not be loaded. A Deezer rate limit that outlasted its retries says so (#205). */
+function listError(error: any): string {
+  return error instanceof DeezerQuotaError ? 'Deezer is limiting requests, so the track list could not be loaded. Try again in a minute.' : sanitizeErrorMessage(error)
+}
+
+/** A retried track's place in its playlist: a whole number above zero, or nothing (#233). */
+function validatePosition(value: unknown): number | undefined {
+  return Number.isInteger(value) && (value as number) > 0 ? (value as number) : undefined
 }
 
 function validateNumericId(id: any): number | null {
@@ -1690,6 +1700,9 @@ export class DeemixServer extends EventEmitter {
         topTracksArtist,
         isFromPlaylist: isPlaylistTrack || undefined,
         playlistName: playlistName || undefined,
+        // A retried playlist track: its own place and the playlist's owner, as first asked (#233)
+        playlistPosition: isPlaylistTrack ? validatePosition(body.playlistPosition) : undefined,
+        playlistOwner: isPlaylistTrack && typeof body.playlistOwner === 'string' ? body.playlistOwner : undefined,
         savePlaylistAsCompilation: isPlaylistTrack ? this.settings.savePlaylistAsCompilation : undefined,
         folderSettings: {
           createPlaylistFolder: this.settings.createPlaylistFolder,
@@ -1781,7 +1794,8 @@ export class DeemixServer extends EventEmitter {
       let albumIndex = 0
       const albumBatchSize = 100
       while (albumIndex < 10000) {
-        const tracksPage = await this.deezerPublicAPI(`/album/${albumId}/tracks?limit=${albumBatchSize}&index=${albumIndex}`)
+        // Paced and retried; a page Deezer refuses throws instead of reading as the end of the list (#205)
+        const tracksPage = await fetchDeezerPublicJson<any>(`https://api.deezer.com/album/${albumId}/tracks?limit=${albumBatchSize}&index=${albumIndex}`, { label: 'album tracks' })
         if (!tracksPage.data || tracksPage.data.length === 0) break
         allAlbumTracks = [...allAlbumTracks, ...tracksPage.data]
         if (!tracksPage.next) break
@@ -1886,7 +1900,7 @@ export class DeemixServer extends EventEmitter {
 
       this.sendJSON(res, { ids: downloadIds, count: downloadIds.length })
     } catch (error: any) {
-      this.sendJSON(res, { error: sanitizeErrorMessage(error) }, 500)
+      this.sendJSON(res, { error: listError(error) }, 500)
     }
   }
 
@@ -1972,7 +1986,8 @@ export class DeemixServer extends EventEmitter {
       let playlistIndex = 0
       const playlistBatchSize = 100
       while (playlistIndex < 10000) {
-        const tracksPage = await this.deezerPublicAPI(`/playlist/${playlistId}/tracks?limit=${playlistBatchSize}&index=${playlistIndex}`)
+        // Paced and retried; a page Deezer refuses throws instead of reading as the end of the list (#205)
+        const tracksPage = await fetchDeezerPublicJson<any>(`https://api.deezer.com/playlist/${playlistId}/tracks?limit=${playlistBatchSize}&index=${playlistIndex}`, { label: 'playlist tracks' })
         if (!tracksPage?.data || !Array.isArray(tracksPage.data) || tracksPage.data.length === 0) break
         allPlaylistTracks = [...allPlaylistTracks, ...tracksPage.data]
         if (!tracksPage.next) break
@@ -2078,9 +2093,10 @@ export class DeemixServer extends EventEmitter {
       // M3U is now generated automatically by the downloader as tracks complete
       // using actual file paths — no manual path reconstruction needed
 
-      this.sendJSON(res, { ids: downloadIds, count: downloadIds.length })
+      // `retry`: for each id, the request that asks for that track again, kept by the row for "Retry failed" (#233)
+      this.sendJSON(res, { ids: downloadIds, count: downloadIds.length, retry: validTracks.map((t: any, i: number) => ({ service: 'deezer', body: { trackId: t.id, playlistName, playlistOwner, playlistPosition: i + 1 } })) })
     } catch (error: any) {
-      this.sendJSON(res, { error: sanitizeErrorMessage(error) }, 500)
+      this.sendJSON(res, { error: listError(error) }, 500)
     }
   }
 
@@ -2090,6 +2106,15 @@ export class DeemixServer extends EventEmitter {
    * playlists. Returns a single set of download IDs that the client tracks as one
    * playlist-like download item, avoiding hundreds of individual API calls.
    */
+  /** The playlist file (.m3u8) of a named batch, written from the finished files like a playlist download's (#213).
+   *  Returns the id each track reports to, or undefined when the batch has no name or the setting is off. */
+  private registerBatchPlaylistFile(playlistName: string, trackCount: number): string | undefined {
+    if (!playlistName || !this.settings.createPlaylistFile) return undefined
+    const trackerId = `batch_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    downloader.registerPlaylistForM3U(trackerId, playlistName, this.settings.downloadPath, trackCount, this.settings.m3uNameTemplate, 'batch', this.settings.createPlaylistFolder)
+    return trackerId
+  }
+
   private async handleDownloadBatch(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!deezerAuth.isLoggedIn()) {
       this.sendJSON(res, { error: 'Authentication required' }, 401)
@@ -2119,10 +2144,12 @@ export class DeemixServer extends EventEmitter {
 
     try {
       const downloadIds: string[] = []
+      const m3uTrackerId = this.registerBatchPlaylistFile(playlistName, trackIds.length)
 
       for (let i = 0; i < trackIds.length; i++) {
         const downloadId = await downloader.download({
           trackId: trackIds[i],
+          _m3uTrackerId: m3uTrackerId,
           outputPath: this.settings.downloadPath,
           quality: this.settings.quality,
           bitrateFallback: this.settings.bitrateFallback,
@@ -2182,11 +2209,7 @@ export class DeemixServer extends EventEmitter {
         downloadIds.push(downloadId)
       }
 
-      // Note: M3U generation skipped for batch downloads — track metadata isn't
-      // available at this point (only track IDs). The actual downloaded files
-      // will have correct names via the downloader's template engine.
-
-      this.sendJSON(res, { ids: downloadIds, count: downloadIds.length })
+      this.sendJSON(res, { ids: downloadIds, count: downloadIds.length, retry: trackIds.map((id, i) => ({ service: 'deezer', body: { trackId: id, playlistName: playlistName || undefined, playlistPosition: isPlaylist ? i + 1 : undefined } })) })
     } catch (error: any) {
       this.sendJSON(res, { error: sanitizeErrorMessage(error) }, 500)
     }
@@ -2300,6 +2323,7 @@ export class DeemixServer extends EventEmitter {
 
     try {
       const downloadIds: string[] = []
+      const m3uTrackerId = this.registerBatchPlaylistFile(playlistName, tracks.length)
       for (let i = 0; i < tracks.length; i++) {
         const t = tracks[i]
         const opts = t.service === 'qobuz'
@@ -2313,10 +2337,10 @@ export class DeemixServer extends EventEmitter {
               playlistCoverUrl,
               playlistPosition: i + 1
             })
-        const downloadId = await downloader.download(opts)
+        const downloadId = await downloader.download({ ...opts, _m3uTrackerId: m3uTrackerId })
         downloadIds.push(downloadId)
       }
-      this.sendJSON(res, { ids: downloadIds, count: downloadIds.length })
+      this.sendJSON(res, { ids: downloadIds, count: downloadIds.length, retry: tracks.map((t: any, i: number) => ({ service: t.service, body: { trackId: t.id, playlistName: playlistName || undefined, playlistPosition: isPlaylist ? i + 1 : undefined } })) })
     } catch (error: any) {
       this.sendJSON(res, { error: sanitizeErrorMessage(error) }, 500)
     }
@@ -3346,16 +3370,23 @@ export class DeemixServer extends EventEmitter {
   private async handleRetagFile(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.method !== 'POST') { res.writeHead(405); res.end('Method Not Allowed'); return }
     try {
-      const { path: filePath, folder, fields, dryRun } = await this.parseBody(req)
+      const body = await this.parseBody(req)
+      const { path: filePath, folder, fields, dryRun } = body
       if (!filePath || typeof filePath !== 'string') {
         this.sendJSON(res, { error: 'path is required' }, 400)
+        return
+      }
+      // Fill-only unless the request says, with a real boolean, to replace existing album details (#223).
+      const consent = parseReplaceExisting(body)
+      if (!consent.ok) {
+        this.sendJSON(res, { error: consent.error }, 400)
         return
       }
       // Album-aware when a folder is supplied (resolves the whole folder against
       // its one authoritative Deezer album); per-file ISRC lookup otherwise.
       const result = folder && typeof folder === 'string'
-        ? await retagFileInFolder(filePath, folder, (fields || {}) as RetagFields, dryRun === true)
-        : await retagFile(filePath, (fields || {}) as RetagFields, dryRun === true)
+        ? await retagFileInFolder(filePath, folder, (fields || {}) as RetagFields, dryRun === true, consent)
+        : await retagFile(filePath, (fields || {}) as RetagFields, dryRun === true, consent)
       this.sendJSON(res, result)
     } catch (error: any) {
       this.sendJSON(res, { error: sanitizeErrorMessage(error) }, 500)
@@ -3792,6 +3823,10 @@ export class DeemixServer extends EventEmitter {
         this.buildQobuzDownloadOptions(trackId, {
           partOfAlbum: body.partOfAlbum === true,
           album: body.album,
+          // A retried playlist track: the playlist, its owner and the track's place, as first asked (#233)
+          playlistName: typeof body.playlistName === 'string' && body.playlistName.trim() ? body.playlistName.trim() : undefined,
+          playlistOwner: typeof body.playlistOwner === 'string' ? body.playlistOwner : undefined,
+          playlistPosition: validatePosition(body.playlistPosition),
           topTracksArtist: validateFolderArtist(body.topTracksArtist)
         })
       )
@@ -3831,16 +3866,18 @@ export class DeemixServer extends EventEmitter {
 
     try {
       const downloadIds: string[] = []
+      const m3uTrackerId = this.registerBatchPlaylistFile(playlistName, trackIds.length)
       for (let i = 0; i < trackIds.length; i++) {
         const downloadId = await downloader.download(
           this.buildQobuzDownloadOptions(trackIds[i], {
             playlistName: isPlaylist ? playlistName : undefined,
-            playlistPosition: isPlaylist ? i + 1 : undefined
+            playlistPosition: isPlaylist ? i + 1 : undefined,
+            m3uTrackerId
           })
         )
         downloadIds.push(downloadId)
       }
-      this.sendJSON(res, { ids: downloadIds, count: downloadIds.length })
+      this.sendJSON(res, { ids: downloadIds, count: downloadIds.length, retry: trackIds.map((id, i) => ({ service: 'qobuz', body: { trackId: id, playlistName: playlistName || undefined, playlistPosition: isPlaylist ? i + 1 : undefined } })) })
     } catch (error: any) {
       this.sendJSON(res, { error: sanitizeErrorMessage(error, 'Qobuz batch download failed') }, 500)
     }
@@ -4009,7 +4046,9 @@ export class DeemixServer extends EventEmitter {
         }))
         ids.push(id)
       }
-      this.sendJSON(res, { ids, count: ids.length })
+      this.sendJSON(res, { ids, count: ids.length, retry: validTracks.map((t: any, i: number) => ({ service: 'qobuz', body: playlistName
+        ? { trackId: t.id, playlistName, playlistOwner, playlistPosition: i + 1 }
+        : { trackId: t.id, partOfAlbum: true, playlistPosition: i + 1, album: { ...album, totalTracks: validTracks.length } } })) })
     } catch (error: any) {
       this.sendJSON(res, { success: false, error: sanitizeErrorMessage(error, 'Qobuz album download failed') }, 500)
     }

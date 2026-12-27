@@ -1095,7 +1095,13 @@
     "refreshTagsHint": "重写此确切版本已下载文件的标签 — 无需重新下载，音频保持不变",
     "upToDate": "已是最新 — 标签与 Deezer 一致。",
     "alreadyCorrect": "已正确",
-    "notOnDeezer": "Deezer 上不可用"
+    "notOnDeezer": "Deezer 上不可用",
+    "replaceExisting": "替换已有的专辑信息",
+    "replaceExistingWarning": "会覆盖文件中已有的专辑、曲目编号、条形码和其他发行标签。如果目录匹配到另一个版本或单曲，你原有的值将丢失。",
+    "keptExisting": "保留原有",
+    "notFilledAlbum": "未填写（专辑标签不匹配）",
+    "notFilledBarcode": "未填写（条形码不匹配）",
+    "notFilledNumber": "未填写（编号会超过总数）"
   },
   "genres": {
     "title": "流派",

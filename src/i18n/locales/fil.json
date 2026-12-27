@@ -1134,7 +1134,13 @@
     "refreshTagsHint": "Isulat muli ang mga tag sa mga na-download na file mula sa eksaktong release na ito — walang muling pag-download, hindi nagbabago ang audio",
     "upToDate": "Updated na — tugma ang mga tag sa Deezer.",
     "alreadyCorrect": "Tama na",
-    "notOnDeezer": "Hindi available sa Deezer"
+    "notOnDeezer": "Hindi available sa Deezer",
+    "replaceExisting": "Palitan ang mga kasalukuyang detalye ng album",
+    "replaceExistingWarning": "Pinapalitan ang album, mga numero ng track, barcode at iba pang release tag na nasa mga file mo na. Kapag ibang edisyon o single ang natugma ng catalog, mawawala ang mga value mo.",
+    "keptExisting": "Pinanatili ang dati",
+    "notFilledAlbum": "Hindi pinunan (hindi tugma ang album tag)",
+    "notFilledBarcode": "Hindi pinunan (hindi tugma ang barcode)",
+    "notFilledNumber": "Hindi pinunan (lalampas ang numero sa kabuuan)"
   },
   "titleBar": {
     "qobuzLinkedTip": "Nakakonekta ang Qobuz",

@@ -1051,7 +1051,13 @@
     "refreshTagsHint": "Tulis ulang tag pada berkas yang sudah diunduh dari rilis yang persis sama — tanpa unduh ulang, audio tidak diubah",
     "upToDate": "Sudah terbaru — tag sesuai dengan Deezer.",
     "alreadyCorrect": "Sudah benar",
-    "notOnDeezer": "Tidak tersedia di Deezer"
+    "notOnDeezer": "Tidak tersedia di Deezer",
+    "replaceExisting": "Ganti detail album yang sudah ada",
+    "replaceExistingWarning": "Menimpa album, nomor trek, barcode, dan tag rilis lain yang sudah ada di file Anda. Jika katalog mencocokkan edisi lain atau single, nilai Anda hilang.",
+    "keptExisting": "Yang ada dipertahankan",
+    "notFilledAlbum": "Tidak diisi (tag album tidak cocok)",
+    "notFilledBarcode": "Tidak diisi (barcode tidak cocok)",
+    "notFilledNumber": "Tidak diisi (nomor akan melebihi total)"
   },
   "titleBar": {
     "qobuzLinkedTip": "Qobuz terhubung",

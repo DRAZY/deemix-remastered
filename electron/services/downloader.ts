@@ -5,7 +5,7 @@ import * as https from 'https'
 import * as crypto from 'crypto'
 import { Blowfish } from 'egoroof-blowfish'
 import { deezerAuth } from './deezerAuth'
-import { applyMergeFromMeta, replayGainString, type ResolvedMeta, type RetagFields } from './retagger'
+import { applyMergeFromMeta, isFileHeld, replayGainString, tryHoldFile, whenFileFree, type ResolvedMeta, type RetagFields } from './retagger'
 import { libraryIndex } from './libraryIndex'
 import { qobuzAuth } from './qobuzAuth'
 import { downloadQobuzTrack } from './qobuzDownloader'
@@ -266,6 +266,9 @@ export class Downloader extends EventEmitter {
   // Queue pause state - when paused, no new downloads start AND in-flight downloads
   // are aborted and re-queued so they resume from the queue (true mid-download pause).
   private _isPaused = false
+  // How many times Clear All has run. The sync engines read it: a sync, or a run of syncs, that began before the
+  // last Clear All stops instead of queuing its next track.
+  clearGeneration = 0
   // Abort handles for in-flight CDN fetches, keyed by downloadId — lets pauseQueue
   // actually stop a download mid-stream. Populated in downloadFromUrl, cleared in
   // processDownload's finally.
@@ -306,7 +309,10 @@ export class Downloader extends EventEmitter {
   private albumInfoCache: Map<string, Promise<AlbumInfo>> = new Map()
   // Reserved paths: tracks output paths currently being used by in-progress downloads
   // This prevents concurrent downloads from overwriting each other's files
-  private reservedPaths: Map<string, { released: Promise<void>; release: () => void }> = new Map()
+  // The output files this downloader holds in the shared registry, each with the only function that releases it.
+  private reservedPaths: Map<string, () => void> = new Map()
+  // How long a download waits for a file another download or tag update is writing before it gives up.
+  static RESERVE_WAIT_MS = 5 * 60 * 1000
   // Playlist folders that already had their cover artwork saved (avoid saving per-track)
   private playlistCoverSaved: Set<string> = new Set()
   // Cover paths claimed by a playlist. savePlaylistCover has to fetch its image
@@ -323,7 +329,12 @@ export class Downloader extends EventEmitter {
     // into the album folder (#121); playlists must NOT inherit that fallback —
     // doing so put the playlist M3U inside the first track's album folder
     // whenever playlist folders were off (#138). See recordM3UEntry.
-    kind: 'album' | 'playlist'
+    kind: 'album' | 'playlist' | 'batch'
+    // A batch only (#213): the jobs of its songs, and whether its songs get a playlist folder
+    members: string[]
+    ownFolder: boolean
+    // A batch only: songs another download was already fetching when the batch asked for them, with their place here
+    shared: Array<[id: string, position: number]>
     // The playlist's own folder, captured from the first track that carries it
     // (set only when createPlaylistFolder is on). The M3U is written here — next
     // to the music — instead of the download root, and its relative paths are
@@ -335,6 +346,7 @@ export class Downloader extends EventEmitter {
     m3uNameTemplate: string
     playlistName: string
     lastActivity: number  // timestamp of last entry/failure record
+    jobs: Set<string>  // the downloads queued for this playlist file
     activityTimer: ReturnType<typeof setTimeout> | null
     completedEntries: Array<{
       position: number
@@ -347,6 +359,11 @@ export class Downloader extends EventEmitter {
 
   constructor() {
     super()
+    // A batch's playlist file is written when each of its songs has ended. A song reports only to the tracker it
+    // was first queued for, and a cancelled one to none, so every batch looks again whenever any song ends (#213).
+    for (const ended of ['complete', 'error', 'cancelled']) {
+      this.on(ended, () => this.playlistM3UTracker.forEach((t, id) => { if (t.kind === 'batch') this.checkM3UComplete(id) }))
+    }
   }
 
   /**
@@ -791,6 +808,12 @@ export class Downloader extends EventEmitter {
       // Record as processed for M3U tracking — this track won't go through processDownload
       if (options._m3uTrackerId) {
         this.recordM3UFailure(options._m3uTrackerId || options.playlistName || "")
+        const batch = this.playlistM3UTracker.get(options._m3uTrackerId)
+        batch?.members.push(existingDownload.id)
+        // If that download is fetching the same song (same service), the batch lists it too, at its own place (#213)
+        if (batch?.kind === 'batch' && existingDownload.source === (options.service === 'qobuz' ? 'qobuz' : 'deezer')) {
+          batch.shared.push([existingDownload.id, options.m3uPosition || options.playlistPosition || 0])
+        }
       }
       return existingDownload.id
     }
@@ -810,6 +833,8 @@ export class Downloader extends EventEmitter {
     }
 
     this.activeDownloads.set(downloadId, progress)
+    if (options._m3uTrackerId) this.playlistM3UTracker.get(options._m3uTrackerId)?.members.push(downloadId)
+    this.playlistM3UTracker.get(options._m3uTrackerId || options.playlistName || '')?.jobs.add(downloadId)
     this.downloadQueue.push({ id: downloadId, options })
     this.emit('queued', progress)
     console.log(`[Downloader] Queued download ${downloadId}, queue size: ${this.downloadQueue.length}`)
@@ -863,10 +888,17 @@ export class Downloader extends EventEmitter {
 
     console.log(`[Downloader] processQueue: starting download ${next.id}`)
     this.currentDownloads++
+    // The abort handle exists from the moment the song starts, not from when its stream starts, so Pause and
+    // Cancel reach a song still being prepared (track info, address, pacing): its stream then never starts (#231).
+    const abort = new AbortController()
+    this.downloadAborts.set(next.id, abort)
     this.processDownload(next.id, next.options)
       .catch(error => {
         console.error(`[Downloader] processDownload error for ${logSafe(next.id)}:`, logSafe(error.message))
         const progress = this.activeDownloads.get(next.id)
+        // Cancelled or paused while it was being prepared, and the preparation then failed (a lookup, a file held
+        // too long): it stays cancelled, or goes back to the queue, instead of being reported as an error (#231).
+        if (progress && this.settleStopped(next.id, next.options, progress)) return
         if (progress) {
           progress.status = 'error'
           progress.error = error?.message || String(error)
@@ -907,6 +939,14 @@ export class Downloader extends EventEmitter {
         // Never below zero: clearAll() resets the counter to 0 while aborted
         // in-flight downloads are still unwinding toward this decrement.
         this.currentDownloads = Math.max(0, this.currentDownloads - 1)
+        // Only this run's own handle: a paused song may already have started again with a new one.
+        if (this.downloadAborts.get(next.id) === abort) this.downloadAborts.delete(next.id)
+        // A song that is over (or cleared away) leaves no pause or cancel mark behind.
+        const ended = this.activeDownloads.get(next.id)
+        if (!ended || ended.status === 'completed' || ended.status === 'error') {
+          this.pausedDownloadIds.delete(next.id)
+          this.cancelledDownloadIds.delete(next.id)
+        }
         this.processQueue()
       })
 
@@ -914,6 +954,28 @@ export class Downloader extends EventEmitter {
     if (this.currentDownloads < this.maxConcurrent) {
       this.processQueue()
     }
+  }
+
+  /**
+   * For a song about to end on its own (a skip, a failed preparation): true when a cancel or a pause got there
+   * first. A cancelled song stays cancelled; a paused one goes back to the front of the queue for Resume.
+   * Cancel is looked at first, so it wins over pause.
+   */
+  private settleStopped(id: string, options: DownloadOptions, progress: DownloadProgress): boolean {
+    const cancelled = this.cancelledDownloadIds.delete(id) || progress.error === 'Cancelled'
+    const paused = this.pausedDownloadIds.delete(id)
+    if (cancelled) {
+      if (options._m3uTrackerId) this.recordM3UFailure(options._m3uTrackerId)
+      return true
+    }
+    if (!paused) return false
+    progress.status = 'pending'
+    progress.progress = 0
+    progress.downloaded = 0
+    progress.speed = 0
+    this.downloadQueue.unshift({ id, options })
+    this.emit('progress', progress)
+    return true
   }
 
   /**
@@ -958,7 +1020,7 @@ export class Downloader extends EventEmitter {
 
       // M3U bookkeeping for playlist tracks — records the real on-disk path so
       // the generated playlist file matches disk exactly (Deezer parity).
-      const recordM3U = (absolutePath: string) => {
+      const recordM3U = (absolutePath: string, elsewhere = false) => {
         if (options._m3uTrackerId) {
           this.recordM3UEntry(options._m3uTrackerId || options.playlistName || '', {
             position: options.m3uPosition || options.playlistPosition || 0,
@@ -966,6 +1028,7 @@ export class Downloader extends EventEmitter {
             artist: shim.ART_NAME || 'Unknown Artist',
             title: progress.trackTitle || shim.SNG_TITLE || 'Unknown Track',
             absolutePath,
+            elsewhere,
             playlistFolder: progress.playlistFolder,
             albumFolder: progress.albumRootFolder || progress.albumFolder
           })
@@ -979,10 +1042,11 @@ export class Downloader extends EventEmitter {
         const existingPath = libraryIndex.findExisting(shim.ISRC)
         if (existingPath) {
           console.log(`[Downloader] Skipping Qobuz duplicate (ISRC ${shim.ISRC} already in library): ${existingPath}`)
+          if (this.settleStopped(downloadId, options, progress)) return
           progress.status = 'completed'
           progress.progress = 100
           progress.skippedAsDuplicate = true
-          recordM3U(existingPath)
+          recordM3U(existingPath, true)
           this.emit('progress', progress)
           progress.path = existingPath
           this.emit('complete', { ...progress })
@@ -1009,7 +1073,7 @@ export class Downloader extends EventEmitter {
       // the best expectation available at skip time — which is the right basis
       // anyway: "you asked for 320 and this file is 128" is what should override
       // the skip.
-      const outputPath = await this.reserveOutputPath(initialOutputPath, options.trackId, options.overwriteMode, options.quality)
+      const outputPath = await this.reserveOutputPath(initialOutputPath, options.trackId, options.overwriteMode, options.quality, downloadId)
       if (outputPath === null) {
         progress.status = 'completed'
         progress.progress = 100
@@ -1063,7 +1127,7 @@ export class Downloader extends EventEmitter {
       }, options.bitrateFallback !== false, abortController.signal, async (mp3Path) => {
         // Different file than the one reserved above, so the overwrite setting
         // has to be asked again.
-        const target = await this.reserveOutputPath(mp3Path, options.trackId, options.overwriteMode, 'MP3_320')
+        const target = await this.reserveOutputPath(mp3Path, options.trackId, options.overwriteMode, 'MP3_320', downloadId)
         if (target) reservedForCleanup.push(target)
         return target
       })
@@ -1150,21 +1214,14 @@ export class Downloader extends EventEmitter {
       // downloads — from either service — de-dup against it. Deezer
       // completions have always done this; Qobuz ones were invisible to the
       // skip check until a manual library rescan. No-op without an ISRC.
-      libraryIndex.add(shim.ISRC, result.path)
+      libraryIndex.add(shim.ISRC, result.path, gotFlac ? 'FLAC' : (qobuzProbe?.tier || 'MP3_OTHER'))
       progress.path = result.path
       this.emit('complete', { ...progress })
     } catch (error: any) {
-      // Aborted by cancel (#118): downloadQobuzTrack already removed the
-      // partial file; status is error/'Cancelled'. Exit without the error
-      // event / errors.txt (M3U failure bookkeeping still runs below so a
-      // partially-cancelled playlist's tracker completes and generates).
-      if (this.cancelledDownloadIds.delete(downloadId)) {
-        console.log(`[Downloader] Qobuz download ${downloadId} cancelled mid-stream`)
-        if (options._m3uTrackerId) {
-          this.recordM3UFailure(options._m3uTrackerId || options.playlistName || '')
-        }
-        return
-      }
+      // Stopped by cancel (#118) or by a queue pause, mid-stream or while being prepared: downloadQobuzTrack
+      // already removed the partial file. A cancelled song exits without the error event or errors.txt (its
+      // playlist tracker still counts it); a paused one is queued to resume instead of being marked failed (#231).
+      if (this.settleStopped(downloadId, options, progress)) return
       console.error(`[Downloader] Qobuz download error for ${downloadId}:`, error.message)
       progress.status = 'error'
       progress.error = error?.message || String(error)
@@ -1494,6 +1551,7 @@ export class Downloader extends EventEmitter {
       // playlist position shifted (issue #79).
       const located = this.locateExistingTrackFile(trackInfo, options, initialOutputPath, actualFormat)
       await this.refreshExistingFileTags(located || initialOutputPath, trackInfo, options, progress)
+      this.cancelledDownloadIds.delete(downloadId)
       return
     }
 
@@ -1511,6 +1569,7 @@ export class Downloader extends EventEmitter {
         console.log(`[Downloader] Duplicate ISRC ${trackInfo.ISRC} found at ${existingPath}, but it is a lower tier than ${actualFormat} — downloading anyway`)
       } else if (existingPath) {
         console.log(`[Downloader] Skipping duplicate (ISRC ${trackInfo.ISRC} already in library): ${existingPath}`)
+        if (this.settleStopped(downloadId, options, progress)) return
         progress.status = 'completed'
         progress.progress = 100
         progress.skippedAsDuplicate = true
@@ -1522,6 +1581,7 @@ export class Downloader extends EventEmitter {
             artist: trackInfo.ART_NAME || 'Unknown Artist',
             title: progress.trackTitle || trackInfo.SNG_TITLE || 'Unknown Track',
             absolutePath: existingPath,
+            elsewhere: true,
             playlistFolder: progress.playlistFolder,
             albumFolder: progress.albumRootFolder || progress.albumFolder
           })
@@ -1537,7 +1597,14 @@ export class Downloader extends EventEmitter {
     // Returns null if overwrite mode is 'no' and file already exists (skip download)
     // actualFormat, not options.quality: if Deezer only has this track at 128
     // there is nothing to upgrade to, so an existing 128 file should still skip.
-    const outputPath = await this.reserveOutputPath(initialOutputPath, trackInfo.SNG_ID, options.overwriteMode, actualFormat)
+    let outputPath: string | null
+    try {
+      outputPath = await this.reserveOutputPath(initialOutputPath, trackInfo.SNG_ID, options.overwriteMode, actualFormat, downloadId)
+    } catch (e) {
+      // Cancelled while waiting for the file: the row already says so. Any other reason is a real failure.
+      if (this.cancelledDownloadIds.delete(downloadId)) return
+      throw e
+    }
     if (outputPath === null) {
       // File exists and overwrite mode is 'no' — mark as completed and skip
       progress.status = 'completed'
@@ -1789,7 +1856,7 @@ export class Downloader extends EventEmitter {
 
       // Record this recording in the library index (by ISRC) so future downloads can
       // de-dup against it when the user has that option on. No-op without an ISRC.
-      libraryIndex.add(trackInfo.ISRC, decryptedPath)
+      libraryIndex.add(trackInfo.ISRC, decryptedPath, actualFormat)
 
       progress.path = decryptedPath
       this.emit('complete', { ...progress })
@@ -1820,7 +1887,11 @@ export class Downloader extends EventEmitter {
     options: DownloadOptions,
     progress: DownloadProgress
   ): Promise<void> {
+    // Cancelled (the row, or Clear All) at any point: stop, and leave the row cancelled rather than completed.
+    const cancelled = () => this.cancelledDownloadIds.has(progress.id)
+    const endCancelled = () => { progress.status = 'error'; progress.error = 'Cancelled' }
     try {
+      if (cancelled()) return endCancelled()
       if (!fs.existsSync(filePath)) {
         console.log(`[Downloader] Refresh-tags: file not found, skipping: ${filePath}`)
         progress.status = 'completed'
@@ -1929,8 +2000,12 @@ export class Downloader extends EventEmitter {
         // written unless the user opted in.
         replayGain: false
       }
-      const result = applyMergeFromMeta(filePath, meta, fields, false)
+      const result = await applyMergeFromMeta(filePath, meta, fields, false, { cancelled })
       console.log(`[Downloader] Refresh-tags ${result.status} (${result.changes.length} changed): ${filePath}`)
+      // Cancelled before anything was written (refused at commit, or nothing to change): not a completed refresh.
+      if (cancelled() && result.status !== 'updated') return endCancelled()
+      // A refused or failed write is an error, not a refresh: send it down the error path below.
+      if (result.status === 'failed') throw new Error(result.error || 'Could not write the tags')
 
       progress.status = 'completed'
       progress.progress = 100
@@ -2318,19 +2393,23 @@ export class Downloader extends EventEmitter {
    *   unconditional skip.
    * @returns The reserved path, or null to signal "skip this download"
    */
-  private async reserveOutputPath(basePath: string, trackId: string | number, overwriteMode?: string, expectedFormat?: string): Promise<string | null> {
+  private async reserveOutputPath(basePath: string, trackId: string | number, overwriteMode?: string, expectedFormat?: string, downloadId?: string): Promise<string | null> {
     const normalizedPath = path.normalize(basePath)
+    const cancelled = () => downloadId !== undefined && this.cancelledDownloadIds.has(downloadId)
+    const deadline = Date.now() + Downloader.RESERVE_WAIT_MS
 
     // Another download is writing this file. Take the next free name in 'rename'
     // mode; otherwise wait, so the overwrite rules below see the finished file.
-    let holder: { released: Promise<void> } | undefined
-    while (overwriteMode !== 'rename' && (holder = this.reservedPaths.get(this.pathKey(normalizedPath)))) {
-      console.log(`[Downloader] Track ${trackId} waits for another download of the same file: ${normalizedPath}`)
-      await holder.released
+    while (overwriteMode !== 'rename' && isFileHeld(normalizedPath)) {
+      if (cancelled()) throw new Error('Cancelled')
+      if (Date.now() > deadline) throw new Error('Another download or tag update has been using this file for too long. Try again in a moment.')
+      console.log(`[Downloader] Track ${trackId} waits for another download or tag update of the same file: ${normalizedPath}`)
+      await Promise.race([whenFileFree(normalizedPath), new Promise(resolve => setTimeout(resolve, 250))])
     }
+    if (cancelled()) throw new Error('Cancelled') // cancelled while it waited: do not start
 
     // Check for existing file and handle based on overwrite mode
-    if (fs.existsSync(normalizedPath) || this.reservedPaths.has(this.pathKey(normalizedPath))) {
+    if (fs.existsSync(normalizedPath) || isFileHeld(normalizedPath)) {
       const mode = overwriteMode || 'overwrite'
       if (mode === 'no' && isLowerTier(normalizedPath, expectedFormat)) {
         // Fall through to overwrite: skipping here would keep a file that is
@@ -2346,7 +2425,7 @@ export class Downloader extends EventEmitter {
         const base = normalizedPath.slice(0, -ext.length)
         let counter = 1
         let newPath = `${base} (${counter})${ext}`
-        while (fs.existsSync(newPath) || this.reservedPaths.has(this.pathKey(newPath))) {
+        while (fs.existsSync(newPath) || isFileHeld(newPath)) {
           counter++
           newPath = `${base} (${counter})${ext}`
         }
@@ -2369,9 +2448,9 @@ export class Downloader extends EventEmitter {
   }
 
   private holdPath(p: string): void {
-    let release = () => {}
-    const released = new Promise<void>(resolve => { release = resolve })
-    this.reservedPaths.set(this.pathKey(p), { released, release })
+    // Nothing awaits between the callers' "is it held" check and this, so the hold cannot be taken twice.
+    const release = tryHoldFile(p)
+    if (release) this.reservedPaths.set(this.pathKey(p), release)
   }
 
   /**
@@ -2382,10 +2461,10 @@ export class Downloader extends EventEmitter {
    */
   private releaseOutputPath(reservedPath: string): void {
     const key = this.pathKey(reservedPath)
-    const held = this.reservedPaths.get(key)
-    if (held) {
+    const release = this.reservedPaths.get(key)
+    if (release) {
       this.reservedPaths.delete(key)
-      held.release()
+      release()
       console.log(`[Downloader] Released path: ${reservedPath}`)
     }
   }
@@ -2399,9 +2478,12 @@ export class Downloader extends EventEmitter {
     console.log(`[Downloader] Output path: ${outputPath}`)
     console.log(`[Downloader] URL: ${url.substring(0, 100)}...`)
 
-    // Register an abort handle so pauseQueue can stop this fetch mid-stream.
-    const abortController = new AbortController()
+    // The handle registered when the song started (or a new one when called on its own). A pause or cancel
+    // during preparation has already aborted it: the stream must not start, and the caller's catch re-queues
+    // or drops the song exactly as it does for a stream stopped midway.
+    const abortController = this.downloadAborts.get(progress.id) ?? new AbortController()
     this.downloadAborts.set(progress.id, abortController)
+    if (abortController.signal.aborted) throw new Error('Stopped before the download started')
 
     return new Promise((resolve, reject) => {
       let file: fs.WriteStream
@@ -4658,9 +4740,11 @@ export class Downloader extends EventEmitter {
       // Kill the in-flight stream — same AbortController pauseQueue() uses,
       // minus the resume re-queue. Without this, cancel only dequeued pending
       // tracks while the active one streamed to completion (#118).
+      // The marker is set for every job that has started, with or without a stream to abort: lookups, waits
+      // and tag writes check it before they go on (a job still in the queue was removed above and never starts).
+      if (queueIndex === -1) this.cancelledDownloadIds.add(downloadId)
       const controller = this.downloadAborts.get(downloadId)
       if (controller) {
-        this.cancelledDownloadIds.add(downloadId)
         try { controller.abort() } catch (e) { /* already settled */ }
       }
       this.emit('cancelled', progress)
@@ -4711,6 +4795,7 @@ export class Downloader extends EventEmitter {
    * Called when user cancels all downloads to ensure clean state.
    */
   clearAll(): void {
+    this.clearGeneration++
     // Abort every in-flight stream first (#118) — clearing the maps alone let
     // active downloads run to completion headless, the same defect as the old
     // cancelDownload. The cancelled marker makes each abort catch exit quietly.
@@ -4718,12 +4803,23 @@ export class Downloader extends EventEmitter {
       this.cancelledDownloadIds.add(id)
       try { controller.abort() } catch (e) { /* already settled */ }
     }
+    // Every job that has started is cancelled, not only those with a stream: a refresh or a job waiting for a
+    // file must not carry on after its row is gone.
+    // Every unfinished job is also reported cancelled, once, before its row goes: playlist and artist sync wait
+    // for a final event and would otherwise sit until their five-minute timeout.
+    const unfinished = Array.from(this.activeDownloads.entries()).filter(([, p]) => p.status !== 'completed' && p.status !== 'error')
+    for (const [id, p] of unfinished) {
+      if (p.status !== 'pending') this.cancelledDownloadIds.add(id)
+      p.status = 'error'
+      p.error = 'Cancelled'
+    }
+    for (const [, p] of unfinished) this.emit('cancelled', p)
     this.downloadQueue = []
     this.activeDownloads.clear()
     this.currentDownloads = 0
     this._isPaused = false
-    for (const held of this.reservedPaths.values()) held.release()
-    this.reservedPaths.clear()
+    // Holds are not touched here: each download releases its own when it stops, so a file is never freed while
+    // its writer is still running, and nobody's hold is released by someone else.
     this.albumInfoCache.clear()
     this.playlistCoverSaved.clear()
     this.playlistCoverPaths.clear()
@@ -4793,7 +4889,7 @@ export class Downloader extends EventEmitter {
    * As tracks complete, their actual paths are collected. When all tracks
    * are done, the M3U is generated with paths that match the files on disk.
    */
-  registerPlaylistForM3U(trackerId: string, playlistName: string, outputDir: string, totalTracks: number, m3uNameTemplate?: string, kind: 'album' | 'playlist' = 'playlist'): void {
+  registerPlaylistForM3U(trackerId: string, playlistName: string, outputDir: string, totalTracks: number, m3uNameTemplate?: string, kind: 'album' | 'playlist' | 'batch' = 'playlist', ownFolder = false): void {
     this.playlistM3UTracker.set(trackerId, {
       outputDir,
       kind,
@@ -4801,8 +4897,12 @@ export class Downloader extends EventEmitter {
       processedCount: 0,
       m3uNameTemplate: m3uNameTemplate || '%playlist%',
       completedEntries: [],
+      members: [],
+      ownFolder,
+      shared: [],
       playlistName,
       lastActivity: Date.now(),
+      jobs: new Set(),
       activityTimer: null
     })
     console.log(`[Downloader] Registered M3U tracker "${trackerId}" for "${playlistName}" (${totalTracks} tracks)`)
@@ -4834,6 +4934,7 @@ export class Downloader extends EventEmitter {
     artist: string
     title: string
     absolutePath: string
+    elsewhere?: boolean  // a library copy somewhere else stood in for this song, so its folder says nothing
     playlistFolder?: string
     albumFolder?: string
   }): void {
@@ -4850,7 +4951,11 @@ export class Downloader extends EventEmitter {
     // accepts only a real playlist folder; absent one, baseDir stays outputDir.
     const candidate = tracker.kind === 'album'
       ? (entry.playlistFolder || entry.albumFolder)
-      : entry.playlistFolder
+      // A batch goes where its own songs are: the first folder under the download folder. Read from a song's real
+      // path, so a skipped song and a folder template with %date% resolve exactly as the audio did (#213).
+      : tracker.kind === 'batch'
+        ? (tracker.ownFolder && !entry.elsewhere ? path.join(tracker.outputDir, path.relative(tracker.outputDir, entry.absolutePath).split(path.sep)[0]) : undefined)
+        : entry.playlistFolder
     if (candidate && !tracker.resolvedPlaylistFolder) {
       tracker.resolvedPlaylistFolder = candidate
     }
@@ -4878,6 +4983,13 @@ export class Downloader extends EventEmitter {
     // Set new timer — fires 30s after last SUCCESSFUL download for this playlist
     tracker.activityTimer = setTimeout(() => {
       const t = this.playlistM3UTracker.get(trackerId)
+      // Thirty quiet seconds is not the end of the playlist while one of its songs is still waiting or downloading
+      // (paused and queued again, or one slow FLAC): writing the file now would leave it out for good. Look
+      // again later (#231).
+      if (t && t.processedCount < t.totalTracks && Array.from(t.jobs).some(id => {
+        const p = this.activeDownloads.get(id)
+        return !!p && p.status !== 'completed' && p.status !== 'error'
+      })) return this.resetM3UActivityTimer(trackerId)
       if (t && t.processedCount < t.totalTracks && t.completedEntries.length > 0) {
         // Only force-generate if we have actual entries — don't kill trackers
         // that haven't had any real downloads yet
@@ -4893,9 +5005,21 @@ export class Downloader extends EventEmitter {
     if (!tracker) return
 
     // Generate M3U when all tracks are processed (success + failure)
-    if (tracker.processedCount >= tracker.totalTracks) {
+    // A batch is done when every one of its songs has ended, however long that takes; the quiet timer and the
+    // count it forces do not apply to it (#213)
+    // (a finished song counts once its path is set, which is just before it reports itself finished)
+    const job = (id: string) => this.activeDownloads.get(id)
+    const ended = (id: string) => job(id)?.status === 'error' || (job(id)?.status === 'completed' && !!job(id)?.path)
+    if (tracker.kind === 'batch' ? tracker.members.length >= tracker.totalTracks && tracker.members.every(ended) : tracker.processedCount >= tracker.totalTracks) {
       try {
-        if (tracker.completedEntries.length > 0) {
+        // A song another download fetched is listed where that download put it, at its place in this batch (#213)
+        for (const [id, position] of tracker.shared) {
+          const p = job(id)
+          if (p?.status === 'completed' && p.path) tracker.completedEntries.push({ position, duration: -1, artist: p.trackArtist || 'Unknown Artist', title: p.trackTitle || 'Unknown Track', absolutePath: p.path })
+        }
+        // A batch cancelled or cleared part-way writes no file: a partial one could never be replaced later (#213)
+        const interrupted = tracker.kind === 'batch' && tracker.members.some(id => job(id)?.error === 'Cancelled')
+        if (tracker.completedEntries.length > 0 && !interrupted) {
           // Sort by playlist position to maintain order
           tracker.completedEntries.sort((a, b) => a.position - b.position)
 
@@ -4905,7 +5029,9 @@ export class Downloader extends EventEmitter {
           const baseDir = tracker.resolvedPlaylistFolder || tracker.outputDir
           const tracks = tracker.completedEntries.map(e => {
             let relativePath = e.absolutePath
-            if (relativePath.startsWith(baseDir)) {
+            // Only a file inside baseDir is made relative: "Workout 2025/…" must not lose "Workout" from a
+            // sibling folder's name (a separator has to follow the prefix). Anything else stays absolute.
+            if (relativePath.startsWith(baseDir) && (/[/\\]$/.test(baseDir) || /^[/\\]/.test(relativePath.slice(baseDir.length)))) {
               relativePath = relativePath.slice(baseDir.length)
               relativePath = relativePath.replace(/^[/\\]/, '')
             }
@@ -4917,7 +5043,7 @@ export class Downloader extends EventEmitter {
             }
           })
 
-          this.generateM3U(tracker.playlistName, baseDir, tracks, tracker.m3uNameTemplate)
+          this.generateM3U(tracker.playlistName, baseDir, tracks, tracker.m3uNameTemplate, tracker.kind === 'batch')
           console.log(`[Downloader] M3U generated for "${tracker.playlistName}" (${tracks.length} tracks) at ${baseDir}`)
         } else {
           console.warn(`[Downloader] No M3U entries for "${tracker.playlistName}" — all tracks failed`)
@@ -4946,7 +5072,8 @@ export class Downloader extends EventEmitter {
       title: string
       relativePath: string
     }>,
-    nameTemplate?: string
+    nameTemplate?: string,
+    neverReplace = false
   ): string {
     try {
       const now = new Date()
@@ -4983,7 +5110,8 @@ export class Downloader extends EventEmitter {
       fs.mkdirSync(outputDir, { recursive: true })
 
       // Write the file
-      fs.writeFileSync(m3uPath, content, 'utf8')
+      // A batch never replaces a playlist file that is already there: 'wx' fails instead (#213)
+      fs.writeFileSync(m3uPath, content, { encoding: 'utf8', flag: neverReplace ? 'wx' : 'w' })
       console.log(`[Downloader] Generated M3U playlist: ${m3uPath}`)
 
       return m3uPath
