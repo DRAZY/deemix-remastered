@@ -97,7 +97,9 @@ export interface ErrorDetails {
 
 export interface FailedTrack {
   id: string
-  trackId?: string | number  // Deezer track ID for lookup
+  trackId?: string | number  // Deezer or Qobuz track ID
+  // The request that asks for this track again: which service, and the single-track request body (#233)
+  retry?: { service: 'deezer' | 'qobuz'; body: Record<string, unknown> }
   title: string
   artist?: string
   albumTitle?: string
@@ -161,6 +163,10 @@ export interface DownloadItem {
   // (Link Analyzer "both") row shows each track's real D/Q origin on expand.
   tracks?: DownloadTrackEntry[]
   trackIds?: string[]  // Server-side download IDs for individual tracks
+  // For each of trackIds, the request that asks for that track again, as the server gave it when the row was made (#233)
+  occurrences?: NonNullable<FailedTrack['retry']>[]
+  // Failed tracks a "Retry failed" could not send again; they stay failed on the row (#233)
+  refusedTracks?: FailedTrack[]
   // Catalog ids of the tracks contained in an album/playlist row — feeds the
   // duplicate toast so a single-track re-attempt of an album-downloaded song
   // is refused at enqueue instead of creating a row the ISRC layer must skip.

@@ -861,6 +861,7 @@ export const useDownloadStore = defineStore('downloads', () => {
           return
         }
         item.trackIds = data.ids
+        item.occurrences = data.retry
         item.totalTracks = data.ids.length
         item.status = 'downloading'
         saveDownloads()
@@ -967,6 +968,7 @@ export const useDownloadStore = defineStore('downloads', () => {
         }
         console.log(`[DownloadStore] Playlist ${item.title}: received ${data.ids.length} IDs from server`)
         item.trackIds = data.ids
+        item.occurrences = data.retry
         // Update totalTracks to match actual download count (may differ from UI track list)
         if (item.totalTracks !== data.ids.length) {
           console.log(`[DownloadStore] Updating totalTracks from ${item.totalTracks} to ${data.ids.length}`)
@@ -1068,6 +1070,7 @@ export const useDownloadStore = defineStore('downloads', () => {
         }
         console.log(`[DownloadStore] Batch "${config.title}": received ${data.ids.length} IDs from server`)
         item.trackIds = data.ids
+        item.occurrences = data.retry
         if (item.totalTracks !== data.ids.length) {
           item.totalTracks = data.ids.length
         }
@@ -1152,6 +1155,7 @@ export const useDownloadStore = defineStore('downloads', () => {
           return
         }
         item.trackIds = data.ids
+        item.occurrences = data.retry
         if (item.totalTracks !== data.ids.length) item.totalTracks = data.ids.length
         item.status = 'downloading'
         saveDownloads()
@@ -1395,7 +1399,9 @@ export const useDownloadStore = defineStore('downloads', () => {
     // server-side) get captured here for the duplicate toast.
     const knownCatalogIds = new Set((item.catalogTrackIds || []).map(asCatalogKey))
 
+    let n = -1
     for (const trackId of trackIds) {
+      n++
       const serverItem = queueMap.get(trackId)
       if (serverItem) {
         if (serverItem.trackId != null) {
@@ -1463,6 +1469,9 @@ export const useDownloadStore = defineStore('downloads', () => {
           failedTracks.push({
             id: trackId,
             trackId: serverItem.trackId || trackId,
+            // The request this row made for this track, by its place in the row and not by the job, which another
+            // row may share (#233)
+            retry: item.occurrences?.[n],
             title: serverItem.trackTitle || serverItem.title || i18n.global.t('common.unknownTrack'),
             artist: serverItem.trackArtist || serverItem.artist,
             albumTitle: serverItem.albumTitle,
@@ -1513,6 +1522,11 @@ export const useDownloadStore = defineStore('downloads', () => {
       changed = true
     }
 
+    // Tracks a retry could not send again are still failed tracks of this row (#233)
+    const refused = item.refusedTracks || []
+    failedTracks.push(...refused)
+    errorCount += refused.length
+    const total = trackIds.length + refused.length
     // Only update failedTracks if the count changed (avoid deep comparison)
     if ((item.failedTracks?.length || 0) !== failedTracks.length) {
       item.failedTracks = failedTracks
@@ -1558,12 +1572,12 @@ export const useDownloadStore = defineStore('downloads', () => {
     }
 
     const processedCount = completedCount + errorCount
-    if (processedCount >= trackIds.length) {
+    if (processedCount >= total) {
       const newStatus = errorCount > 0 ? 'error' : 'completed'
       if (item.status !== newStatus) {
         item.status = newStatus
         if (errorCount > 0) {
-          item.error = i18n.global.t('downloads.tracksFailedOf', { failed: errorCount, total: trackIds.length })
+          item.error = i18n.global.t('downloads.tracksFailedOf', { failed: errorCount, total })
         }
         changed = true
 
@@ -1572,14 +1586,14 @@ export const useDownloadStore = defineStore('downloads', () => {
         if (item.refresh) {
           if (newStatus === 'completed') {
             toastStore.success(i18n.global.t('notifications.tagsRefreshed', { title: item.title }))
-          } else if (errorCount === trackIds.length) {
+          } else if (errorCount === total) {
             toastStore.error(i18n.global.t('notifications.tagRefreshFailed', { title: item.title }))
           } else {
             toastStore.warning(i18n.global.t('notifications.tagsRefreshedSkipped', { title: item.title, count: errorCount }, errorCount))
           }
         } else if (newStatus === 'completed') {
           toastStore.success(i18n.global.t('notifications.downloaded', { title: item.title }))
-        } else if (errorCount === trackIds.length) {
+        } else if (errorCount === total) {
           toastStore.error(i18n.global.t('notifications.downloadFailedTitle', { title: item.title }))
         } else {
           toastStore.warning(i18n.global.t('notifications.downloadedWithFailures', { title: item.title, count: errorCount }, errorCount))
@@ -1754,7 +1768,9 @@ export const useDownloadStore = defineStore('downloads', () => {
         playlistName: item.batchConfig.playlistName,
         title: item.title,
         cover: item.batchConfig.cover,
-        totalTracks: item.batchConfig.trackIds.length
+        totalTracks: item.batchConfig.trackIds.length,
+        // A Qobuz batch goes back to Qobuz: its ids mean other songs on Deezer (#233)
+        service: item.source === 'qobuz' ? 'qobuz' : 'deezer'
       })
     } else if (item.type === 'playlist' && item.playlist) {
       toastStore.info(i18n.global.t('notifications.retryingPlaylist', { title: item.title }))
@@ -1809,24 +1825,52 @@ export const useDownloadStore = defineStore('downloads', () => {
     // Queue each failed track on the server and collect the new download IDs.
     // These IDs are appended to the parent item's trackIds so the polling
     // system tracks them under the original album/playlist — no separate entries.
+    // How to ask for a failed track again: the request the row made for it, kept with the failure. A row made
+    // before this fix has none; then only what the row itself recorded is used: the track's service from its
+    // track list, and a playlist's place from the list the row was made from. A Qobuz album or playlist row never
+    // recorded its album or owner, so its older failures stay listed rather than being guessed (#233).
+    const requestFor = (failed: FailedTrack): FailedTrack['retry'] => {
+      if (failed.retry) return failed.retry
+      const service = item.tracks?.find(t => t.id === failed.id)?.source ?? item.source
+      const body: Record<string, unknown> = { trackId: failed.trackId || failed.id, ...retryContext }
+      if (item.type === 'playlist') {
+        // Its place comes only from the exact list the row was made from, and only when the track is in it once.
+        // Otherwise the failure stays listed rather than being sent to a guessed place.
+        const mixed = item.id.startsWith('mixed_')
+        if (mixed) body.playlistName = item.title
+        const made = ((mixed ? item.catalogTrackIds : item.batchConfig?.trackIds) ?? []).map(String)
+        const at = made.indexOf(String(body.trackId))
+        if (!body.playlistName || at < 0 || made.lastIndexOf(String(body.trackId)) !== at) return undefined
+        body.playlistPosition = at + 1
+      } else if (service !== 'deezer') return undefined
+      return service ? { service, body } : undefined
+    }
     const newTrackIds: string[] = []
+    const accepted: NonNullable<FailedTrack['retry']>[] = []
+    const refused: FailedTrack[] = []
     for (const failed of item.failedTracks) {
-      const trackId = failed.trackId || failed.id
-      if (!trackId) continue
-      try {
-        const response = await fetch(`http://127.0.0.1:${serverPort.value}/api/download`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ trackId, ...retryContext })
-        })
-        if (!response.ok) continue
-        const data = await response.json()
-        if (data.id) {
-          newTrackIds.push(data.id)
+      const request = requestFor(failed)
+      // Kept on the failure: once the row's track list moves on, a refused track could not be worked out again
+      if (request) failed.retry = request
+      let newId: string | undefined
+      if (request) {
+        try {
+          // Each track goes back to its own service, asked for the way it first was (#233)
+          const response = await fetch(`http://127.0.0.1:${serverPort.value}${request.service === 'qobuz' ? '/api/qobuz/download' : '/api/download'}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(request.body)
+          })
+          if (response.ok) {
+            const data = await response.json()
+            newId = data.id || data.downloadId
+          }
+        } catch (e) {
+          console.error(`[DownloadStore] Failed to retry track ${failed.trackId}:`, e)
         }
-      } catch (e) {
-        console.error(`[DownloadStore] Failed to retry track ${trackId}:`, e)
       }
+      // An accepted track leaves the failed list; one that was refused, or can't be asked for, stays on it (#233)
+      if (request && newId) { newTrackIds.push(newId); accepted.push(request) } else refused.push(failed)
     }
 
     if (newTrackIds.length > 0) {
@@ -1836,10 +1880,12 @@ export const useDownloadStore = defineStore('downloads', () => {
       item.previouslyCompletedTracks = (item.previouslyCompletedTracks || 0) + (item.completedTracks || 0)
       item.originalTotalTracks = item.originalTotalTracks || item.totalTracks
       item.trackIds = newTrackIds
-      item.totalTracks = newTrackIds.length
+      item.occurrences = accepted
+      item.totalTracks = newTrackIds.length + refused.length
       item.completedTracks = 0
       item.progress = 0
-      item.failedTracks = []
+      item.failedTracks = refused
+      item.refusedTracks = refused
       item.error = undefined
       item.status = 'downloading'
       saveDownloads()

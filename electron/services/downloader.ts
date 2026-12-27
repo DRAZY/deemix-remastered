@@ -326,7 +326,10 @@ export class Downloader extends EventEmitter {
     // into the album folder (#121); playlists must NOT inherit that fallback —
     // doing so put the playlist M3U inside the first track's album folder
     // whenever playlist folders were off (#138). See recordM3UEntry.
-    kind: 'album' | 'playlist'
+    kind: 'album' | 'playlist' | 'batch'
+    // A batch only (#213): the jobs of its songs, and whether its songs get a playlist folder
+    members: string[]
+    ownFolder: boolean
     // The playlist's own folder, captured from the first track that carries it
     // (set only when createPlaylistFolder is on). The M3U is written here — next
     // to the music — instead of the download root, and its relative paths are
@@ -350,6 +353,11 @@ export class Downloader extends EventEmitter {
 
   constructor() {
     super()
+    // A batch's playlist file is written when each of its songs has ended. A song reports only to the tracker it
+    // was first queued for, and a cancelled one to none, so every batch looks again whenever any song ends (#213).
+    for (const ended of ['complete', 'error', 'cancelled']) {
+      this.on(ended, () => this.playlistM3UTracker.forEach((t, id) => { if (t.kind === 'batch') this.checkM3UComplete(id) }))
+    }
   }
 
   /**
@@ -794,6 +802,7 @@ export class Downloader extends EventEmitter {
       // Record as processed for M3U tracking — this track won't go through processDownload
       if (options._m3uTrackerId) {
         this.recordM3UFailure(options._m3uTrackerId || options.playlistName || "")
+        this.playlistM3UTracker.get(options._m3uTrackerId)?.members.push(existingDownload.id)
       }
       return existingDownload.id
     }
@@ -813,6 +822,7 @@ export class Downloader extends EventEmitter {
     }
 
     this.activeDownloads.set(downloadId, progress)
+    if (options._m3uTrackerId) this.playlistM3UTracker.get(options._m3uTrackerId)?.members.push(downloadId)
     this.downloadQueue.push({ id: downloadId, options })
     this.emit('queued', progress)
     console.log(`[Downloader] Queued download ${downloadId}, queue size: ${this.downloadQueue.length}`)
@@ -961,7 +971,7 @@ export class Downloader extends EventEmitter {
 
       // M3U bookkeeping for playlist tracks — records the real on-disk path so
       // the generated playlist file matches disk exactly (Deezer parity).
-      const recordM3U = (absolutePath: string) => {
+      const recordM3U = (absolutePath: string, elsewhere = false) => {
         if (options._m3uTrackerId) {
           this.recordM3UEntry(options._m3uTrackerId || options.playlistName || '', {
             position: options.m3uPosition || options.playlistPosition || 0,
@@ -969,6 +979,7 @@ export class Downloader extends EventEmitter {
             artist: shim.ART_NAME || 'Unknown Artist',
             title: progress.trackTitle || shim.SNG_TITLE || 'Unknown Track',
             absolutePath,
+            elsewhere,
             playlistFolder: progress.playlistFolder,
             albumFolder: progress.albumRootFolder || progress.albumFolder
           })
@@ -985,7 +996,7 @@ export class Downloader extends EventEmitter {
           progress.status = 'completed'
           progress.progress = 100
           progress.skippedAsDuplicate = true
-          recordM3U(existingPath)
+          recordM3U(existingPath, true)
           this.emit('progress', progress)
           progress.path = existingPath
           this.emit('complete', { ...progress })
@@ -1526,6 +1537,7 @@ export class Downloader extends EventEmitter {
             artist: trackInfo.ART_NAME || 'Unknown Artist',
             title: progress.trackTitle || trackInfo.SNG_TITLE || 'Unknown Track',
             absolutePath: existingPath,
+            elsewhere: true,
             playlistFolder: progress.playlistFolder,
             albumFolder: progress.albumRootFolder || progress.albumFolder
           })
@@ -4829,7 +4841,7 @@ export class Downloader extends EventEmitter {
    * As tracks complete, their actual paths are collected. When all tracks
    * are done, the M3U is generated with paths that match the files on disk.
    */
-  registerPlaylistForM3U(trackerId: string, playlistName: string, outputDir: string, totalTracks: number, m3uNameTemplate?: string, kind: 'album' | 'playlist' = 'playlist'): void {
+  registerPlaylistForM3U(trackerId: string, playlistName: string, outputDir: string, totalTracks: number, m3uNameTemplate?: string, kind: 'album' | 'playlist' | 'batch' = 'playlist', ownFolder = false): void {
     this.playlistM3UTracker.set(trackerId, {
       outputDir,
       kind,
@@ -4837,6 +4849,8 @@ export class Downloader extends EventEmitter {
       processedCount: 0,
       m3uNameTemplate: m3uNameTemplate || '%playlist%',
       completedEntries: [],
+      members: [],
+      ownFolder,
       playlistName,
       lastActivity: Date.now(),
       activityTimer: null
@@ -4870,6 +4884,7 @@ export class Downloader extends EventEmitter {
     artist: string
     title: string
     absolutePath: string
+    elsewhere?: boolean  // a library copy somewhere else stood in for this song, so its folder says nothing
     playlistFolder?: string
     albumFolder?: string
   }): void {
@@ -4886,7 +4901,11 @@ export class Downloader extends EventEmitter {
     // accepts only a real playlist folder; absent one, baseDir stays outputDir.
     const candidate = tracker.kind === 'album'
       ? (entry.playlistFolder || entry.albumFolder)
-      : entry.playlistFolder
+      // A batch goes where its own songs are: the first folder under the download folder. Read from a song's real
+      // path, so a skipped song and a folder template with %date% resolve exactly as the audio did (#213).
+      : tracker.kind === 'batch'
+        ? (tracker.ownFolder && !entry.elsewhere ? path.join(tracker.outputDir, path.relative(tracker.outputDir, entry.absolutePath).split(path.sep)[0]) : undefined)
+        : entry.playlistFolder
     if (candidate && !tracker.resolvedPlaylistFolder) {
       tracker.resolvedPlaylistFolder = candidate
     }
@@ -4929,7 +4948,10 @@ export class Downloader extends EventEmitter {
     if (!tracker) return
 
     // Generate M3U when all tracks are processed (success + failure)
-    if (tracker.processedCount >= tracker.totalTracks) {
+    // A batch is done when every one of its songs has ended, however long that takes; the quiet timer and the
+    // count it forces do not apply to it (#213)
+    const ended = (id: string) => ['completed', 'error'].includes(this.activeDownloads.get(id)?.status as string)
+    if (tracker.kind === 'batch' ? tracker.members.length >= tracker.totalTracks && tracker.members.every(ended) : tracker.processedCount >= tracker.totalTracks) {
       try {
         if (tracker.completedEntries.length > 0) {
           // Sort by playlist position to maintain order
@@ -4953,7 +4975,7 @@ export class Downloader extends EventEmitter {
             }
           })
 
-          this.generateM3U(tracker.playlistName, baseDir, tracks, tracker.m3uNameTemplate)
+          this.generateM3U(tracker.playlistName, baseDir, tracks, tracker.m3uNameTemplate, tracker.kind === 'batch')
           console.log(`[Downloader] M3U generated for "${tracker.playlistName}" (${tracks.length} tracks) at ${baseDir}`)
         } else {
           console.warn(`[Downloader] No M3U entries for "${tracker.playlistName}" — all tracks failed`)
@@ -4982,7 +5004,8 @@ export class Downloader extends EventEmitter {
       title: string
       relativePath: string
     }>,
-    nameTemplate?: string
+    nameTemplate?: string,
+    neverReplace = false
   ): string {
     try {
       const now = new Date()
@@ -5019,7 +5042,8 @@ export class Downloader extends EventEmitter {
       fs.mkdirSync(outputDir, { recursive: true })
 
       // Write the file
-      fs.writeFileSync(m3uPath, content, 'utf8')
+      // A batch never replaces a playlist file that is already there: 'wx' fails instead (#213)
+      fs.writeFileSync(m3uPath, content, { encoding: 'utf8', flag: neverReplace ? 'wx' : 'w' })
       console.log(`[Downloader] Generated M3U playlist: ${m3uPath}`)
 
       return m3uPath

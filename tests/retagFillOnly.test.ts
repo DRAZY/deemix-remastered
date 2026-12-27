@@ -1,7 +1,7 @@
 // #223, fill-only retag on top of safe tag writes.
 // #223: retag fills empty release tags only, from an album the file names, unless the user ticks Replace existing.
 // (Byte-for-byte parity with the earlier writer for overwrite and refresh was proven in the design harness.)
-import { afterEach, expect, mock, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test'
 import { EventEmitter } from 'events'
 import * as https from 'https'
 import * as fs from 'fs'
@@ -41,13 +41,14 @@ function answer(p: string): any {
   if ((m = p.match(/^\/album\/(\d+)$/))) { const a = albums[Number(m[1])]; return { id: Number(m[1]), title: a.title, artist: { name: a.artist }, upc: a.upc, label: a.label, release_date: a.date, genres: { data: [{ name: a.genre }] }, nb_tracks: a.tracks.length, record_type: a.tracks.length === 1 ? 'single' : 'album' } }
   return { error: { code: 800 } }
 }
-spyOn(https, 'get').mockImplementation(((url: string, _o: any, cb: (res: any) => void) => {
+const httpsSpy = spyOn(https, 'get').mockImplementation(((url: string, _o: any, cb: (res: any) => void) => {
   const req: any = new EventEmitter(); req.destroy = () => {}
   const res: any = new EventEmitter()
   queueMicrotask(() => { cb(res); res.emit('data', Buffer.from(JSON.stringify(answer(decodeURIComponent(new URL(String(url)).pathname))))); res.emit('end') })
   return req
 }) as any)
 afterEach(() => quota.clear())
+afterAll(() => httpsSpy.mockRestore()) // later test files use https.get themselves
 
 // ---- fixtures: real encoder audio under hand-set tags ------------------------------------------------------------------
 const ALL = Object.fromEntries(['title', 'artist', 'album', 'albumArtist', 'trackNumber', 'trackTotal', 'discNumber', 'isrc', 'year', 'date', 'bpm', 'genre', 'trackLength', 'explicitLyrics', 'albumBarcode', 'albumLabel', 'copyright', 'releaseType', 'replayGain'].map(k => [k, true])) as any
