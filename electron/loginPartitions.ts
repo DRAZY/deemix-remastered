@@ -60,9 +60,12 @@ export const PRESS_LOGIN_RETRY = `{ ${VISIBLE}
 export function retryLoginAfterCheck(wc: Electron.WebContents): () => void {
   let held = false
   let done = false
+  // Taken while the window is alive: the unhook runs from 'closed', when the WebContents can no longer be used.
+  const webRequest = wc.session.webRequest
+  const windowId = wc.id
   const run = (code: string) => wc.executeJavaScriptInIsolatedWorld(LOGIN_RETRY_WORLD, [{ code }]).catch(() => { /* the user can still press it */ })
-  wc.session.webRequest.onCompleted({ urls: ['https://*.deezer.com/*'] }, ({ url, statusCode, webContentsId }) => {
-    if (webContentsId !== wc.id || done) return
+  webRequest.onCompleted({ urls: ['https://*.deezer.com/*'] }, ({ url, statusCode, webContentsId }) => {
+    if (webContentsId !== windowId || done) return
     const u = new URL(url)
     if (u.pathname === '/ajax/gw-light.php' && u.searchParams.get('method') === 'deezer_userAuth') {
       held = statusCode === 428
@@ -73,5 +76,10 @@ export function retryLoginAfterCheck(wc: Electron.WebContents): () => void {
       run(PRESS_LOGIN_RETRY)
     }
   })
-  return () => wc.session.webRequest.onCompleted(null)
+  let unhooked = false
+  return () => {
+    if (unhooked) return
+    unhooked = true
+    try { webRequest.onCompleted(null) } catch { /* the session is already gone */ }
+  }
 }

@@ -121,6 +121,19 @@ describe('#218 resend after a passed security check', () => {
     expect(mainSrc.includes('const stopCheckWatch = retryLoginAfterCheck(loginWindow.webContents)')).toBe(true)
     expect(/const cleanup = \(\) => \{\s*stopCheckWatch\(\)/.test(mainSrc)).toBe(true)
   })
+
+  test('the unhook still works once the window is destroyed, and a second call does nothing', () => {
+    const w = fakeWindow()
+    const stop = lp.retryLoginAfterCheck(w.wc)
+    // Electron: a destroyed WebContents throws on use, and 'closed' runs the cleanup after that.
+    const webRequest = w.wc.session.webRequest
+    Object.defineProperty(w.wc, 'session', { get() { throw new Error('Object has been destroyed') } })
+    Object.defineProperty(w.wc, 'id', { get() { throw new Error('Object has been destroyed') } })
+    expect(() => stop()).not.toThrow()
+    expect(w.hooked()).toBe(false)
+    webRequest.onCompleted = () => { throw new Error('called twice') }
+    expect(() => stop()).not.toThrow()
+  })
 })
 
 describe('#218 the press fails safe', () => {
