@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import fs from 'fs'
 import { tmpdir } from 'os'
-import { join } from 'path'
+import { isAbsolute, join } from 'path'
 import { SETTINGS, fakeQobuzFiles, fastTimers, makeServer, services, setGet } from './batchRig'
 
 let dir = ''
@@ -282,7 +282,7 @@ test('#213 a batch is not done until every song it was told to expect has been q
 test('#213 a song skipped because the library already has it elsewhere does not drag the playlist file to that folder', async () => {
   fakeQobuzFiles()
   const { qobuzAuth } = await services()
-  const { libraryIndex } = await import('/Users/maximus/vibecode/deemix-remastered/electron/services/libraryIndex')
+  const { libraryIndex } = await import(join(import.meta.dir, '..', 'electron', 'services', 'libraryIndex'))
   fs.mkdirSync(join(dir, 'Other'))
   fs.writeFileSync(join(dir, 'Other', 'old.flac'), 'abc')
   await (libraryIndex as any).ensureLoaded()
@@ -409,4 +409,20 @@ test('#213 a playlist download sharing a song with another download lists what i
   open['11']()
   await finished(sent.body.ids)
   expect(entries(m3u())).toEqual(['001 - Song 11.flac'])
+})
+
+// A sibling folder whose name starts with this playlist's ("Workout 2025" beside "Workout") is not inside it: the
+// shared song's entry must still lead to the file, never a path with part of the folder name cut off.
+test('#213 a shared song from a sibling folder with a longer name is listed by a path that exists', async () => {
+  let release = () => {}
+  const gate = new Promise<void>(r => { release = r })
+  fakeQobuzFiles(url => url.endsWith('/12') ? gate : undefined)
+  const { call } = await makeServer(SETTINGS(dir, { createPlaylistFolder: true }))
+  const first = await call('handleQobuzDownloadBatch', { trackIds: [12], playlistName: 'Workout 2025' })
+  const mix = await call('handleQobuzDownloadBatch', { trackIds: [11, 12], playlistName: 'Workout' })
+  release()
+  await finished([...first.body.ids, ...mix.body.ids])
+  const listed = entries(m3u('Workout.m3u8', join(dir, 'Workout')))
+  expect(listed.length).toBe(2)
+  for (const e of listed) expect(fs.existsSync(isAbsolute(e) ? e : join(dir, 'Workout', e))).toBe(true)
 })

@@ -5029,7 +5029,9 @@ export class Downloader extends EventEmitter {
           const baseDir = tracker.resolvedPlaylistFolder || tracker.outputDir
           const tracks = tracker.completedEntries.map(e => {
             let relativePath = e.absolutePath
-            if (relativePath.startsWith(baseDir)) {
+            // Only a file inside baseDir is made relative: "Workout 2025/…" must not lose "Workout" from a
+            // sibling folder's name (a separator has to follow the prefix). Anything else stays absolute.
+            if (relativePath.startsWith(baseDir) && (/[/\\]$/.test(baseDir) || /^[/\\]/.test(relativePath.slice(baseDir.length)))) {
               relativePath = relativePath.slice(baseDir.length)
               relativePath = relativePath.replace(/^[/\\]/, '')
             }
