@@ -1,5 +1,4 @@
 import { EventEmitter } from 'events'
-import { collectDeezerPages } from './deezerPages'
 import { app } from 'electron'
 import { join } from 'path'
 import { readFile } from 'fs/promises'
@@ -937,11 +936,11 @@ class ArtistSyncEngine extends EventEmitter {
   // and a genuine quota exhaustion surfaces as "Quota limit exceeded" (distinct
   // from an actually-unavailable release, which returns an empty tracklist).
   private async fetchDeezerAlbumTracks(albumId: number): Promise<DeezerAlbumTrack[]> {
-    // A broken answer is an error, never an empty album: an empty list marks the album as fully downloaded.
-    return collectDeezerPages<DeezerAlbumTrack>(
-      (index) => fetchDeezerPublicJson(`https://api.deezer.com/album/${albumId}/tracks?limit=100&index=${index}`, { label: `album ${albumId} tracks` }),
-      { label: 'album' }
+    const parsed = await fetchDeezerPublicJson<{ data?: DeezerAlbumTrack[] }>(
+      `https://api.deezer.com/album/${albumId}/tracks?limit=200`,
+      { label: `album ${albumId} tracks` }
     )
+    return parsed.data || []
   }
 }
 
