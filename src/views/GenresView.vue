@@ -92,14 +92,18 @@ async function selectQobuzFeed(type: string) {
   await resetQobuzGrid()
 }
 
+let qGen = 0 // bumped per genre or feed: an answer for one the user has left writes nothing
 async function resetQobuzGrid() {
+  qGen++
   qItems.value = []
   qTotal.value = 0
+  qLoadingMore.value = false // a page still loading for the previous genre no longer blocks this one
   await loadQobuzPage(true)
 }
 
 async function loadQobuzPage(initial = false) {
   if (qLoadingMore.value || !qActiveGenre.value) return
+  const gen = qGen
   qLoadingMore.value = true
   if (initial) { isLoading.value = true; hasError.value = false }
   try {
@@ -108,15 +112,18 @@ async function loadQobuzPage(initial = false) {
     )
     if (!r.ok) throw new Error(`feed: ${r.status}`)
     const d = await r.json()
+    if (gen !== qGen) return
     const existing = new Set(qItems.value.map(a => String(a.id)))
     qItems.value = [...qItems.value, ...(d.items || []).map(mapQobuzAlbum).filter((a: Album) => !existing.has(String(a.id)))]
     qTotal.value = d.total ?? qItems.value.length
   } catch (e: any) {
     console.error('Failed to load Qobuz genre feed:', e)
-    if (qItems.value.length === 0) { hasError.value = true; errorMessage.value = e?.message || '' }
+    if (gen === qGen && source.value === 'qobuz' && qItems.value.length === 0) { hasError.value = true; errorMessage.value = e?.message || '' }
   } finally {
-    qLoadingMore.value = false
-    if (initial) isLoading.value = false
+    if (gen === qGen) {
+      qLoadingMore.value = false
+      if (initial) isLoading.value = false
+    }
   }
 }
 
@@ -161,12 +168,12 @@ async function selectGenre(id: number) {
     picks.value = d.picks || []
     chartTracks.value = d.chartTracks || []
     chartAlbums.value = d.chartAlbums || []
-    if (!picks.value.length && !chartTracks.value.length && !chartAlbums.value.length) {
+    if (!picks.value.length && !chartTracks.value.length && !chartAlbums.value.length && source.value === 'deezer') {
       hasError.value = true
     }
   } catch (e) {
     console.error('Failed to load genre browse:', e)
-    if (gen === genreGen) hasError.value = true
+    if (gen === genreGen && source.value === 'deezer') hasError.value = true // never on the Qobuz page
   } finally {
     if (gen === genreGen) isLoading.value = false
   }
