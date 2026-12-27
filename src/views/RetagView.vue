@@ -1,61 +1,15 @@
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToastStore } from '../stores/toastStore'
-import { createRetagRuns } from '../utils/retagRuns'
+import { retagSession, fieldKeys, type ScannedFile, type FileResult } from '../utils/retagSession'
 
 const { t } = useI18n()
 const toastStore = useToastStore()
 
 const serverPort = ref(6595)
-const folder = ref<string>('')
-const isScanning = ref(false)
-const isRunning = ref(false)
-const dryRun = ref(false)
-const cancelRequested = ref(false)
-// Off by default and after every run: by default a retag only fills tags a file lacks (#223).
-const replaceExisting = ref(false)
-const overwriteShown = ref(false) // the results on screen came from a run that replaced existing details
-const runs = createRetagRuns()
-
-interface ScannedFile {
-  path: string
-  name: string
-  format: 'mp3' | 'flac' | null
-  isrc: string | null
-  status: 'matched' | 'no-isrc' | 'unsupported' | 'unreadable'
-}
-interface TagChange { field: string; tag?: string; from: string | null; to: string }
-interface FileResult {
-  status: 'updated' | 'skipped' | 'failed' | 'preview' | 'pending'
-  preview?: boolean // the mode this row was run in, so its retry runs the same way
-  fields?: Readonly<Record<string, boolean>> // and the fields it was run with: a retry repeats exactly that attempt
-  changes: TagChange[]
-  unavailable?: string[]
-  unchanged?: string[]
-  kept?: string[]  // release tags left alone because the file already had a different value
-  withheld?: Array<{ field: string; why: 'album' | 'barcode' | 'number' }>  // empty release tags not filled, and why
-  reason?: string
-  error?: string
-  source?: 'deezer' | 'qobuz'  // which catalog sourced the tags (#108) — disclosed as a chip
-}
-
-const files = ref<ScannedFile[]>([])
-const results = reactive<Record<string, FileResult>>({})
-const progress = reactive({ current: 0, total: 0 })
-
-// Fields the public API can source. UPC + Label default ON (the gap users hit);
-// the rest are opt-in so we never silently overwrite carefully-tagged data.
-const fieldKeys = [
-  'albumBarcode', 'albumLabel', 'copyright', 'releaseType', 'replayGain', 'genre', 'isrc', 'year', 'date', 'bpm', 'trackLength',
-  'trackNumber', 'trackTotal', 'discNumber', 'explicitLyrics', 'albumArtist', 'album', 'artist', 'title'
-] as const
-type FieldKey = typeof fieldKeys[number]
-const fields = reactive<Record<FieldKey, boolean>>({
-  albumBarcode: true, albumLabel: true, copyright: true, releaseType: true, replayGain: false, genre: false, isrc: false, year: false, date: false,
-  bpm: false, trackLength: false, trackNumber: false, trackTotal: false, discNumber: false,
-  explicitLyrics: false, albumArtist: false, album: false, artist: false, title: false
-})
+// The run's state lives in the app-wide Retag session, so it outlives this page visit (see retagSession.ts).
+const { folder, isScanning, isRunning, dryRun, cancelRequested, replaceExisting, overwriteShown, runs, files, results, progress, selected, lastAttempt, fields } = retagSession
 
 const matchedFiles = computed(() => files.value.filter(f => f.status === 'matched'))
 const skippedCount = computed(() => files.value.filter(f => f.status !== 'matched').length)
@@ -63,7 +17,6 @@ const anyFieldSelected = computed(() => fieldKeys.some(k => fields[k]))
 
 // Per-file selection — lets users retag a subset of the folder, or just the
 // file(s) that errored, instead of re-running the whole list.
-const selected = reactive<Record<string, boolean>>({})
 const selectedFiles = computed(() => matchedFiles.value.filter(f => selected[f.path]))
 const allSelected = computed<boolean>({
   get: () => matchedFiles.value.length > 0 && matchedFiles.value.every(f => selected[f.path]),
@@ -86,8 +39,6 @@ const summary = computed(() => {
 onMounted(async () => {
   if (window.electronAPI) serverPort.value = await window.electronAPI.getServerPort()
 })
-// Leaving the page stops the run: nothing more is sent for it, so it can't keep writing beside a new one.
-onBeforeUnmount(() => { cancelRequested.value = true; runs.invalidate() })
 
 function apiUrl(path: string) { return `http://127.0.0.1:${serverPort.value}${path}` }
 
@@ -194,7 +145,6 @@ const failedFiles = computed(() => matchedFiles.value.filter(f => results[f.path
 // A retry repeats the attempt that failed: the same mode and the same fields, never the ones ticked since. "Retry
 // failed" takes the rows that failed in the last run's way; a row that failed another way keeps its own retry.
 const attemptKey = (r?: FileResult) => JSON.stringify([r?.preview ?? dryRun.value, r?.fields ? Object.keys(r.fields).sort() : null])
-const lastAttempt = ref<string | null>(null)
 // Every retry button says whether it previews or applies, and its tooltip names the fields it will send.
 const retryFields = (r?: FileResult) => Object.keys(r?.fields || {}).map(k => t('settings.tags.' + k)).join(', ')
 const retryableFailed = computed(() => anyFieldSelected.value ? failedFiles.value.filter(f => attemptKey(results[f.path]) === lastAttempt.value) : [])
