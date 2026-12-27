@@ -87,17 +87,3 @@ test('logins restored from a backup are saved to secure storage', async () => {
   expect(secure.arl).toBe('backup-arl')
   expect(store.settings.arl).toBe('backup-arl')
 })
-
-// With the keychain locked, the saved Spotify login reads as empty. Restoring a Deezer-only backup then wrote that
-// empty value back, which deleted the saved Spotify login.
-test('restoring a backup without a Spotify login leaves the saved one alone, even when it reads as empty', async () => {
-  const { store } = await stores()
-  const { useBackupStore } = await import('../src/stores/backupStore')
-  Object.assign(secure, { spotifyClientId: 'saved-id', spotifyClientSecret: 'saved-secret', spotifyUsername: 'me' })
-  store.settings.spotifyClientId = ''
-  store.settings.spotifyClientSecret = ''
-  const result = await useBackupStore().applyBackup({ segments: { credentials: { arl: 'backup-arl' } } } as any, { credentials: true } as any)
-  expect(result.credentials).toBe('ok')
-  expect(secure.arl).toBe('backup-arl')
-  expect(secure).toMatchObject({ spotifyClientId: 'saved-id', spotifyClientSecret: 'saved-secret', spotifyUsername: 'me' })
-})

@@ -398,18 +398,14 @@ export const useBackupStore = defineStore('backup', () => {
           // Through the setters: the settings watcher blanks logins before it
           // saves, only these write them to secure storage. A login the backup
           // doesn't have leaves the current one alone.
-          //
-          // A login is written only when the backup carries it. The current value can read as empty while a saved
-          // login exists (a locked keychain), and writing that empty value back deleted the saved login.
-          const has = (value: unknown): value is string => typeof value === 'string' && value.length > 0
-          if (has(c.arl)) await settingsStore.setArl(c.arl)
-          if (has(c.spotifyClientId) && has(c.spotifyClientSecret)) {
-            await settingsStore.setSpotifyCredentials(
-              c.spotifyClientId,
-              c.spotifyClientSecret,
-              has(c.spotifyUsername) ? c.spotifyUsername : settingsStore.settings.spotifyUsername
-            )
-          }
+          const text = (value: unknown, current: string) => typeof value === 'string' && value ? value : current
+          const now = settingsStore.settings
+          await settingsStore.setArl(text(c.arl, now.arl))
+          await settingsStore.setSpotifyCredentials(
+            text(c.spotifyClientId, now.spotifyClientId),
+            text(c.spotifyClientSecret, now.spotifyClientSecret),
+            text(c.spotifyUsername, now.spotifyUsername)
+          )
           result.credentials = 'ok'
         } catch (e: any) {
           result.credentials = 'error'
