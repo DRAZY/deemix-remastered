@@ -190,6 +190,7 @@ async function loadArtist(artistId: string) {
           }
         } catch { /* placeholder covers it */ }
       }
+      if (gen !== loadGen) return
       artist.value = {
         id: a.id, name: a.name,
         source: 'qobuz', qobuzId: a.id,
@@ -216,6 +217,7 @@ async function loadArtist(artistId: string) {
       fetch(`http://127.0.0.1:${port}/api/qobuz/artist-top-tracks?id=${artistId}`)
         .then(r => r.ok ? r.json() : { items: [] })
         .then(d => {
+          if (gen !== loadGen) return
           const asName = (n: any): string =>
             (n && typeof n === 'object') ? (n.display || n.name || '') : (n || '')
           topTracks.value = (d.items || [])
@@ -239,11 +241,13 @@ async function loadArtist(artistId: string) {
         .catch(() => { /* section stays hidden */ })
     } catch (e) {
       console.error('[ArtistView] Qobuz load error:', e)
-      hasError.value = true
+      if (gen === loadGen) hasError.value = true
     } finally {
-      isLoading.value = false
-      isLoadingDetails.value = false
-      isLoadingFeatured.value = false
+      if (gen === loadGen) {
+        isLoading.value = false
+        isLoadingDetails.value = false
+        isLoadingFeatured.value = false
+      }
     }
     return
   }
@@ -254,6 +258,7 @@ async function loadArtist(artistId: string) {
       deezerAPI.getArtist(artistId),
       deezerAPI.getArtistTopTracks(artistId)
     ])
+    if (gen !== loadGen) return
     artist.value = artistData
     topTracks.value = tracksData
     isLoading.value = false
@@ -267,6 +272,7 @@ async function loadArtist(artistId: string) {
 
     // Try to fetch from server's private API first (proper categorization)
     const discography = await deezerAPI.getArtistDiscographyFromServer(artistId, serverPort)
+    if (gen !== loadGen) return
 
     // Helper to add artist info and sort by date
     const processAndSort = (albumList: Album[]) => {
@@ -306,9 +312,11 @@ async function loadArtist(artistId: string) {
         // Fallback: search for featured appearances
         try {
           const featured = await deezerAPI.getArtistFeaturedIn(artistId, artistData.name, 100)
+          if (gen !== loadGen) return
           featuredInAlbums.value = processAndSort(featured)
         } catch (error) {
           console.error('Failed to load featured-in albums:', error)
+          if (gen !== loadGen) return
         }
         isLoadingFeatured.value = false
       }
@@ -325,6 +333,7 @@ async function loadArtist(artistId: string) {
         })
         .catch(error => {
           console.error('Failed to load featured-in albums:', error)
+          if (gen !== loadGen) return
           isLoadingFeatured.value = false
         })
 

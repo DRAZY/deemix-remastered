@@ -142,8 +142,10 @@ async function loadDeezerGenres() {
   if (genres.value.length > 0) await selectGenre(genres.value[0].id)
 }
 
+let genreGen = 0 // bumped per genre: an answer for a genre the user has left writes nothing
 async function selectGenre(id: number) {
   if (activeGenre.value === id && picks.value.length) return
+  const gen = ++genreGen
   activeGenre.value = id
   isLoading.value = true
   hasError.value = false
@@ -155,6 +157,7 @@ async function selectGenre(id: number) {
     const r = await fetch(`http://127.0.0.1:${await serverPort()}/api/deezer/genre-browse?id=${id}`)
     if (!r.ok) throw new Error(`genre-browse: ${r.status}`)
     const d = await r.json()
+    if (gen !== genreGen) return
     picks.value = d.picks || []
     chartTracks.value = d.chartTracks || []
     chartAlbums.value = d.chartAlbums || []
@@ -163,9 +166,9 @@ async function selectGenre(id: number) {
     }
   } catch (e) {
     console.error('Failed to load genre browse:', e)
-    hasError.value = true
+    if (gen === genreGen) hasError.value = true
   } finally {
-    isLoading.value = false
+    if (gen === genreGen) isLoading.value = false
   }
 }
 
@@ -180,6 +183,7 @@ async function loadDeezerChartPage(kind: 'tracks' | 'albums') {
   const state = dzChart.value[kind]
   if (activeGenre.value == null || state.loading) return
   state.loading = true
+  const gen = genreGen
   try {
     const list = kind === 'tracks' ? chartTracks : chartAlbums
     const r = await fetch(
@@ -187,6 +191,7 @@ async function loadDeezerChartPage(kind: 'tracks' | 'albums') {
     )
     if (r.ok) {
       const d = await r.json()
+      if (gen !== genreGen) return
       const existing = new Set(list.value.map((x: any) => String(x.id)))
       const fresh = (d.items || []).filter((x: any) => !existing.has(String(x.id)))
       if (fresh.length === 0) state.exhausted = true
