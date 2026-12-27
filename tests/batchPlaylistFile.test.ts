@@ -183,18 +183,37 @@ test('#213 a paused batch: nothing is written while a song still waits, and the 
   expect(list[list.length - 1]).toBe('003 - Song 13.flac')
 })
 
-test('#213 a cancelled song does not hold the file back, and a failed one is left out', async () => {
-  const { downloader, qobuzAuth } = await services()
-  const getFileUrl = qobuzAuth.getFileUrl
-  qobuzAuth.getFileUrl = async (id: any) => { if (String(id) === '12') throw new Error('Qobuz: track not available'); return getFileUrl(id) }
-  fakeQobuzFiles(url => url.endsWith('/13') ? new Promise<void>(() => {}) : undefined)   // the third never arrives
+// Review of the build: a partial file from an interrupted batch could never be replaced, because a batch never
+// replaces a file. So an interrupted batch writes none.
+test('#213 a batch cancelled part-way writes no file, and queued again it writes the whole list', async () => {
+  const { downloader } = await services()
+  let stuck = true
+  fakeQobuzFiles(url => url.endsWith('/13') && stuck ? new Promise<void>(() => {}) : undefined)   // the third never arrives
   const { call } = await makeServer(SETTINGS(dir))
   const sent = await call('handleQobuzDownloadBatch', { trackIds: [11, 12, 13], playlistName: 'Mix' })
   await finished(sent.body.ids.slice(0, 2))
-  expect(m3u()).toBe(null)
   downloader.cancelDownload(sent.body.ids[2])
   await finished(sent.body.ids)
-  expect(entries(m3u())).toEqual(['001 - Song 11.flac'])
+  expect(m3u()).toBe(null)
+  expect(downloader.playlistM3UTracker.size).toBe(0)
+  stuck = false
+  await finished((await call('handleQobuzDownloadBatch', { trackIds: [11, 12, 13], playlistName: 'Mix' })).body.ids)
+  expect(entries(m3u())).toEqual(['001 - Song 11.flac', '002 - Song 12.flac', '003 - Song 13.flac'])
+})
+
+test('#213 Clear All part-way through a batch writes no file, and the batch queued again writes the whole list', async () => {
+  const { downloader } = await services()
+  let stuck = true
+  fakeQobuzFiles(url => url.endsWith('/12') && stuck ? new Promise<void>(() => {}) : undefined)
+  const { call } = await makeServer(SETTINGS(dir))
+  const sent = await call('handleQobuzDownloadBatch', { trackIds: [11, 12], playlistName: 'Mix' })
+  await finished([sent.body.ids[0]])
+  downloader.clearAll()
+  await wait(30)
+  expect(m3u()).toBe(null)
+  stuck = false
+  await finished((await call('handleQobuzDownloadBatch', { trackIds: [11, 12], playlistName: 'Mix' })).body.ids)
+  expect(entries(m3u())).toEqual(['001 - Song 11.flac', '002 - Song 12.flac'])
 })
 
 test('#213 a batch with a failed track writes the songs it got; with a file already there it writes nothing', async () => {
@@ -241,11 +260,11 @@ test('#213 a Qobuz playlist download with a failed track still rewrites its play
 
 // ---- the batch tracker's own rules ----------------------------------------------------------------------------
 
-test('#213 the same song twice in a batch: the file is still written when the batch ends', async () => {
+test('#213 the same song twice in a batch is listed twice, at both places', async () => {
   fakeQobuzFiles()
   const { call } = await makeServer(SETTINGS(dir))
   await finished((await call('handleQobuzDownloadBatch', { trackIds: [11, 11, 12], playlistName: 'Mix' })).body.ids)
-  expect(entries(m3u())).toEqual(['001 - Song 11.flac', '003 - Song 12.flac'])
+  expect(entries(m3u())).toEqual(['001 - Song 11.flac', '001 - Song 11.flac', '003 - Song 12.flac'])
 })
 
 test('#213 a batch is not done until every song it was told to expect has been queued and has ended', async () => {
@@ -277,9 +296,9 @@ test('#213 a song skipped because the library already has it elsewhere does not 
   expect(entries(m3u('Mix.m3u8', join(dir, 'Mix')))[1]).toBe('002 - Song 12.flac')
 })
 
-// Review of v2: the queue gives a song that is already being fetched the job it has, and that job reports only to
-// the playlist it was first queued for. The other batch must still notice when it ends.
-test('#213 a batch sharing a song another download is already fetching still gets its file when that song finishes', async () => {
+// The queue gives a song that is already being fetched the job it has, and that job reports only to the playlist
+// it was first queued for. The other batch still waits for it, and lists it at its own place from where it landed.
+test('#213 a batch sharing a song another download is already fetching lists that song too, once it finishes', async () => {
   let release = () => {}
   const gate = new Promise<void>(r => { release = r })
   fakeQobuzFiles(url => url.endsWith('/12') ? gate : undefined)
@@ -291,7 +310,7 @@ test('#213 a batch sharing a song another download is already fetching still get
   expect(m3u()).toBe(null)                                                      // song 12 is still coming
   release()
   await finished(mix.body.ids)
-  expect(entries(m3u())).toEqual(['001 - Song 11.flac'])                        // song 12 was fetched for First, where its file is
+  expect(entries(m3u())).toEqual(['001 - Song 11.flac', '001 - Song 12.flac'])  // song 12 by the name First gave its file
   expect(entries(m3u('First.m3u8'))).toEqual(['001 - Song 12.flac'])
   const { downloader } = await services()
   expect(downloader.playlistM3UTracker.size).toBe(0)
@@ -313,4 +332,81 @@ test('#213 the same when the shared song fails', async () => {
   await finished(mix.body.ids)
   expect(entries(m3u())).toEqual(['001 - Song 11.flac'])
   expect(downloader.playlistM3UTracker.size).toBe(0)
+})
+
+test('#213 a batch whose every song another download is already fetching still gets its playlist file', async () => {
+  let release = () => {}
+  const gate = new Promise<void>(r => { release = r })
+  fakeQobuzFiles(url => url.endsWith('/12') ? gate : undefined)
+  const { call } = await makeServer(SETTINGS(dir))
+  await call('handleQobuzDownloadBatch', { trackIds: [12], playlistName: 'First' })
+  const mix = await call('handleQobuzDownloadBatch', { trackIds: [12], playlistName: 'Mix' })
+  release()
+  await finished(mix.body.ids)
+  expect(entries(m3u())).toEqual(['001 - Song 12.flac'])
+  expect(entries(m3u('First.m3u8'))).toEqual(['001 - Song 12.flac'])
+})
+
+test('#213 a download from the other service that only shares the number is waited for but not listed', async () => {
+  const { downloader } = await services()
+  downloader.pauseQueue()                                                       // nothing starts
+  const { call } = await makeServer(SETTINGS(dir))
+  const deezer = await call('handleDownloadBatch', { trackIds: [17], playlistName: 'Deezer list' })
+  const mix = await call('handleQobuzDownloadBatch', { trackIds: [17], playlistName: 'Mix' })
+  expect(mix.body.ids[0]).toBe(deezer.body.ids[0])                              // the queue gave the Qobuz song the Deezer job
+  // The Deezer download ends. Stood in for by hand: this rig has no Deezer file server.
+  const p = downloader.getAllProgress().find((x: any) => x.id === deezer.body.ids[0])
+  downloader.downloadQueue = []
+  p.status = 'completed'; p.path = join(dir, 'a deezer song.mp3')
+  downloader.emit('complete', p)
+  expect(m3u()).toBe(null)
+  expect(Array.from(downloader.playlistM3UTracker.values()).some((t: any) => t.playlistName === 'Mix')).toBe(false)
+})
+
+test('#213 a repeated song is listed at both places even when it is the last to finish', async () => {
+  let release = () => {}
+  const gate = new Promise<void>(r => { release = r })
+  fakeQobuzFiles(url => url.endsWith('/11') ? gate : undefined)
+  const { call } = await makeServer(SETTINGS(dir))
+  const sent = await call('handleQobuzDownloadBatch', { trackIds: [12, 11, 11], playlistName: 'Mix' })
+  await finished([sent.body.ids[0]])
+  release()
+  await finished(sent.body.ids)
+  expect(entries(m3u())).toEqual(['001 - Song 12.flac', '002 - Song 11.flac', '002 - Song 11.flac'])
+})
+
+// ---- unchanged on purpose: these two rules are for Link Analyzer batches only -----------------------------------
+const qobuzPlaylist = async () => {
+  const { qobuzAuth } = await services()
+  qobuzAuth.getPlaylist = async () => ({ name: 'Mix', owner: { name: 'Me' }, tracks: { items: [11, 12].map(id => ({ id, title: `Song ${id}`, isrc: null, duration: 100, performer: { name: 'Artist' }, album: { title: 'Album', image: {}, artist: { name: 'Artist' } } })) } })
+  undo.push(() => { delete qobuzAuth.getPlaylist })
+}
+
+test('#213 a playlist download with a cancelled song still writes its file, as before', async () => {
+  await qobuzPlaylist()
+  const { downloader } = await services()
+  fakeQobuzFiles(url => url.endsWith('/12') ? new Promise<void>(() => {}) : undefined)
+  const { call } = await makeServer(SETTINGS(dir))
+  const sent = await call('handleQobuzDownloadAlbum', { playlistId: '77' })
+  await finished([sent.body.ids[0]])
+  downloader.cancelDownload(sent.body.ids[1])
+  await finished(sent.body.ids)
+  await wait(30)
+  expect(entries(m3u())).toEqual(['001 - Song 11.flac'])
+})
+
+test('#213 a playlist download sharing a song with another download lists what it fetched itself, as before', async () => {
+  await qobuzPlaylist()
+  const open: Record<string, () => void> = {}
+  fakeQobuzFiles(url => new Promise<void>(r => { open[url.slice(-2)] = r }))     // every song waits to be let through
+  const { call } = await makeServer(SETTINGS(dir))
+  const first = await call('handleQobuzDownloadBatch', { trackIds: [12], playlistName: 'First' })
+  const sent = await call('handleQobuzDownloadAlbum', { playlistId: '77' })
+  expect(sent.body.ids[1]).toBe(first.body.ids[0])
+  await wait(30)
+  open['12']()                                                                  // the shared song finishes first
+  await finished(first.body.ids)
+  open['11']()
+  await finished(sent.body.ids)
+  expect(entries(m3u())).toEqual(['001 - Song 11.flac'])
 })

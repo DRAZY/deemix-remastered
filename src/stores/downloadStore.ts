@@ -1831,7 +1831,9 @@ export const useDownloadStore = defineStore('downloads', () => {
     // recorded its album or owner, so its older failures stay listed rather than being guessed (#233).
     const requestFor = (failed: FailedTrack): FailedTrack['retry'] => {
       if (failed.retry) return failed.retry
-      const service = item.tracks?.find(t => t.id === failed.id)?.source ?? item.source
+      // The row's own service comes first. A row with both services has none; then its track list says, unless
+      // the row was already retried by a version that sent every retry to Deezer and recorded the song as Deezer's.
+      const service = item.source ?? (item.originalTotalTracks === undefined ? item.tracks?.find(t => t.id === failed.id)?.source : undefined)
       const body: Record<string, unknown> = { trackId: failed.trackId || failed.id, ...retryContext }
       if (item.type === 'playlist') {
         // Its place comes only from the exact list the row was made from, and only when the track is in it once.

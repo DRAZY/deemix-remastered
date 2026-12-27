@@ -333,6 +333,8 @@ export class Downloader extends EventEmitter {
     // A batch only (#213): the jobs of its songs, and whether its songs get a playlist folder
     members: string[]
     ownFolder: boolean
+    // A batch only: songs another download was already fetching when the batch asked for them, with their place here
+    shared: Array<[id: string, position: number]>
     // The playlist's own folder, captured from the first track that carries it
     // (set only when createPlaylistFolder is on). The M3U is written here — next
     // to the music — instead of the download root, and its relative paths are
@@ -806,7 +808,12 @@ export class Downloader extends EventEmitter {
       // Record as processed for M3U tracking — this track won't go through processDownload
       if (options._m3uTrackerId) {
         this.recordM3UFailure(options._m3uTrackerId || options.playlistName || "")
-        this.playlistM3UTracker.get(options._m3uTrackerId)?.members.push(existingDownload.id)
+        const batch = this.playlistM3UTracker.get(options._m3uTrackerId)
+        batch?.members.push(existingDownload.id)
+        // If that download is fetching the same song (same service), the batch lists it too, at its own place (#213)
+        if (batch?.kind === 'batch' && existingDownload.source === (options.service === 'qobuz' ? 'qobuz' : 'deezer')) {
+          batch.shared.push([existingDownload.id, options.m3uPosition || options.playlistPosition || 0])
+        }
       }
       return existingDownload.id
     }
@@ -4892,6 +4899,7 @@ export class Downloader extends EventEmitter {
       completedEntries: [],
       members: [],
       ownFolder,
+      shared: [],
       playlistName,
       lastActivity: Date.now(),
       jobs: new Set(),
@@ -4999,10 +5007,19 @@ export class Downloader extends EventEmitter {
     // Generate M3U when all tracks are processed (success + failure)
     // A batch is done when every one of its songs has ended, however long that takes; the quiet timer and the
     // count it forces do not apply to it (#213)
-    const ended = (id: string) => ['completed', 'error'].includes(this.activeDownloads.get(id)?.status as string)
+    // (a finished song counts once its path is set, which is just before it reports itself finished)
+    const job = (id: string) => this.activeDownloads.get(id)
+    const ended = (id: string) => job(id)?.status === 'error' || (job(id)?.status === 'completed' && !!job(id)?.path)
     if (tracker.kind === 'batch' ? tracker.members.length >= tracker.totalTracks && tracker.members.every(ended) : tracker.processedCount >= tracker.totalTracks) {
       try {
-        if (tracker.completedEntries.length > 0) {
+        // A song another download fetched is listed where that download put it, at its place in this batch (#213)
+        for (const [id, position] of tracker.shared) {
+          const p = job(id)
+          if (p?.status === 'completed' && p.path) tracker.completedEntries.push({ position, duration: -1, artist: p.trackArtist || 'Unknown Artist', title: p.trackTitle || 'Unknown Track', absolutePath: p.path })
+        }
+        // A batch cancelled or cleared part-way writes no file: a partial one could never be replaced later (#213)
+        const interrupted = tracker.kind === 'batch' && tracker.members.some(id => job(id)?.error === 'Cancelled')
+        if (tracker.completedEntries.length > 0 && !interrupted) {
           // Sort by playlist position to maintain order
           tracker.completedEntries.sort((a, b) => a.position - b.position)
 

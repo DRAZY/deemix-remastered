@@ -2,7 +2,7 @@
 // endpoint (a Qobuz id there is an error or a different song), the Retry button on a Qobuz batch did the same, and
 // a retried playlist track lost its position ("000 - ..."). Expected: a retry does the same thing as the first try.
 // The real store talks to the real server handlers and the real downloader queue; only the services are faked.
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test'
 import fs from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -13,6 +13,7 @@ const memory = new Map<string, string>()
 ;(globalThis as any).localStorage = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, String(v)), removeItem: (k: string) => void memory.delete(k) }
 const realLog = console.log
 console.log = () => {}
+afterAll(() => { console.log = realLog })
 
 const ROUTES: Record<string, string> = {
   '/api/download': 'handleDownload', '/api/download/album': 'handleDownloadAlbum', '/api/download/playlist': 'handleDownloadPlaylist',
@@ -419,3 +420,57 @@ test('#205 Retry on a failed playlist whose list Deezer keeps refusing leaves a 
   expect(row.error).toContain('Deezer is limiting requests')
   expect(row.title).toBe('Long')
 }, 20000)
+
+// ---- rows the 2.6.11 store had already retried -----------------------------------------------------------------
+// 2.6.11 sent every "Retry failed" to Deezer and then recorded the retried song as Deezer's in the row's track list.
+// The row is made, failed, retried and failed again by that store, saved, and loaded by the store under test.
+async function savedByBaseAfterItsOwnRetry(make: (store: any) => Promise<void>, ...verdicts: Array<'ok' | 'fail'>) {
+  fakeDeezer(() => ({ error: { type: 'DataException', message: 'no data', code: 800 } }))   // no album to look up; never the network
+  const old = await open({ impl: 'base' })
+  await make(old.store)
+  const first = old.store.downloads[0]
+  await settle(old.downloader, first, ...verdicts)
+  posts = []
+  await old.store.retryFailedTracks(first.id)
+  expect(downloads().every(p => p.url === '/api/download' && p.status === 200)).toBe(true)   // it went to Deezer, and was taken
+  await settle(old.downloader, first, ...first.trackIds.map(() => 'fail' as const))
+  const saved = JSON.parse(JSON.stringify(old.store.downloads))
+  for (const s of stores.splice(0)) s.$dispose()
+  const now = await open({ saved })
+  return { ...now, row: now.store.downloads[0] }
+}
+const listed = (store: any) => store.downloads.map((d: any) => [d.status, d.failedTracks.length])
+
+test('#233 a Qobuz album failure 2.6.11 already retried on Deezer is not sent to Deezer again: it stays listed', async () => {
+  const { store, row } = await savedByBaseAfterItsOwnRetry(s => s.addQobuzAlbumDownload({ type: 'album', id: 'alb1', data: { title: 'LP', artist: { name: 'Various Artists' } } }), 'ok', 'fail')
+  expect(row.tracks.map((t: any) => t.source)).toEqual(['deezer'])                // what 2.6.11 left on the row
+  await store.retryFailedTracks(row.id)
+  expect(downloads()).toEqual([])
+  expect(listed(store)).toEqual([['error', 1]])
+})
+
+test('#233 the same for a Qobuz playlist failure', async () => {
+  const { store, row } = await savedByBaseAfterItsOwnRetry(s => s.addQobuzAlbumDownload({ type: 'playlist', id: '77', data: { name: 'Chill', owner: { name: 'Me' } } }), 'ok', 'fail')
+  await store.retryFailedTracks(row.id)
+  expect(downloads()).toEqual([])
+  expect(listed(store)).toEqual([['error', 1]])
+})
+
+test('#233 a Qobuz batch failure 2.6.11 already retried on Deezer goes to Qobuz, in its place', async () => {
+  const { store, row } = await savedByBaseAfterItsOwnRetry(s => s.addBatchDownload({ trackIds: [11, 12], playlistName: 'Mix', title: 'Mix', totalTracks: 2, service: 'qobuz' }), 'ok', 'fail')
+  await store.retryFailedTracks(row.id)
+  expect(downloads().map(p => [p.url, p.body])).toEqual([['/api/qobuz/download', { trackId: 12, playlistName: 'Mix', playlistPosition: 2 }]])
+})
+
+test('#233 a "both services" failure 2.6.11 already retried has no trustworthy service left: nothing is sent, it stays listed', async () => {
+  const { store, row } = await savedByBaseAfterItsOwnRetry(s => s.addMixedBatchDownload({ tracks: [{ id: 6, service: 'deezer' }, { id: 5, service: 'qobuz' }], playlistName: 'Road Trip', title: 'Road Trip', totalTracks: 2 }), 'ok', 'fail')
+  await store.retryFailedTracks(row.id)
+  expect(downloads()).toEqual([])
+  expect(listed(store)).toEqual([['error', 1]])
+})
+
+test('#233 unchanged: a Deezer batch failure 2.6.11 already retried still goes to Deezer, in its place', async () => {
+  const { store, row } = await savedByBaseAfterItsOwnRetry(s => s.addBatchDownload({ trackIds: [1, 2, 3], playlistName: 'Mix', title: 'Mix', totalTracks: 3, service: 'deezer' }), 'ok', 'fail', 'ok')
+  await store.retryFailedTracks(row.id)
+  expect(downloads().map(p => [p.url, p.body])).toEqual([['/api/download', { trackId: 2, playlistName: 'Mix', playlistPosition: 2 }]])
+})
