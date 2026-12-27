@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted } from 'vue'
+import { ref, computed, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToastStore } from '../stores/toastStore'
 import { createRetagRuns } from '../utils/retagRuns'
@@ -28,6 +28,7 @@ interface ScannedFile {
 interface TagChange { field: string; tag?: string; from: string | null; to: string }
 interface FileResult {
   status: 'updated' | 'skipped' | 'failed' | 'preview' | 'pending'
+  preview?: boolean // the mode this row was run in, so its retry runs the same way
   changes: TagChange[]
   unavailable?: string[]
   unchanged?: string[]
@@ -84,6 +85,8 @@ const summary = computed(() => {
 onMounted(async () => {
   if (window.electronAPI) serverPort.value = await window.electronAPI.getServerPort()
 })
+// Leaving the page stops the run: nothing more is sent for it, so it can't keep writing beside a new one.
+onBeforeUnmount(() => { cancelRequested.value = true; runs.invalidate() })
 
 function apiUrl(path: string) { return `http://127.0.0.1:${serverPort.value}${path}` }
 
@@ -162,14 +165,14 @@ async function runTargets(targets: ScannedFile[], preview: boolean) {
     body: JSON.stringify(body)
   })).json()
   await runs.drive(run, targets.map(f => f.path), post, {
-    pending: (path) => { results[path] = { status: 'pending', changes: [] } },
+    pending: (path) => { results[path] = { status: 'pending', changes: [], preview } },
     result: (path, data) => {
       results[path] = data.error
-        ? { status: 'failed', changes: [], error: data.error }
-        : { status: data.status, changes: data.changes || [], unavailable: data.unavailable || [], unchanged: data.unchanged || [], kept: data.kept || [], withheld: data.withheld || [], reason: data.reason, source: data.source }
+        ? { status: 'failed', changes: [], error: data.error, preview }
+        : { preview, status: data.status, changes: data.changes || [], unavailable: data.unavailable || [], unchanged: data.unchanged || [], kept: data.kept || [], withheld: data.withheld || [], reason: data.reason, source: data.source }
       progress.current++
     },
-    failed: (path, message) => { results[path] = { status: 'failed', changes: [], error: message || t('common.requestFailed') }; progress.current++ },
+    failed: (path, message) => { results[path] = { status: 'failed', changes: [], error: message || t('common.requestFailed'), preview }; progress.current++ },
     done: () => {
       isRunning.value = false
       if (!cancelRequested.value && !preview) toastStore.success(t('retag.summary', summary.value))
@@ -185,16 +188,18 @@ async function run(preview: boolean) {
 // Files that errored (e.g. a Deezer timeout) in the last run.
 const failedFiles = computed(() => matchedFiles.value.filter(f => results[f.path]?.status === 'failed'))
 
-// Re-run only the failed files, reusing the last preview/write mode.
+// Re-run the failed files of the last mode, in that mode. A row that failed in the other mode keeps its own retry,
+// so a failed preview is never retried as a write.
 async function retryFailed() {
-  if (failedFiles.value.length === 0 || isRunning.value) return
-  await runTargets([...failedFiles.value], dryRun.value)
+  const same = failedFiles.value.filter(f => (results[f.path]?.preview ?? dryRun.value) === dryRun.value)
+  if (same.length === 0 || isRunning.value) return
+  await runTargets(same, dryRun.value)
 }
 
 // Re-run a single file without disturbing the rest.
 async function retryOne(f: ScannedFile) {
   if (isRunning.value) return
-  await runTargets([f], dryRun.value)
+  await runTargets([f], results[f.path]?.preview ?? dryRun.value)
 }
 
 function cancel() { cancelRequested.value = true }
