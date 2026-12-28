@@ -410,6 +410,8 @@
       "rename": "Đổi tên",
       "rename_desc": "Thêm số vào tập tin mới"
     },
+    "retryUnavailableArtistTracks": "Kiểm tra lại các bài không khả dụng trong mỗi lần đồng bộ nghệ sĩ",
+    "retryUnavailableArtistTracksHelp": "Áp dụng cho mọi đăng ký đồng bộ nghệ sĩ. Các bản phát hành có bài không khả dụng hoặc bị giới hạn khu vực vẫn chờ xử lý. Các lỗi khác giữ giới hạn thử lại thông thường.",
     "skipDuplicateTracks": "Bỏ qua bài hát đã có trong thư viện của tôi",
     "skipDuplicateTracksHelp": "Trước khi tải, bỏ qua mọi bản ghi bạn đã có (đối chiếu bằng ISRC), kể cả khi từ album hoặc danh sách phát khác. Các bài không có ISRC luôn được tải. Mặc định tắt.",
     "reindexLibrary": "Lập chỉ mục thư viện hiện có",

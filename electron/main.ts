@@ -437,10 +437,11 @@ async function initServer() {
     try {
       const settingsPath = getSettingsPath()
       const persisted = JSON.parse(await readFile(settingsPath, 'utf-8'))
-      const applied: { maxConcurrentDownloads?: number; downloadPacing?: 'off' | 'balanced' | 'cautious' } = {}
+      const applied: { maxConcurrentDownloads?: number; downloadPacing?: 'off' | 'balanced' | 'cautious'; retryUnavailableArtistTracks?: boolean } = {}
       const mc = parseInt(persisted?.maxConcurrentDownloads, 10)
       if (!isNaN(mc) && mc >= 1 && mc <= 50) applied.maxConcurrentDownloads = mc
       if (['off', 'balanced', 'cautious'].includes(persisted?.downloadPacing)) applied.downloadPacing = persisted.downloadPacing
+      if (typeof persisted?.retryUnavailableArtistTracks === 'boolean') applied.retryUnavailableArtistTracks = persisted.retryUnavailableArtistTracks
       if (Object.keys(applied).length > 0) {
         server!.updateSettings(applied)
         console.log('[Main] Applied persisted download settings at boot:', applied)
@@ -553,6 +554,7 @@ async function initServer() {
         deleteSupersededLyrics: s.deleteSupersededLyrics,
         createErrorLog: s.createErrorLog,
         overwriteFiles: s.overwriteFiles,
+        retryUnavailableArtistTracks: s.retryUnavailableArtistTracks,
         skipDuplicateTracks: s.skipDuplicateTracks,
         maxConcurrentDownloads: s.maxConcurrentDownloads,
         folderSettings: {

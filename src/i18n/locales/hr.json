@@ -386,6 +386,8 @@
       "rename": "Preimenuj",
       "rename_desc": "Dodaj numerički sufiks novim datotekama"
     },
+    "retryUnavailableArtistTracks": "Ponovno provjeri nedostupne pjesme pri svakoj sinkronizaciji izvođača",
+    "retryUnavailableArtistTracksHelp": "Primjenjuje se na sve pretplate izvođača. Izdanja s nedostupnim ili regionalno ograničenim pjesmama ostaju na čekanju. Za ostale pogreške vrijedi uobičajeno ograničenje pokušaja.",
     "skipDuplicateTracks": "Preskoči pjesme koje već imam u biblioteci",
     "skipDuplicateTracksHelp": "Prije preuzimanja preskoči svaku snimku koju već imaš (prema ISRC-u), čak i ako je s drugog albuma ili popisa. Pjesme bez ISRC-a uvijek se preuzimaju. Prema zadanom isključeno.",
     "reindexLibrary": "Indeksiraj postojeću biblioteku",

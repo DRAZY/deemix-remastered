@@ -903,6 +903,15 @@ async function reindexLibrary() {
         </div>
       </div>
 
+      <!-- Optional availability rechecks for all artist sync subscriptions. -->
+      <div>
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="checkbox" v-model="settingsStore.settings.retryUnavailableArtistTracks" @change="saveNow" class="w-4 h-4 accent-primary-500" />
+          <span class="text-sm font-medium">{{ t('settings.retryUnavailableArtistTracks') }}</span>
+        </label>
+        <p class="text-xs text-foreground-muted mt-1 ml-7">{{ t('settings.retryUnavailableArtistTracksHelp') }}</p>
+      </div>
+
       <!-- Resume interrupted downloads on startup (#98) -->
       <div>
         <label class="flex items-center gap-3 cursor-pointer">

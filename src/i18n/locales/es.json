@@ -386,6 +386,8 @@
       "rename": "Renombrar",
       "rename_desc": "Agregar sufijo numérico a nuevos archivos"
     },
+    "retryUnavailableArtistTracks": "Volver a comprobar las pistas no disponibles en cada sincronización de artista",
+    "retryUnavailableArtistTracksHelp": "Se aplica a todas las suscripciones de artistas. Los lanzamientos con pistas no disponibles o restringidas por región quedan pendientes. Los demás errores conservan el límite de reintentos habitual.",
     "skipDuplicateTracks": "Omitir pistas que ya tengo en mi biblioteca",
     "skipDuplicateTracksHelp": "Antes de descargar, omite cualquier grabación que ya tengas (identificada por ISRC), aunque sea de otro álbum o lista. Las pistas sin ISRC siempre se descargan. Desactivado por defecto.",
     "reindexLibrary": "Indexar biblioteca existente",

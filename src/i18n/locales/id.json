@@ -386,6 +386,8 @@
       "rename": "Ganti Nama",
       "rename_desc": "Tambahkan sufiks angka ke berkas baru"
     },
+    "retryUnavailableArtistTracks": "Periksa ulang lagu yang tidak tersedia setiap sinkronisasi artis",
+    "retryUnavailableArtistTracksHelp": "Berlaku untuk semua langganan sinkronisasi artis. Rilisan dengan lagu yang tidak tersedia atau dibatasi wilayah tetap tertunda. Kesalahan lain tetap mengikuti batas percobaan ulang normal.",
     "skipDuplicateTracks": "Lewati lagu yang sudah ada di pustaka saya",
     "skipDuplicateTracksHelp": "Sebelum mengunduh, lewati rekaman yang sudah kamu miliki (dicocokkan berdasarkan ISRC), meskipun dari album atau playlist berbeda. Lagu tanpa ISRC selalu diunduh. Nonaktif secara bawaan.",
     "reindexLibrary": "Indeks pustaka yang ada",

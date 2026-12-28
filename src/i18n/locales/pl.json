@@ -386,6 +386,8 @@
       "rename": "Zmień nazwę",
       "rename_desc": "Dodaj sufiks numeryczny do nowych plików"
     },
+    "retryUnavailableArtistTracks": "Sprawdzaj ponownie niedostępne utwory przy każdej synchronizacji wykonawcy",
+    "retryUnavailableArtistTracksHelp": "Dotyczy wszystkich subskrypcji wykonawców. Wydania z niedostępnymi lub ograniczonymi regionalnie utworami pozostają oczekujące. Inne błędy zachowują zwykły limit prób.",
     "skipDuplicateTracks": "Pomijaj utwory, które już mam w bibliotece",
     "skipDuplicateTracksHelp": "Przed pobraniem pomiń każde nagranie, które już masz (dopasowane wg ISRC), nawet jeśli pochodzi z innego albumu lub playlisty. Utwory bez ISRC są zawsze pobierane. Domyślnie wyłączone.",
     "reindexLibrary": "Zindeksuj istniejącą bibliotekę",

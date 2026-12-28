@@ -510,6 +510,8 @@
       "rename": "Renommer",
       "rename_desc": "Ajouter un numéro au nom des nouveaux fichiers"
     },
+    "retryUnavailableArtistTracks": "Revérifier les pistes indisponibles à chaque synchronisation d’artiste",
+    "retryUnavailableArtistTracksHelp": "S’applique à tous les abonnements d’artistes. Les parutions avec des pistes indisponibles ou soumises à des restrictions régionales restent en attente. Les autres erreurs conservent la limite habituelle de tentatives.",
     "skipDuplicateTracks": "Ignorer les titres déjà présents dans ma bibliothèque",
     "skipDuplicateTracksHelp": "Avant le téléchargement, ignorer tout enregistrement déjà présent (identifié par son ISRC), même s’il provient d’un autre album ou d’une autre playlist. Les titres sans ISRC sont toujours téléchargés. Désactivé par défaut.",
     "resumeInterruptedOnStartup": "Reprendre au démarrage les téléchargements interrompus",

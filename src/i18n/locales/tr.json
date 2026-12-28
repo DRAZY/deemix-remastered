@@ -386,6 +386,8 @@
       "rename": "Yeniden Adlandır",
       "rename_desc": "Yeni dosyalara numara ekle"
     },
+    "retryUnavailableArtistTracks": "Her sanatçı eşitlemesinde kullanılamayan parçaları yeniden kontrol et",
+    "retryUnavailableArtistTracksHelp": "Tüm sanatçı abonelikleri için geçerlidir. Kullanılamayan veya bölgesel kısıtlamalı parçalar içeren yayınlar beklemede kalır. Diğer hatalar için normal deneme sınırı korunur.",
     "skipDuplicateTracks": "Kitaplığımda zaten olan parçaları atla",
     "skipDuplicateTracksHelp": "İndirmeden önce, farklı bir albüm veya çalma listesinden olsa bile zaten sahip olduğun her kaydı (ISRC ile eşleştirilerek) atla. ISRC'si olmayan parçalar her zaman indirilir. Varsayılan olarak kapalı.",
     "reindexLibrary": "Mevcut kitaplığı dizinle",

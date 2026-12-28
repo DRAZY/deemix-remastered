@@ -386,6 +386,8 @@
       "rename": "Palitan ng Pangalan",
       "rename_desc": "Magdagdag ng number suffix sa mga bagong file"
     },
+    "retryUnavailableArtistTracks": "Suriing muli ang mga hindi available na track sa bawat artist sync",
+    "retryUnavailableArtistTracksHelp": "Para sa lahat ng artist sync subscription. Mananatiling nakabinbin ang mga release na may hindi available o region-restricted na track. Mananatili ang karaniwang limitasyon sa retry para sa ibang error.",
     "skipDuplicateTracks": "Laktawan ang mga track na nasa library ko na",
     "skipDuplicateTracksHelp": "Bago mag-download, laktawan ang anumang recording na mayroon ka na (tinutugma sa pamamagitan ng ISRC), kahit galing sa ibang album o playlist. Ang mga track na walang ISRC ay palaging dina-download. Naka-off bilang default.",
     "reindexLibrary": "I-index ang kasalukuyang library",

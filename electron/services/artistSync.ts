@@ -31,6 +31,7 @@ export interface ArtistSyncDownloadSettings {
   overwriteFiles: 'no' | 'overwrite' | 'rename'
   // Mirrors the server's `skipDuplicateTracks` opt-in — skip a recording (by ISRC)
   // already in the library. Off unless the user enabled it. See #91/#92.
+  retryUnavailableArtistTracks?: boolean
   skipDuplicateTracks: boolean
   // Worker-pool size for parallel per-track downloads inside a sync run.
   // Falls back to 5 if unset (matches the server's default).
@@ -238,7 +239,7 @@ class ArtistSyncEngine extends EventEmitter {
       }
       // Backfill defaults for fields added after initial release.
       for (const artist of this.state.artists) {
-        if (!artist.filters) artist.filters = { ...DEFAULT_ARTIST_FILTERS }
+        artist.filters = { ...DEFAULT_ARTIST_FILTERS, ...artist.filters }
         if (!artist.firstSyncMode) artist.firstSyncMode = 'subscribe-forward'
         if (!Array.isArray(artist.knownAlbumIds)) artist.knownAlbumIds = []
         if (!Array.isArray(artist.failedAlbums)) artist.failedAlbums = []
@@ -660,6 +661,16 @@ class ArtistSyncEngine extends EventEmitter {
       const discography = await this.fetchDeezerArtistDiscography(artist.sourceArtistId)
       const filtered = discography.filter(album => this.albumPassesFilters(album, artist))
       const filteredIds = filtered.map(a => String(a.id))
+      const settings = this.settingsProvider?.()
+      const retryUnavailable = settings?.retryUnavailableArtistTracks === true
+      // Recover regional failures still present in an older sync's last failure report.
+      // Do not reopen successfully completed albums or the subscribed-forward catalogue.
+      if (retryUnavailable) {
+        const retryIds = new Set(artist.failedAlbums
+          .filter(f => /^\d+ track\(s\) unavailable in your region$/.test(f.error) || f.error === 'Album has no available tracks')
+          .map(f => f.sourceAlbumId))
+        artist.knownAlbumIds = artist.knownAlbumIds.filter(aid => !retryIds.has(aid))
+      }
       const known = new Set(artist.knownAlbumIds)
       // #93: partially-downloaded albums are deliberately NOT in knownAlbumIds, so
       // they fall into newAlbumIds here and get retried. Drop ledger entries for
@@ -689,7 +700,6 @@ class ArtistSyncEngine extends EventEmitter {
         // without queueing any downloads.
         artist.knownAlbumIds = filteredIds
       } else {
-        const settings = this.settingsProvider?.()
         const newAlbumsByDate = filtered
           .filter(a => newAlbumIds.includes(String(a.id)))
           .sort((a, b) => (a.release_date || '').localeCompare(b.release_date || ''))
@@ -715,15 +725,17 @@ class ArtistSyncEngine extends EventEmitter {
             const tracks = await this.fetchDeezerAlbumTracks(album.id)
             const albumCoverUrl = album.cover_xl || album.cover_big || ''
             if (tracks.length === 0) {
-              // No playable tracks = permanently unavailable here; mark known so it
-              // doesn't retry forever, and surface it in the failed list. (#93)
-              if (!artist.knownAlbumIds.includes(albumIdStr)) artist.knownAlbumIds.push(albumIdStr)
-              partialMap.delete(albumIdStr)
+              // #93: retain the default behaviour unless the global setting enables
+              // availability rechecks. An empty album can gain playable tracks.
+              if (!retryUnavailable) {
+                if (!artist.knownAlbumIds.includes(albumIdStr)) artist.knownAlbumIds.push(albumIdStr)
+                partialMap.delete(albumIdStr)
+              }
               failed.push({
                 sourceAlbumId: albumIdStr,
                 title: album.title,
                 releaseDate: album.release_date || null,
-                error: 'Album has no available tracks'
+                error: retryUnavailable ? 'Album has no available tracks — retrying on next sync' : 'Album has no available tracks'
               })
               continue
             }
@@ -865,7 +877,20 @@ class ArtistSyncEngine extends EventEmitter {
             } else {
               const transient = failedTracks.filter(t => !this.isPermanentFailure(t.code, t.reason))
               const permanentCount = failedTracks.length - transient.length
-              if (transient.length === 0) {
+              if (retryUnavailable && permanentCount > 0) {
+                // Availability can change (e.g. a pre-release). Do not exhaust the
+                // ordinary retry budget merely by rechecking unavailable tracks.
+                const attempts = Math.min(RETRY_CAP, (partialMap.get(albumIdStr)?.attempts || 0) + (transient.length > 0 ? 1 : 0))
+                partialMap.set(albumIdStr, {
+                  sourceAlbumId: albumIdStr, title: album.title, releaseDate: album.release_date || null,
+                  failedTrackIds: failedTracks.map(t => t.trackId).filter((x): x is number => typeof x === 'number'),
+                  attempts, lastReason: failedTracks[0].reason
+                })
+                failed.push({
+                  sourceAlbumId: albumIdStr, title: album.title, releaseDate: album.release_date || null,
+                  error: `${permanentCount} track(s) unavailable in your region — retrying on next sync${transient.length ? `, ${transient.length} other failure(s)` : ''}`
+                })
+              } else if (transient.length === 0) {
                 // Every failure is permanent (geo/unavailable) — retrying can't help.
                 // Accept so it stops re-attempting; surface what's missing.
                 if (okResults.length > 0) downloadedAlbumCount++
@@ -920,7 +945,7 @@ class ArtistSyncEngine extends EventEmitter {
       if (!this.stopped(id, clears)) {
         artist.failedAlbums = failed
         artist.lastSyncStatus = failed.length > 0
-          ? (downloadedAlbumCount > 0 ? 'partial' : (downloadNow ? 'error' : 'success'))
+          ? ((downloadedAlbumCount > 0 || (retryUnavailable && downloadedTrackCount > 0)) ? 'partial' : (downloadNow ? 'error' : 'success'))
           : 'success'
         artist.lastSyncError = failed.length > 0
           ? `${failed.length} album(s) failed`

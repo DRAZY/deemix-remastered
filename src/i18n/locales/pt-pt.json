@@ -386,6 +386,8 @@
       "rename": "Renomear",
       "rename_desc": "Adicionar sufixo numérico aos novos ficheiros"
     },
+    "retryUnavailableArtistTracks": "Verificar novamente faixas indisponíveis em cada sincronização de artista",
+    "retryUnavailableArtistTracksHelp": "Aplica-se a todas as subscrições de artistas. Edições com faixas indisponíveis ou limitadas por região ficam pendentes. Os outros erros mantêm o limite normal de tentativas.",
     "skipDuplicateTracks": "Ignorar faixas que já tenho na minha biblioteca",
     "skipDuplicateTracksHelp": "Antes de transferir, ignora qualquer gravação que já tenhas (identificada por ISRC), mesmo que seja de outro álbum ou lista de reprodução. As faixas sem ISRC são sempre transferidas. Desativado por predefinição.",
     "reindexLibrary": "Indexar biblioteca existente",

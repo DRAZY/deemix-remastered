@@ -77,6 +77,7 @@ export interface Settings {
   // Download behavior settings
   overwriteFiles: OverwriteMode
   // Opt-in: skip downloading a recording (by ISRC) already in the library (#91/#92)
+  retryUnavailableArtistTracks: boolean
   skipDuplicateTracks: boolean
   // Opt-in: automatically resume downloads interrupted by the app closing, on next launch (#98)
   resumeInterruptedOnStartup: boolean
@@ -156,6 +157,7 @@ export const defaultSettings: Settings = {
   downloadPacing: 'off',
   // Download behavior settings
   overwriteFiles: 'no',
+  retryUnavailableArtistTracks: false,
   skipDuplicateTracks: false,
   resumeInterruptedOnStartup: false,
   bitrateFallback: true,

@@ -410,6 +410,8 @@
       "rename": "重新命名",
       "rename_desc": "為新檔案添加數字後綴"
     },
+    "retryUnavailableArtistTracks": "每次同步藝人時重新檢查無法取得的曲目",
+    "retryUnavailableArtistTracksHelp": "適用於所有藝人同步訂閱。包含無法取得或受地區限制曲目的發行版本將保持待處理狀態。其他錯誤仍遵循一般重試次數限制。",
     "skipDuplicateTracks": "略過媒體庫中已有的曲目",
     "skipDuplicateTracksHelp": "下載前，略過你已擁有的任何錄音（依 ISRC 比對），即使來自不同的專輯或播放清單。沒有 ISRC 的曲目一律下載。預設關閉。",
     "reindexLibrary": "索引現有媒體庫",

@@ -386,6 +386,8 @@
       "rename": "이름 바꾸기",
       "rename_desc": "새 파일에 숫자 접미사 추가"
     },
+    "retryUnavailableArtistTracks": "아티스트 동기화마다 이용할 수 없는 트랙 다시 확인",
+    "retryUnavailableArtistTracksHelp": "모든 아티스트 동기화 구독에 적용됩니다. 이용할 수 없거나 지역 제한이 있는 트랙의 발매작은 대기 상태로 남습니다. 다른 오류에는 기존 재시도 한도가 적용됩니다.",
     "skipDuplicateTracks": "이미 라이브러리에 있는 트랙 건너뛰기",
     "skipDuplicateTracksHelp": "다운로드 전에 이미 보유한 녹음(ISRC로 식별)은 다른 앨범이나 재생목록에 있어도 건너뜁니다. ISRC가 없는 트랙은 항상 다운로드됩니다. 기본값은 꺼짐입니다.",
     "reindexLibrary": "기존 라이브러리 색인화",

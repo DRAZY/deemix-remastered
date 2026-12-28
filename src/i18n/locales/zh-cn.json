@@ -386,6 +386,8 @@
       "rename": "重命名",
       "rename_desc": "为新文件添加数字后缀"
     },
+    "retryUnavailableArtistTracks": "每次同步艺人时重新检查不可用曲目",
+    "retryUnavailableArtistTracksHelp": "适用于所有艺人同步订阅。包含不可用或受地区限制曲目的发行版本将保持待处理状态。其他错误仍遵循常规重试次数限制。",
     "skipDuplicateTracks": "跳过音乐库中已有的曲目",
     "skipDuplicateTracksHelp": "下载前，跳过你已拥有的任何录音（按 ISRC 匹配），即使来自不同的专辑或播放列表。没有 ISRC 的曲目始终会下载。默认关闭。",
     "reindexLibrary": "索引现有音乐库",

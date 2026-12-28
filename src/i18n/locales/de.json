@@ -386,6 +386,8 @@
       "rename": "Umbenennen",
       "rename_desc": "Nummer an neue Dateien anhängen"
     },
+    "retryUnavailableArtistTracks": "Nicht verfügbare Titel bei jedem Künstler-Sync erneut prüfen",
+    "retryUnavailableArtistTracksHelp": "Gilt für alle Künstler-Sync-Aufträge. Veröffentlichungen mit regional gesperrten oder nicht verfügbaren Titeln bleiben offen. Andere Fehler behalten das übliche Wiederholungslimit.",
     "skipDuplicateTracks": "Titel überspringen, die ich bereits in meiner Bibliothek habe",
     "skipDuplicateTracksHelp": "Vor dem Download jede Aufnahme überspringen, die du bereits hast (per ISRC erkannt), auch aus einem anderen Album oder einer anderen Playlist. Titel ohne ISRC werden immer heruntergeladen. Standardmäßig aus.",
     "reindexLibrary": "Vorhandene Bibliothek indizieren",

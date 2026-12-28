@@ -386,6 +386,8 @@
       "rename": "Rinomina",
       "rename_desc": "Aggiungi suffisso numerico ai nuovi file"
     },
+    "retryUnavailableArtistTracks": "Ricontrolla i brani non disponibili a ogni sincronizzazione dell’artista",
+    "retryUnavailableArtistTracksHelp": "Si applica a tutte le sottoscrizioni degli artisti. Le pubblicazioni con brani non disponibili o soggetti a restrizioni regionali restano in sospeso. Gli altri errori mantengono il normale limite di tentativi.",
     "skipDuplicateTracks": "Salta i brani che ho già nella libreria",
     "skipDuplicateTracksHelp": "Prima del download, salta qualsiasi registrazione che possiedi già (riconosciuta tramite ISRC), anche se proviene da un altro album o playlist. I brani senza ISRC vengono sempre scaricati. Disattivato per impostazione predefinita.",
     "reindexLibrary": "Indicizza la libreria esistente",

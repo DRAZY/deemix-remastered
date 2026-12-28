@@ -414,6 +414,7 @@ interface ServerSettings {
   // Download behavior settings
   overwriteFiles: OverwriteMode
   // Opt-in: skip downloading a recording (by ISRC) already in the library (#91/#92)
+  retryUnavailableArtistTracks: boolean
   skipDuplicateTracks: boolean
   bitrateFallback: boolean
   isrcFallback: boolean
@@ -476,6 +477,7 @@ export class DeemixServer extends EventEmitter {
     downloadPacing: 'off',
     // Download behavior settings
     overwriteFiles: 'no',
+    retryUnavailableArtistTracks: false,
     skipDuplicateTracks: false,
     bitrateFallback: true,
     isrcFallback: true,
@@ -2461,6 +2463,7 @@ export class DeemixServer extends EventEmitter {
       // Validate boolean settings
       const booleanSettings: (keyof ServerSettings)[] = [
         // Download behavior
+        'retryUnavailableArtistTracks',
         'skipDuplicateTracks',
         'bitrateFallback', 'isrcFallback',
         'createErrorLog', 'createPlaylistFile', 'createAlbumPlaylistFile', 'clearQueueOnClose',

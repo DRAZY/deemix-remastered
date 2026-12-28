@@ -474,6 +474,7 @@ export const useDownloadStore = defineStore('downloads', () => {
         maxConcurrentDownloads: settingsStore.settings.maxConcurrentDownloads,
         downloadPacing: settingsStore.settings.downloadPacing,
         overwriteFiles: settingsStore.settings.overwriteFiles,
+        retryUnavailableArtistTracks: settingsStore.settings.retryUnavailableArtistTracks,
         skipDuplicateTracks: settingsStore.settings.skipDuplicateTracks,
         bitrateFallback: settingsStore.settings.bitrateFallback,
         isrcFallback: settingsStore.settings.isrcFallback,

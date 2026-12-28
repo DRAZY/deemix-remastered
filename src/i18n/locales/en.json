@@ -510,6 +510,8 @@
       "rename": "Rename",
       "rename_desc": "Add number suffix to new files"
     },
+    "retryUnavailableArtistTracks": "Retry unavailable tracks on every artist sync",
+    "retryUnavailableArtistTracksHelp": "Applies to all artist sync subscriptions. Releases with regional or availability errors remain pending. Other failures retain the normal retry limit.",
     "skipDuplicateTracks": "Skip tracks already in my library",
     "skipDuplicateTracksHelp": "Before downloading, skip any recording you already have (matched by ISRC), even if it's from a different album or playlist. Tracks with no ISRC are always downloaded. Off by default.",
     "resumeInterruptedOnStartup": "Resume interrupted downloads on startup",
