@@ -13,6 +13,9 @@ export interface ArtistSyncFilters {
   includeCompilations: boolean
   includeFeatures: boolean
   minReleaseDate: string | null
+  // Album title phrases (#248). Absent on entries that never set them; the server cleans what is sent.
+  titleInclude?: string[]
+  titleExclude?: string[]
 }
 
 export interface SyncedArtist {

@@ -8,6 +8,7 @@ import { runPool, safeWriteJson, quarantineCorruptFile } from './playlistSync'
 import { fetchDeezerPublicJson, fetchDeezerPublicPaginated } from './deezerPublicApi'
 import { buildAlbumContext, type AlbumContext } from './albumContext'
 import { logSafe } from './logSafe'
+import { normalizeTitleFilterFields, titlePassesFilters } from './artistTitleFilters'
 
 // Reuse the SyncSchedule contract from playlistSync to keep one source of truth
 // for cadence semantics across both engines.
@@ -53,6 +54,10 @@ export interface ArtistSyncFilters {
   includeCompilations: boolean
   includeFeatures: boolean
   minReleaseDate: string | null
+  // Album title phrases (#248), see artistTitleFilters.ts. Optional on purpose: absent means empty, and they are not
+  // in DEFAULT_ARTIST_FILTERS, so entries that never set them keep the exact shape they were saved with.
+  titleInclude?: string[]
+  titleExclude?: string[]
 }
 
 export interface SyncedArtist {
@@ -337,7 +342,7 @@ class ArtistSyncEngine extends EventEmitter {
       totalAlbumsDownloaded: 0,
       totalTracksDownloaded: 0,
       downloadPath: config.downloadPath,
-      filters: { ...DEFAULT_ARTIST_FILTERS, ...(config.filters || {}) },
+      filters: normalizeTitleFilterFields({ ...DEFAULT_ARTIST_FILTERS, ...(config.filters || {}) }),
       firstSyncMode: config.firstSyncMode || 'subscribe-forward',
       createdAt: nowIso,
       origin,
@@ -409,7 +414,7 @@ class ArtistSyncEngine extends EventEmitter {
           totalAlbumsDownloaded: 0,
           totalTracksDownloaded: 0,
           downloadPath: config.downloadPath,
-          filters: { ...DEFAULT_ARTIST_FILTERS, ...(config.filters || {}) },
+          filters: normalizeTitleFilterFields({ ...DEFAULT_ARTIST_FILTERS, ...(config.filters || {}) }),
           firstSyncMode: config.firstSyncMode || 'subscribe-forward',
           createdAt: nowIso,
           origin,
@@ -470,7 +475,8 @@ class ArtistSyncEngine extends EventEmitter {
         totalAlbumsDownloaded: Number(raw.totalAlbumsDownloaded) || 0,
         totalTracksDownloaded: Number(raw.totalTracksDownloaded) || 0,
         downloadPath: String(raw.downloadPath ?? ''),
-        filters: { ...DEFAULT_ARTIST_FILTERS, ...(raw.filters || {}) },
+        // A backup carries the title phrases as saved; they are checked again here like any other input (#248).
+        filters: normalizeTitleFilterFields({ ...DEFAULT_ARTIST_FILTERS, ...(raw.filters || {}) }),
         firstSyncMode: raw.firstSyncMode || 'subscribe-forward',
         createdAt: raw.createdAt || new Date().toISOString(),
         origin: raw.origin === 'favorites' ? 'favorites' : 'manual',
@@ -501,7 +507,8 @@ class ArtistSyncEngine extends EventEmitter {
     const artist = this.state.artists.find(a => a.id === id)
     if (!artist) return null
     if (updates.filters) {
-      artist.filters = { ...artist.filters, ...updates.filters }
+      // An update that leaves the title phrases out keeps the stored ones; an empty list clears them (#248).
+      artist.filters = normalizeTitleFilterFields({ ...artist.filters, ...updates.filters })
       delete (updates as any).filters
     }
     Object.assign(artist, updates)
@@ -614,6 +621,11 @@ class ArtistSyncEngine extends EventEmitter {
     if (filters.minReleaseDate && album.release_date) {
       if (album.release_date < filters.minReleaseDate) return false
     }
+
+    // Title phrases (#248). An album they leave out is treated exactly like one a release-type filter leaves out:
+    // never added to knownAlbumIds, dropped from the partial-retry ledger, and taken up as new if a later change
+    // lets it through.
+    if (!titlePassesFilters(album.title, filters)) return false
 
     return true
   }

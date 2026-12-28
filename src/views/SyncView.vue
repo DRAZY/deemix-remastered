@@ -141,6 +141,9 @@ const editFilterEPs = ref(true)
 const editFilterCompilations = ref(false)
 const editFilterFeatures = ref(false)
 const editFilterMinDate = ref('') // empty string = no threshold
+// Album title phrases (#248), edited as comma- or line-separated text. The server splits and cleans them.
+const editTitleInclude = ref('')
+const editTitleExclude = ref('')
 const editSaving = ref(false)
 const isEditNameValid = computed(() => editName.value.trim().length > 0)
 
@@ -169,6 +172,8 @@ function openEditArtist(a: SyncedArtist) {
   editFilterCompilations.value = a.filters?.includeCompilations ?? false
   editFilterFeatures.value = a.filters?.includeFeatures ?? false
   editFilterMinDate.value = a.filters?.minReleaseDate ?? ''
+  editTitleInclude.value = (a.filters?.titleInclude ?? []).join(', ')
+  editTitleExclude.value = (a.filters?.titleExclude ?? []).join(', ')
   showEditModal.value = true
 }
 
@@ -200,7 +205,10 @@ async function saveEdit() {
         includeFeatures: editFilterFeatures.value,
         // Empty string in the date input means "no threshold" — store null
         // so the engine's date check stays unambiguous.
-        minReleaseDate: editFilterMinDate.value.trim() || null
+        minReleaseDate: editFilterMinDate.value.trim() || null,
+        // Sent as typed; an empty box clears the list and leaves the saved entry as it was before #248.
+        titleInclude: [editTitleInclude.value],
+        titleExclude: [editTitleExclude.value]
       }
       await artistSyncStore.updateArtist(editingId.value, {
         sourceArtistName: editName.value.trim(),
@@ -990,6 +998,29 @@ function getScheduleLabel(schedule: SyncSchedule): string {
                   type="date"
                   class="w-full px-3 py-2 bg-background-main text-sm border border-white/[0.1] focus:border-primary-500/50 outline-none"
                 />
+              </div>
+
+              <!-- Album title phrases (#248). Matching rules live in electron/services/artistTitleFilters.ts. -->
+              <div v-if="editingType === 'artist'" class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted mb-1.5">{{ t('sync.editTitleInclude') }}</label>
+                  <textarea
+                    v-model="editTitleInclude"
+                    rows="2"
+                    class="w-full px-3 py-2 bg-background-main text-sm border border-white/[0.1] focus:border-primary-500/50 outline-none resize-y"
+                    :placeholder="t('sync.editTitleIncludePlaceholder')"
+                  ></textarea>
+                </div>
+                <div>
+                  <label class="block font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted mb-1.5">{{ t('sync.editTitleExclude') }}</label>
+                  <textarea
+                    v-model="editTitleExclude"
+                    rows="2"
+                    class="w-full px-3 py-2 bg-background-main text-sm border border-white/[0.1] focus:border-primary-500/50 outline-none resize-y"
+                    :placeholder="t('sync.editTitleExcludePlaceholder')"
+                  ></textarea>
+                </div>
+                <p class="col-span-2 -mt-1 text-xs text-foreground-muted">{{ t('sync.editTitleFiltersHelp') }}</p>
               </div>
 
               <p class="text-xs text-foreground-muted">
