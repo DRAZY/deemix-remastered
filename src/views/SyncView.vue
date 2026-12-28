@@ -2,9 +2,10 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSyncStore, type SyncSchedule, type SyncedPlaylist } from '../stores/syncStore'
-import { useArtistSyncStore, type SyncedArtist, type FirstSyncMode, type ArtistSyncFilters } from '../stores/artistSyncStore'
+import { useArtistSyncStore, type SyncedArtist, type FirstSyncMode, type ArtistSyncFilters, parseAlbumTitleTerms } from '../stores/artistSyncStore'
 import { useToastStore } from '../stores/toastStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import ArtistTitleFilter from '../components/ArtistTitleFilter.vue'
 
 const { t, locale } = useI18n()
 const syncStore = useSyncStore()
@@ -140,6 +141,8 @@ const editFilterSingles = ref(false)
 const editFilterEPs = ref(true)
 const editFilterCompilations = ref(false)
 const editFilterFeatures = ref(false)
+const editIncludeTerms = ref('')
+const editExcludeTerms = ref('')
 const editFilterMinDate = ref('') // empty string = no threshold
 const editSaving = ref(false)
 const isEditNameValid = computed(() => editName.value.trim().length > 0)
@@ -168,6 +171,8 @@ function openEditArtist(a: SyncedArtist) {
   editFilterEPs.value = a.filters?.includeEPs ?? true
   editFilterCompilations.value = a.filters?.includeCompilations ?? false
   editFilterFeatures.value = a.filters?.includeFeatures ?? false
+  editIncludeTerms.value = (a.filters?.titleIncludeTerms ?? []).join('\n')
+  editExcludeTerms.value = (a.filters?.titleExcludeTerms ?? []).join('\n')
   editFilterMinDate.value = a.filters?.minReleaseDate ?? ''
   showEditModal.value = true
 }
@@ -197,6 +202,8 @@ async function saveEdit() {
         includeSingles: editFilterSingles.value,
         includeEPs: editFilterEPs.value,
         includeCompilations: editFilterCompilations.value,
+        titleIncludeTerms: parseAlbumTitleTerms(editIncludeTerms.value),
+        titleExcludeTerms: parseAlbumTitleTerms(editExcludeTerms.value),
         includeFeatures: editFilterFeatures.value,
         // Empty string in the date input means "no threshold" — store null
         // so the engine's date check stays unambiguous.
@@ -909,7 +916,7 @@ function getScheduleLabel(schedule: SyncSchedule): string {
     <teleport to="body">
       <transition name="fade">
         <div v-if="showEditModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60" @click.self="closeEditModal">
-          <div class="bg-background-secondary border border-white/[0.1] p-6 w-full max-w-md mx-4 shadow-xl">
+          <div class="bg-background-secondary border border-white/[0.1] p-6 w-full max-w-md mx-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <h2 class="font-display text-[15px] uppercase tracking-[0.06em] mb-4">
               {{ editingType === 'playlist' ? t('sync.editPlaylist') : t('sync.editArtist') }}
             </h2>
@@ -982,6 +989,8 @@ function getScheduleLabel(schedule: SyncSchedule): string {
                   </label>
                 </div>
               </div>
+
+              <ArtistTitleFilter v-if="editingType === 'artist'" v-model:include="editIncludeTerms" v-model:exclude="editExcludeTerms" />
 
               <div v-if="editingType === 'artist'">
                 <label class="block font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted mb-1.5">{{ t('sync.editMinReleaseDate') }}</label>

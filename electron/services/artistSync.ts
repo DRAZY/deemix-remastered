@@ -53,6 +53,8 @@ export interface ArtistSyncFilters {
   includeCompilations: boolean
   includeFeatures: boolean
   minReleaseDate: string | null
+  titleIncludeTerms?: string[]
+  titleExcludeTerms?: string[]
 }
 
 export interface SyncedArtist {
@@ -130,7 +132,32 @@ export const DEFAULT_ARTIST_FILTERS: ArtistSyncFilters = {
   includeEPs: true,
   includeCompilations: false,
   includeFeatures: false,
-  minReleaseDate: null
+  minReleaseDate: null,
+  titleIncludeTerms: [],
+  titleExcludeTerms: []
+}
+
+/** Normalize old backups and current requests. Explicit empty lists clear a filter. */
+function normalizeArtistFilters(raw: any = {}): ArtistSyncFilters {
+  const { titleFilterMode, titleFilterTerms, ...rest } = raw || {}
+  const clean = (terms: unknown): string[] => Array.isArray(terms)
+    ? terms.filter((term): term is string => typeof term === 'string').map(term => term.trim()).filter(Boolean)
+    : []
+  return {
+    ...DEFAULT_ARTIST_FILTERS, ...rest,
+    titleIncludeTerms: clean(rest.titleIncludeTerms ?? (titleFilterMode === 'include' ? titleFilterTerms : [])),
+    titleExcludeTerms: clean(rest.titleExcludeTerms ?? (titleFilterMode === 'exclude' ? titleFilterTerms : []))
+  }
+}
+
+/** Literal case-insensitive substring matching; exclusions take precedence. */
+function albumTitleMatches(title: string, filters: ArtistSyncFilters): boolean {
+  const normalize = (value: string) => value.normalize('NFC').trim().toLowerCase()
+  const normalizedTitle = normalize(title || '')
+  const includes = (filters.titleIncludeTerms ?? []).map(normalize).filter(Boolean)
+  const excludes = (filters.titleExcludeTerms ?? []).map(normalize).filter(Boolean)
+  return !excludes.some(term => normalizedTitle.includes(term)) &&
+    (includes.length === 0 || includes.some(term => normalizedTitle.includes(term)))
 }
 
 interface DeezerArtistAlbum {
@@ -238,7 +265,7 @@ class ArtistSyncEngine extends EventEmitter {
       }
       // Backfill defaults for fields added after initial release.
       for (const artist of this.state.artists) {
-        if (!artist.filters) artist.filters = { ...DEFAULT_ARTIST_FILTERS }
+        artist.filters = normalizeArtistFilters(artist.filters)
         if (!artist.firstSyncMode) artist.firstSyncMode = 'subscribe-forward'
         if (!Array.isArray(artist.knownAlbumIds)) artist.knownAlbumIds = []
         if (!Array.isArray(artist.failedAlbums)) artist.failedAlbums = []
@@ -333,7 +360,7 @@ class ArtistSyncEngine extends EventEmitter {
       totalAlbumsDownloaded: 0,
       totalTracksDownloaded: 0,
       downloadPath: config.downloadPath,
-      filters: { ...DEFAULT_ARTIST_FILTERS, ...(config.filters || {}) },
+      filters: normalizeArtistFilters(config.filters),
       firstSyncMode: config.firstSyncMode || 'subscribe-forward',
       createdAt: nowIso,
       origin,
@@ -405,7 +432,7 @@ class ArtistSyncEngine extends EventEmitter {
           totalAlbumsDownloaded: 0,
           totalTracksDownloaded: 0,
           downloadPath: config.downloadPath,
-          filters: { ...DEFAULT_ARTIST_FILTERS, ...(config.filters || {}) },
+          filters: normalizeArtistFilters(config.filters),
           firstSyncMode: config.firstSyncMode || 'subscribe-forward',
           createdAt: nowIso,
           origin,
@@ -466,7 +493,7 @@ class ArtistSyncEngine extends EventEmitter {
         totalAlbumsDownloaded: Number(raw.totalAlbumsDownloaded) || 0,
         totalTracksDownloaded: Number(raw.totalTracksDownloaded) || 0,
         downloadPath: String(raw.downloadPath ?? ''),
-        filters: { ...DEFAULT_ARTIST_FILTERS, ...(raw.filters || {}) },
+        filters: normalizeArtistFilters(raw.filters),
         firstSyncMode: raw.firstSyncMode || 'subscribe-forward',
         createdAt: raw.createdAt || new Date().toISOString(),
         origin: raw.origin === 'favorites' ? 'favorites' : 'manual',
@@ -497,7 +524,7 @@ class ArtistSyncEngine extends EventEmitter {
     const artist = this.state.artists.find(a => a.id === id)
     if (!artist) return null
     if (updates.filters) {
-      artist.filters = { ...artist.filters, ...updates.filters }
+      artist.filters = normalizeArtistFilters({ ...artist.filters, ...updates.filters })
       delete (updates as any).filters
     }
     Object.assign(artist, updates)
@@ -611,7 +638,7 @@ class ArtistSyncEngine extends EventEmitter {
       if (album.release_date < filters.minReleaseDate) return false
     }
 
-    return true
+    return albumTitleMatches(album.title, filters)
   }
 
   // Sync the artist's discography.
@@ -659,6 +686,7 @@ class ArtistSyncEngine extends EventEmitter {
       }
       const discography = await this.fetchDeezerArtistDiscography(artist.sourceArtistId)
       const filtered = discography.filter(album => this.albumPassesFilters(album, artist))
+      console.log(`[ArtistSync] ${logSafe(artist.sourceArtistName)}: ${discography.length} releases, ${filtered.length} after filters (release type, artist, date and title)`)
       const filteredIds = filtered.map(a => String(a.id))
       const known = new Set(artist.knownAlbumIds)
       // #93: partially-downloaded albums are deliberately NOT in knownAlbumIds, so

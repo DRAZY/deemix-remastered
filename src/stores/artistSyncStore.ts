@@ -6,6 +6,10 @@ import { useDownloadStore } from './downloadStore'
 export type SyncSchedule = 'launch' | '1h' | '6h' | '12h' | '24h' | 'manual'
 export type FirstSyncMode = 'subscribe-forward' | 'download-backlog' | 'date-threshold'
 
+export function parseAlbumTitleTerms(value: string): string[] {
+  return value.split(/[,\n]+/).map(term => term.trim()).filter(Boolean)
+}
+
 export interface ArtistSyncFilters {
   includeAlbums: boolean
   includeSingles: boolean
@@ -13,6 +17,8 @@ export interface ArtistSyncFilters {
   includeCompilations: boolean
   includeFeatures: boolean
   minReleaseDate: string | null
+  titleIncludeTerms?: string[]
+  titleExcludeTerms?: string[]
 }
 
 export interface SyncedArtist {

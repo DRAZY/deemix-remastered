@@ -6,13 +6,14 @@ import { useAuthStore } from '../stores/authStore'
 import { useDownloadStore } from '../stores/downloadStore'
 import { useToastStore } from '../stores/toastStore'
 import { useSyncStore, type SyncedPlaylist } from '../stores/syncStore'
-import { useArtistSyncStore, type SyncedArtist, type FirstSyncMode } from '../stores/artistSyncStore'
+import { useArtistSyncStore, type SyncedArtist, type FirstSyncMode, parseAlbumTitleTerms } from '../stores/artistSyncStore'
 import { useSettingsStore, type FavoritesTab } from '../stores/settingsStore'
 import { deezerAPI } from '../services/deezerAPI'
 import TrackCard from '../components/TrackCard.vue'
 import AlbumCard from '../components/AlbumCard.vue'
 import ArtistCard from '../components/ArtistCard.vue'
 import EmptyState from '../components/EmptyState.vue'
+import ArtistTitleFilter from '../components/ArtistTitleFilter.vue'
 import type { Playlist, Artist, Album, Track } from '../types'
 import { sortFavorites, readFavoritesSort, type FavoritesSort } from '../utils/favoritesSort'
 import { saveCsvFile } from '../utils/playlistCsv'
@@ -37,6 +38,8 @@ const showPinModal = ref(false)
 const pinModalTarget = ref<Artist | 'bulk' | null>(null)
 const pinModalMode = ref<FirstSyncMode>('download-backlog')
 const pinModalDate = ref('')
+const pinIncludeTerms = ref('')
+const pinExcludeTerms = ref('')
 const pinModalName = computed(() =>
   pinModalTarget.value && pinModalTarget.value !== 'bulk' ? pinModalTarget.value.name : ''
 )
@@ -307,6 +310,8 @@ function getArtistSyncingLabel(artistId: number | string): string {
 function pinArtistToSync(artist: Artist) {
   if (getArtistSyncEntry(artist.id)) return
   pinModalTarget.value = artist
+  pinIncludeTerms.value = ''
+  pinExcludeTerms.value = ''
   pinModalMode.value = 'download-backlog'
   pinModalDate.value = ''
   showPinModal.value = true
@@ -321,7 +326,7 @@ async function doPinArtist(artist: Artist, mode: FirstSyncMode, date: string) {
     downloadPath: settingsStore.settings.downloadPath,
     firstSyncMode: mode,
     origin: 'favorites',
-    ...(mode === 'date-threshold' && date ? { filters: { minReleaseDate: date } } : {})
+    filters: { titleIncludeTerms: parseAlbumTitleTerms(pinIncludeTerms.value), titleExcludeTerms: parseAlbumTitleTerms(pinExcludeTerms.value), ...(mode === 'date-threshold' && date ? { minReleaseDate: date } : {}) }
   })
   if (result?.success) {
     toastStore.success(t('favorites.artistSyncAdded', { name: artist.name }))
@@ -888,7 +893,7 @@ async function importFromDeezer() {
     <teleport to="body">
       <transition name="fade">
         <div v-if="showPinModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60" @click.self="showPinModal = false">
-          <div class="bg-background-secondary border border-white/[0.1] p-6 w-full max-w-md mx-4 shadow-xl">
+          <div class="bg-background-secondary border border-white/[0.1] p-6 w-full max-w-md mx-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <h2 class="font-display text-[15px] uppercase tracking-[0.06em] mb-1">
               {{ t('sync.pinModeTitle') }}<span v-if="pinModalName"> — {{ pinModalName }}</span>
             </h2>
@@ -937,6 +942,7 @@ async function importFromDeezer() {
               </label>
             </div>
 
+            <ArtistTitleFilter v-if="pinModalTarget !== 'bulk'" v-model:include="pinIncludeTerms" v-model:exclude="pinExcludeTerms" class="mt-4" />
             <div class="flex justify-end gap-2 mt-6">
               <button
                 @click="showPinModal = false"
@@ -946,7 +952,7 @@ async function importFromDeezer() {
               </button>
               <button
                 @click="confirmPinMode"
-                :disabled="pinModalMode === 'date-threshold' && !pinModalDate"
+                :disabled="(pinModalMode === 'date-threshold' && !pinModalDate)"
                 class="px-4 py-2 font-mono text-[11px] tracking-[0.1em] uppercase border bg-blue-500/10 text-blue-400 border-blue-500/30 hover:bg-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {{ t('sync.pinModeConfirm') }}
