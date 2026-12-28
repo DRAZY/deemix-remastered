@@ -4919,7 +4919,7 @@ export class Downloader extends EventEmitter {
       jobs: new Set(),
       activityTimer: null
     })
-    console.log(`[Downloader] Registered M3U tracker "${trackerId}" for "${playlistName}" (${totalTracks} tracks)`)
+    console.log(`[Downloader] Registered M3U tracker "${logSafe(trackerId)}" for "${logSafe(playlistName)}" (${totalTracks} tracks)`)
   }
 
   /**

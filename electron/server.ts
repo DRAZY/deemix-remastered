@@ -1579,7 +1579,7 @@ export class DeemixServer extends EventEmitter {
 
       this.sendJSON(res, responseData)
     } catch (error: any) {
-      console.error('[Server] Discography fetch error:', error.message)
+      console.error('[Server] Discography fetch error:', logSafe(error.message))
       this.sendJSON(res, { error: sanitizeErrorMessage(error) }, 500)
     }
   }
