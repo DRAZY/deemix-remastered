@@ -411,6 +411,8 @@
       "rename_desc": "Thêm số vào tập tin mới"
     },
     "skipDuplicateTracks": "Bỏ qua bài hát đã có trong thư viện của tôi",
+    "skipDuplicateTracksWithinAlbum": "Giới hạn đối chiếu ISRC trong cùng bản phát hành album",
+    "skipDuplicateTracksWithinAlbumHelp": "ISRC và UPC/EAN của album phải trùng khớp. Bản thu giống nhau ở bản phát hành khác không bị bỏ qua. Thiếu mã vạch thì không khớp. Quét lại thư viện để lập chỉ mục mã vạch của các tệp hiện có.",
     "skipDuplicateTracksHelp": "Trước khi tải, bỏ qua mọi bản ghi bạn đã có (đối chiếu bằng ISRC), kể cả khi từ album hoặc danh sách phát khác. Các bài không có ISRC luôn được tải. Mặc định tắt.",
     "reindexLibrary": "Lập chỉ mục thư viện hiện có",
     "reindexingLibrary": "Đang lập chỉ mục…",

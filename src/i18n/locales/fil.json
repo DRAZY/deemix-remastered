@@ -387,6 +387,8 @@
       "rename_desc": "Magdagdag ng number suffix sa mga bagong file"
     },
     "skipDuplicateTracks": "Laktawan ang mga track na nasa library ko na",
+    "skipDuplicateTracksWithinAlbum": "Limitahan ang ISRC matching sa parehong album release",
+    "skipDuplicateTracksWithinAlbumHelp": "Dapat magkatugma ang ISRC at UPC/EAN ng album. Hindi lalaktawan ang parehong recording sa ibang release. Walang tugma kung walang barcode. I-scan muli ang library para ma-index ang barcode ng mga kasalukuyang file.",
     "skipDuplicateTracksHelp": "Bago mag-download, laktawan ang anumang recording na mayroon ka na (tinutugma sa pamamagitan ng ISRC), kahit galing sa ibang album o playlist. Ang mga track na walang ISRC ay palaging dina-download. Naka-off bilang default.",
     "reindexLibrary": "I-index ang kasalukuyang library",
     "reindexingLibrary": "Ini-index…",

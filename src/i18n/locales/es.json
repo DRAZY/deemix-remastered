@@ -387,6 +387,8 @@
       "rename_desc": "Agregar sufijo numérico a nuevos archivos"
     },
     "skipDuplicateTracks": "Omitir pistas que ya tengo en mi biblioteca",
+    "skipDuplicateTracksWithinAlbum": "Limitar la coincidencia ISRC a la misma edición del álbum",
+    "skipDuplicateTracksWithinAlbumHelp": "Deben coincidir el ISRC y el UPC/EAN del álbum. Se conservan las grabaciones idénticas de otras ediciones. Sin código de barras no hay coincidencia. Vuelve a escanear la biblioteca para indexar los códigos de archivos existentes.",
     "skipDuplicateTracksHelp": "Antes de descargar, omite cualquier grabación que ya tengas (identificada por ISRC), aunque sea de otro álbum o lista. Las pistas sin ISRC siempre se descargan. Desactivado por defecto.",
     "reindexLibrary": "Indexar biblioteca existente",
     "reindexingLibrary": "Indexando…",

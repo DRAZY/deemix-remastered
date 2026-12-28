@@ -32,6 +32,7 @@ export interface ArtistSyncDownloadSettings {
   // Mirrors the server's `skipDuplicateTracks` opt-in — skip a recording (by ISRC)
   // already in the library. Off unless the user enabled it. See #91/#92.
   skipDuplicateTracks: boolean
+  skipDuplicateTracksWithinAlbum?: boolean
   // Worker-pool size for parallel per-track downloads inside a sync run.
   // Falls back to 5 if unset (matches the server's default).
   maxConcurrentDownloads: number
@@ -780,6 +781,7 @@ class ArtistSyncEngine extends EventEmitter {
                   // destroy existing files unless the user explicitly opted in.
                   overwriteMode: settings?.overwriteFiles ?? 'no',
                   skipDuplicateTracks: settings?.skipDuplicateTracks ?? false,
+                  skipDuplicateTracksWithinAlbum: settings?.skipDuplicateTracksWithinAlbum ?? false,
                   folderSettings: settings?.folderSettings,
                   trackTemplates: settings?.trackTemplates,
                   metadataSettings: settings?.metadataSettings,

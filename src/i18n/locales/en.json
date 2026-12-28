@@ -511,6 +511,8 @@
       "rename_desc": "Add number suffix to new files"
     },
     "skipDuplicateTracks": "Skip tracks already in my library",
+    "skipDuplicateTracksWithinAlbum": "Limit ISRC matching to the same album release",
+    "skipDuplicateTracksWithinAlbumHelp": "Match both ISRC and the album UPC/EAN. Identical recordings on other releases are kept. Missing barcodes never match. Rescan the library to index existing files with barcode tags.",
     "skipDuplicateTracksHelp": "Before downloading, skip any recording you already have (matched by ISRC), even if it's from a different album or playlist. Tracks with no ISRC are always downloaded. Off by default.",
     "resumeInterruptedOnStartup": "Resume interrupted downloads on startup",
     "resumeInterruptedOnStartupHelp": "If a download was still in progress when you last closed the app, automatically continue it the next time you open the app. Already-downloaded tracks are skipped, so it picks up where it left off. Only runs once you're logged in. Off by default.",

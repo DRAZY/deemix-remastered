@@ -387,6 +387,8 @@
       "rename_desc": "Dodaj numerički sufiks novim datotekama"
     },
     "skipDuplicateTracks": "Preskoči pjesme koje već imam u biblioteci",
+    "skipDuplicateTracksWithinAlbum": "Ograniči ISRC podudaranje na isto izdanje albuma",
+    "skipDuplicateTracksWithinAlbumHelp": "ISRC i UPC/EAN albuma moraju se podudarati. Iste snimke na drugim izdanjima se ne preskaču. Bez barkoda nema podudaranja. Ponovno skenirajte biblioteku radi indeksiranja barkodova postojećih datoteka.",
     "skipDuplicateTracksHelp": "Prije preuzimanja preskoči svaku snimku koju već imaš (prema ISRC-u), čak i ako je s drugog albuma ili popisa. Pjesme bez ISRC-a uvijek se preuzimaju. Prema zadanom isključeno.",
     "reindexLibrary": "Indeksiraj postojeću biblioteku",
     "reindexingLibrary": "Indeksiranje…",

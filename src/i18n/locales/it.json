@@ -387,6 +387,8 @@
       "rename_desc": "Aggiungi suffisso numerico ai nuovi file"
     },
     "skipDuplicateTracks": "Salta i brani che ho già nella libreria",
+    "skipDuplicateTracksWithinAlbum": "Limita la corrispondenza ISRC alla stessa edizione dell’album",
+    "skipDuplicateTracksWithinAlbumHelp": "Devono corrispondere ISRC e UPC/EAN dell’album. Le registrazioni identiche su altre edizioni vengono conservate. Senza codice a barre non c’è corrispondenza. Scansiona nuovamente la libreria per indicizzare i codici dei file esistenti.",
     "skipDuplicateTracksHelp": "Prima del download, salta qualsiasi registrazione che possiedi già (riconosciuta tramite ISRC), anche se proviene da un altro album o playlist. I brani senza ISRC vengono sempre scaricati. Disattivato per impostazione predefinita.",
     "reindexLibrary": "Indicizza la libreria esistente",
     "reindexingLibrary": "Indicizzazione…",

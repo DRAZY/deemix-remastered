@@ -387,6 +387,8 @@
       "rename_desc": "Tambahkan sufiks angka ke berkas baru"
     },
     "skipDuplicateTracks": "Lewati lagu yang sudah ada di pustaka saya",
+    "skipDuplicateTracksWithinAlbum": "Batasi pencocokan ISRC pada rilisan album yang sama",
+    "skipDuplicateTracksWithinAlbumHelp": "ISRC dan UPC/EAN album harus cocok. Rekaman identik pada rilisan lain tidak dilewati. Tanpa barcode tidak ada kecocokan. Pindai ulang pustaka untuk mengindeks barcode file yang sudah ada.",
     "skipDuplicateTracksHelp": "Sebelum mengunduh, lewati rekaman yang sudah kamu miliki (dicocokkan berdasarkan ISRC), meskipun dari album atau playlist berbeda. Lagu tanpa ISRC selalu diunduh. Nonaktif secara bawaan.",
     "reindexLibrary": "Indeks pustaka yang ada",
     "reindexingLibrary": "Mengindeks…",

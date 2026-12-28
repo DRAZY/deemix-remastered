@@ -411,6 +411,8 @@
       "rename_desc": "為新檔案添加數字後綴"
     },
     "skipDuplicateTracks": "略過媒體庫中已有的曲目",
+    "skipDuplicateTracksWithinAlbum": "將 ISRC 比對限制於同一專輯發行版本",
+    "skipDuplicateTracksWithinAlbumHelp": "ISRC 和專輯 UPC/EAN 必須同時相符。其他發行版本中的相同錄音不會被略過。缺少條碼時不相符。重新掃描媒體庫以建立現有檔案條碼標籤的索引。",
     "skipDuplicateTracksHelp": "下載前，略過你已擁有的任何錄音（依 ISRC 比對），即使來自不同的專輯或播放清單。沒有 ISRC 的曲目一律下載。預設關閉。",
     "reindexLibrary": "索引現有媒體庫",
     "reindexingLibrary": "正在索引…",

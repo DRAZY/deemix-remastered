@@ -180,6 +180,7 @@ export interface DownloadOptions {
   // elsewhere in the library. Off unless the user enables it. Tracks with no ISRC
   // are never deduped. See libraryIndex.ts.
   skipDuplicateTracks?: boolean
+  skipDuplicateTracksWithinAlbum?: boolean
   // Pre-resolved album info (set by processDownload before buildOutputPath)
   _resolvedAlbumExplicit?: boolean
   _resolvedAlbumArtist?: string        // Album-level artist from public API (for consistent folder naming)
@@ -1039,7 +1040,9 @@ export class Downloader extends EventEmitter {
       // any network fetch so skips stay instant.
       if (options.skipDuplicateTracks && shim.ISRC) {
         await libraryIndex.ensureLoaded()
-        const existingPath = libraryIndex.findExisting(shim.ISRC)
+        const existingPath = options.skipDuplicateTracksWithinAlbum
+          ? libraryIndex.findExistingInAlbum(shim.ISRC, shim.ALB_UPC)
+          : libraryIndex.findExisting(shim.ISRC)
         if (existingPath) {
           console.log(`[Downloader] Skipping Qobuz duplicate (ISRC ${shim.ISRC} already in library): ${existingPath}`)
           if (this.settleStopped(downloadId, options, progress)) return
@@ -1214,7 +1217,7 @@ export class Downloader extends EventEmitter {
       // downloads — from either service — de-dup against it. Deezer
       // completions have always done this; Qobuz ones were invisible to the
       // skip check until a manual library rescan. No-op without an ISRC.
-      libraryIndex.add(shim.ISRC, result.path, gotFlac ? 'FLAC' : (qobuzProbe?.tier || 'MP3_OTHER'))
+      libraryIndex.add(shim.ISRC, result.path, gotFlac ? 'FLAC' : (qobuzProbe?.tier || 'MP3_OTHER'), shim.ALB_UPC)
       progress.path = result.path
       this.emit('complete', { ...progress })
     } catch (error: any) {
@@ -1561,8 +1564,10 @@ export class Downloader extends EventEmitter {
     // with no ISRC are never deduped. Stale index entries self-evict in findExisting.
     if (options.skipDuplicateTracks && trackInfo.ISRC) {
       await libraryIndex.ensureLoaded()
-      const existingPath = libraryIndex.findExisting(trackInfo.ISRC)
-      // De-dup matches on ISRC alone, so without a tier check it would answer
+      const existingPath = options.skipDuplicateTracksWithinAlbum
+        ? libraryIndex.findExistingInAlbum(trackInfo.ISRC, options.albumContext?.upc || options._resolvedAlbumUpc || trackInfo.ALB_UPC)
+        : libraryIndex.findExisting(trackInfo.ISRC)
+      // Without a tier check de-dup would answer
       // "already have it" while holding a copy worse than the one being fetched
       // — including a 128 MP3 when this download would have been FLAC.
       if (existingPath && isLowerTier(existingPath, actualFormat)) {
@@ -1856,7 +1861,7 @@ export class Downloader extends EventEmitter {
 
       // Record this recording in the library index (by ISRC) so future downloads can
       // de-dup against it when the user has that option on. No-op without an ISRC.
-      libraryIndex.add(trackInfo.ISRC, decryptedPath, actualFormat)
+      libraryIndex.add(trackInfo.ISRC, decryptedPath, actualFormat, options.albumContext?.upc || options._resolvedAlbumUpc || trackInfo.ALB_UPC)
 
       progress.path = decryptedPath
       this.emit('complete', { ...progress })

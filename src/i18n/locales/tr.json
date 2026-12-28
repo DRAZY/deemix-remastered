@@ -387,6 +387,8 @@
       "rename_desc": "Yeni dosyalara numara ekle"
     },
     "skipDuplicateTracks": "Kitaplığımda zaten olan parçaları atla",
+    "skipDuplicateTracksWithinAlbum": "ISRC eşleştirmesini aynı albüm sürümüyle sınırla",
+    "skipDuplicateTracksWithinAlbumHelp": "ISRC ve albümün UPC/EAN kodu eşleşmelidir. Diğer sürümlerdeki aynı kayıtlar atlanmaz. Barkod yoksa eşleşme olmaz. Mevcut dosyaların barkodlarını dizine eklemek için kitaplığı yeniden tara.",
     "skipDuplicateTracksHelp": "İndirmeden önce, farklı bir albüm veya çalma listesinden olsa bile zaten sahip olduğun her kaydı (ISRC ile eşleştirilerek) atla. ISRC'si olmayan parçalar her zaman indirilir. Varsayılan olarak kapalı.",
     "reindexLibrary": "Mevcut kitaplığı dizinle",
     "reindexingLibrary": "Dizinleniyor…",

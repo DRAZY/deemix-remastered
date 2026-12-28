@@ -472,6 +472,7 @@ async function initServer() {
         createAlbumPlaylistFile: s.createAlbumPlaylistFile,
         overwriteFiles: s.overwriteFiles,
         skipDuplicateTracks: s.skipDuplicateTracks,
+        skipDuplicateTracksWithinAlbum: s.skipDuplicateTracksWithinAlbum,
         maxConcurrentDownloads: s.maxConcurrentDownloads,
         folderSettings: {
           createPlaylistFolder: s.createPlaylistFolder,
@@ -554,6 +555,7 @@ async function initServer() {
         createErrorLog: s.createErrorLog,
         overwriteFiles: s.overwriteFiles,
         skipDuplicateTracks: s.skipDuplicateTracks,
+        skipDuplicateTracksWithinAlbum: s.skipDuplicateTracksWithinAlbum,
         maxConcurrentDownloads: s.maxConcurrentDownloads,
         folderSettings: {
           createPlaylistFolder: s.createPlaylistFolder,

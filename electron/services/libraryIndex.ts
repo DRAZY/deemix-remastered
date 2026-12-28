@@ -12,7 +12,8 @@ import { join, extname } from 'path'
 import * as fs from 'fs'
 import { readFile, readdir, stat } from 'fs/promises'
 import { safeWriteJson } from './playlistSync'
-import { readIsrc } from './retagger'
+import { readTags } from './retagger'
+import { normalizeAlbumBarcode } from './albumBarcode'
 import { isLowerTier } from './audioProbe'
 
 interface LibraryIndexEntry {
@@ -23,6 +24,7 @@ interface LibraryIndexEntry {
 interface LibraryIndexState {
   version: 1
   byIsrc: Record<string, LibraryIndexEntry>
+  byAlbumIsrc?: Record<string, LibraryIndexEntry>
 }
 
 const AUDIO_EXTS = new Set(['.mp3', '.flac'])
@@ -52,7 +54,7 @@ class LibraryIndex {
       const data = await readFile(this.getPath(), 'utf-8')
       const parsed = JSON.parse(data)
       if (parsed && typeof parsed === 'object' && parsed.byIsrc && typeof parsed.byIsrc === 'object') {
-        this.state = { version: 1, byIsrc: parsed.byIsrc }
+        this.state = { version: 1, byIsrc: parsed.byIsrc, byAlbumIsrc: parsed.byAlbumIsrc && typeof parsed.byAlbumIsrc === 'object' ? parsed.byAlbumIsrc : {} }
       }
     } catch (err: any) {
       if (err.code !== 'ENOENT') {
@@ -91,17 +93,44 @@ class LibraryIndex {
     return entry.path
   }
 
+  /** In album-scoped mode missing release identity must never fall back to an
+   * ISRC-only match (which could be the intro on an entirely different album). */
+  findExistingInAlbum(isrc: string | null | undefined, barcode: unknown): string | null {
+    const key = this.albumKey(isrc, barcode)
+    const entries = this.state.byAlbumIsrc
+    if (!key || !entries?.[key]) return null
+    const entry = entries[key]
+    if (fs.existsSync(entry.path)) return entry.path
+    delete entries[key]
+    void this.save()
+    return null
+  }
+
+  private albumKey(isrc: string | null | undefined, barcode: unknown): string | undefined {
+    const release = normalizeAlbumBarcode(barcode)
+    return release && isrc?.trim() ? release + ':' + this.norm(isrc) : undefined
+  }
+
+  private recordAlbum(key: string, filePath: string, written?: string): boolean {
+    const entries = this.state.byAlbumIsrc ??= {}
+    const existing = entries[key]
+    if (existing && fs.existsSync(existing.path) &&
+        !(written && existing.path !== filePath && isLowerTier(existing.path, written))) return false
+    entries[key] = { path: filePath, addedAt: new Date().toISOString() }
+    return true
+  }
+
   /**
    * Record an ISRC -> path mapping. Keeps the first still-on-disk entry we saw.
    * `written` is the format a download has just written to filePath. Leave it out when the file was already
    * there and the download was skipped: only a real write says what the file holds now.
    */
-  add(isrc: string | null | undefined, filePath: string, written?: string): void {
+  add(isrc: string | null | undefined, filePath: string, written?: string, barcode?: unknown): void {
     if (!filePath || (!isrc && !written)) return
     // Every download records its track here, but only "skip tracks already in my library" loaded the saved
     // index. With that option off, the first download after a restart replaced the file with itself (#237).
     if (!this.loaded) {
-      void this.ensureLoaded().then(() => this.add(isrc, filePath, written))
+      void this.ensureLoaded().then(() => this.add(isrc, filePath, written, barcode))
       return
     }
     const key = isrc ? this.norm(isrc) : ''
@@ -119,6 +148,18 @@ class LibraryIndex {
       this.state.byIsrc[key] = { path: filePath, addedAt: new Date().toISOString() }
       changed = true
     }
+    const albumKey = this.albumKey(isrc, barcode)
+    if (written) {
+      // A write at this path invalidates any other release/recording identity
+      // previously recorded there, even if the new track has no barcode.
+      for (const [other, entry] of Object.entries(this.state.byAlbumIsrc || {})) {
+        if (other !== albumKey && entry.path === filePath) {
+          delete this.state.byAlbumIsrc![other]
+          changed = true
+        }
+      }
+    }
+    if (albumKey && this.recordAlbum(albumKey, filePath, written)) changed = true
     if (changed) this.save()
   }
 
@@ -165,16 +206,25 @@ class LibraryIndex {
     }
     await walk(rootPath)
 
+    // The rescan reads tags again, so discard previous release identities for
+    // the files being scanned (they may have been retagged). Retain other folders.
+    const scannedPaths = new Set(files)
+    for (const [key, entry] of Object.entries(this.state.byAlbumIsrc || {})) {
+      if (scannedPaths.has(entry.path)) delete this.state.byAlbumIsrc![key]
+    }
+
     for (const file of files) {
       scanned++
       try {
-        const isrc = await readIsrc(file)
+        const { isrc, barcode } = await readTags(file)
         if (isrc) {
           const key = this.norm(isrc)
           // Don't clobber an existing valid entry; first seen wins.
           if (!this.state.byIsrc[key] || !fs.existsSync(this.state.byIsrc[key].path)) {
             this.state.byIsrc[key] = { path: file, addedAt: new Date().toISOString() }
           }
+          const albumKey = this.albumKey(isrc, barcode)
+          if (albumKey) this.recordAlbum(albumKey, file)
           indexed++
         } else {
           noIsrc++

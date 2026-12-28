@@ -415,6 +415,7 @@ interface ServerSettings {
   overwriteFiles: OverwriteMode
   // Opt-in: skip downloading a recording (by ISRC) already in the library (#91/#92)
   skipDuplicateTracks: boolean
+  skipDuplicateTracksWithinAlbum: boolean
   bitrateFallback: boolean
   isrcFallback: boolean
   createErrorLog: boolean
@@ -477,6 +478,7 @@ export class DeemixServer extends EventEmitter {
     // Download behavior settings
     overwriteFiles: 'no',
     skipDuplicateTracks: false,
+    skipDuplicateTracksWithinAlbum: false,
     bitrateFallback: true,
     isrcFallback: true,
     createErrorLog: true,
@@ -1742,6 +1744,7 @@ export class DeemixServer extends EventEmitter {
         albumContext: albumCtx || undefined,
         discNumber: albumCtx ? albumTrackDisc : undefined,
         skipDuplicateTracks: this.settings.skipDuplicateTracks,
+        skipDuplicateTracksWithinAlbum: this.settings.skipDuplicateTracksWithinAlbum,
         createErrorLog: this.settings.createErrorLog,
         overwriteMode: this.settings.overwriteFiles
       })
@@ -1885,6 +1888,7 @@ export class DeemixServer extends EventEmitter {
           trackNumber: track.track_position,
           albumContext: albumContext,
           skipDuplicateTracks: this.settings.skipDuplicateTracks,
+          skipDuplicateTracksWithinAlbum: this.settings.skipDuplicateTracksWithinAlbum,
           createErrorLog: this.settings.createErrorLog,
           overwriteMode,
           // Album M3U tracking (#121). playlistPosition is the per-disc track
@@ -2084,6 +2088,7 @@ export class DeemixServer extends EventEmitter {
           },
           savePlaylistAsCompilation: this.settings.savePlaylistAsCompilation,
           skipDuplicateTracks: this.settings.skipDuplicateTracks,
+          skipDuplicateTracksWithinAlbum: this.settings.skipDuplicateTracksWithinAlbum,
           createErrorLog: this.settings.createErrorLog,
           overwriteMode
         })
@@ -2203,6 +2208,7 @@ export class DeemixServer extends EventEmitter {
             removeArtistCombinations: this.settings.removeArtistCombinations
           },
           skipDuplicateTracks: this.settings.skipDuplicateTracks,
+          skipDuplicateTracksWithinAlbum: this.settings.skipDuplicateTracksWithinAlbum,
           createErrorLog: this.settings.createErrorLog,
           overwriteMode: this.settings.overwriteFiles
         })
@@ -2280,6 +2286,7 @@ export class DeemixServer extends EventEmitter {
         removeArtistCombinations: this.settings.removeArtistCombinations
       },
       skipDuplicateTracks: this.settings.skipDuplicateTracks,
+      skipDuplicateTracksWithinAlbum: this.settings.skipDuplicateTracksWithinAlbum,
       createErrorLog: this.settings.createErrorLog,
       overwriteMode: this.settings.overwriteFiles
     }
@@ -2462,6 +2469,7 @@ export class DeemixServer extends EventEmitter {
       const booleanSettings: (keyof ServerSettings)[] = [
         // Download behavior
         'skipDuplicateTracks',
+        'skipDuplicateTracksWithinAlbum',
         'bitrateFallback', 'isrcFallback',
         'createErrorLog', 'createPlaylistFile', 'createAlbumPlaylistFile', 'clearQueueOnClose',
         // Folder settings
@@ -3970,6 +3978,7 @@ export class DeemixServer extends EventEmitter {
         removeArtistCombinations: this.settings.removeArtistCombinations,
       },
       skipDuplicateTracks: this.settings.skipDuplicateTracks,
+      skipDuplicateTracksWithinAlbum: this.settings.skipDuplicateTracksWithinAlbum,
       createErrorLog: this.settings.createErrorLog,
       overwriteMode: this.settings.overwriteFiles,
     }

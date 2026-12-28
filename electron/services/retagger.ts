@@ -15,6 +15,7 @@
 import * as fs from 'fs'
 import { execFile } from 'child_process'
 import { joinChunks } from './deezerPublicApi'
+import { normalizeAlbumBarcode } from './albumBarcode'
 import * as path from 'path'
 import * as https from 'https'
 import { qobuzAuth } from './qobuzAuth'
@@ -145,7 +146,7 @@ function formatOf(filePath: string): AudioFormat | null {
 }
 
 /** Read the identity tags we need for matching (ISRC + existing album/artist). */
-export async function readTags(filePath: string): Promise<{ isrc: string | null; album: string; albumArtist: string }> {
+export async function readTags(filePath: string): Promise<{ isrc: string | null; album: string; albumArtist: string; barcode?: string }> {
   try {
     // music-metadata is ESM-only; dynamic import keeps us compatible with the
     // CommonJS main process (same pattern as `await import('https')`).
@@ -155,7 +156,16 @@ export async function readTags(filePath: string): Promise<{ isrc: string | null;
     let isrc: string | null = null
     if (Array.isArray(c.isrc) && c.isrc.length > 0) isrc = String(c.isrc[0]).trim() || null
     else if (typeof c.isrc === 'string' && c.isrc.trim()) isrc = c.isrc.trim()
-    return { isrc, album: str(c.album), albumArtist: str(c.albumartist || c.artist) }
+    const candidates: unknown[] = [c.barcode]
+    for (const tags of Object.values(meta?.native || {}) as Array<Array<{ id: string; value: unknown }>>) {
+      for (const tag of tags) {
+        if (/^(?:TXXX:)?(?:BARCODE|UPC|EAN)$/i.test(tag.id)) candidates.push(tag.value)
+      }
+    }
+    const barcodes = candidates.filter(v => v != null && String(v).trim() !== '').map(normalizeAlbumBarcode)
+    // Conflicting barcode tags should not authorize an album-specific skip.
+    const barcode = barcodes.length && barcodes.every(v => v && v === barcodes[0]) ? barcodes[0] : undefined
+    return { isrc, album: str(c.album), albumArtist: str(c.albumartist || c.artist), barcode }
   } catch {
     return { isrc: null, album: '', albumArtist: '' }
   }

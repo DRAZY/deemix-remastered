@@ -387,6 +387,8 @@
       "rename_desc": "Dodaj sufiks numeryczny do nowych plików"
     },
     "skipDuplicateTracks": "Pomijaj utwory, które już mam w bibliotece",
+    "skipDuplicateTracksWithinAlbum": "Ogranicz dopasowanie ISRC do tego samego wydania albumu",
+    "skipDuplicateTracksWithinAlbumHelp": "ISRC i UPC/EAN albumu muszą być zgodne. Identyczne nagrania na innych wydaniach nie są pomijane. Brak kodu kreskowego oznacza brak dopasowania. Przeskanuj bibliotekę ponownie, aby zindeksować kody istniejących plików.",
     "skipDuplicateTracksHelp": "Przed pobraniem pomiń każde nagranie, które już masz (dopasowane wg ISRC), nawet jeśli pochodzi z innego albumu lub playlisty. Utwory bez ISRC są zawsze pobierane. Domyślnie wyłączone.",
     "reindexLibrary": "Zindeksuj istniejącą bibliotekę",
     "reindexingLibrary": "Indeksowanie…",

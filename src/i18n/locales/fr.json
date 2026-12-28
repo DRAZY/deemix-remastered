@@ -511,6 +511,8 @@
       "rename_desc": "Ajouter un numéro au nom des nouveaux fichiers"
     },
     "skipDuplicateTracks": "Ignorer les titres déjà présents dans ma bibliothèque",
+    "skipDuplicateTracksWithinAlbum": "Limiter la correspondance ISRC à la même édition de l’album",
+    "skipDuplicateTracksWithinAlbumHelp": "L’ISRC et le code UPC/EAN de l’album doivent correspondre. Les enregistrements identiques sur d’autres éditions sont conservés. Sans code-barres, aucune correspondance. Analysez à nouveau la bibliothèque pour indexer les codes des fichiers existants.",
     "skipDuplicateTracksHelp": "Avant le téléchargement, ignorer tout enregistrement déjà présent (identifié par son ISRC), même s’il provient d’un autre album ou d’une autre playlist. Les titres sans ISRC sont toujours téléchargés. Désactivé par défaut.",
     "resumeInterruptedOnStartup": "Reprendre au démarrage les téléchargements interrompus",
     "resumeInterruptedOnStartupHelp": "Si un téléchargement était encore en cours lors de la dernière fermeture de l’application, le reprendre automatiquement à la prochaine ouverture. Les titres déjà téléchargés sont ignorés afin de reprendre là où le téléchargement s’était arrêté. Cette fonction ne s’exécute qu’une fois connecté. Désactivée par défaut.",

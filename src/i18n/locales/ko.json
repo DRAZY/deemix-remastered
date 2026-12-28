@@ -387,6 +387,8 @@
       "rename_desc": "새 파일에 숫자 접미사 추가"
     },
     "skipDuplicateTracks": "이미 라이브러리에 있는 트랙 건너뛰기",
+    "skipDuplicateTracksWithinAlbum": "ISRC 일치를 동일한 앨범 발매판으로 제한",
+    "skipDuplicateTracksWithinAlbumHelp": "ISRC와 앨범 UPC/EAN이 모두 일치해야 합니다. 다른 발매판의 동일한 녹음은 건너뛰지 않습니다. 바코드가 없으면 일치하지 않습니다. 기존 파일의 바코드를 색인하려면 라이브러리를 다시 스캔하세요.",
     "skipDuplicateTracksHelp": "다운로드 전에 이미 보유한 녹음(ISRC로 식별)은 다른 앨범이나 재생목록에 있어도 건너뜁니다. ISRC가 없는 트랙은 항상 다운로드됩니다. 기본값은 꺼짐입니다.",
     "reindexLibrary": "기존 라이브러리 색인화",
     "reindexingLibrary": "색인화 중…",

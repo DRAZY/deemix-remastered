@@ -387,6 +387,8 @@
       "rename_desc": "为新文件添加数字后缀"
     },
     "skipDuplicateTracks": "跳过音乐库中已有的曲目",
+    "skipDuplicateTracksWithinAlbum": "将 ISRC 匹配限制在同一专辑发行版本",
+    "skipDuplicateTracksWithinAlbumHelp": "ISRC 和专辑 UPC/EAN 必须同时匹配。其他发行版本中的相同录音不会被跳过。缺少条码时不匹配。重新扫描媒体库以索引现有文件的条码标签。",
     "skipDuplicateTracksHelp": "下载前，跳过你已拥有的任何录音（按 ISRC 匹配），即使来自不同的专辑或播放列表。没有 ISRC 的曲目始终会下载。默认关闭。",
     "reindexLibrary": "索引现有音乐库",
     "reindexingLibrary": "正在索引…",

@@ -890,7 +890,14 @@ async function reindexLibrary() {
           />
           <span class="text-sm font-medium">{{ t('settings.skipDuplicateTracks') }}</span>
         </label>
-        <p class="text-xs text-foreground-muted mt-1 ml-7">{{ t('settings.skipDuplicateTracksHelp') }}</p>
+        <p v-if="!settingsStore.settings.skipDuplicateTracks || !settingsStore.settings.skipDuplicateTracksWithinAlbum" class="text-xs text-foreground-muted mt-1 ml-7">{{ t('settings.skipDuplicateTracksHelp') }}</p>
+        <div v-if="settingsStore.settings.skipDuplicateTracks" class="ml-7 mt-2">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" v-model="settingsStore.settings.skipDuplicateTracksWithinAlbum" @change="saveNow" class="w-4 h-4 accent-primary-500" />
+            <span class="text-sm font-medium">{{ t('settings.skipDuplicateTracksWithinAlbum') }}</span>
+          </label>
+          <p class="text-xs text-foreground-muted mt-1 ml-6">{{ t('settings.skipDuplicateTracksWithinAlbumHelp') }}</p>
+        </div>
         <div v-if="settingsStore.settings.skipDuplicateTracks" class="ml-7 mt-2 flex items-center gap-3">
           <button
             @click="reindexLibrary"
