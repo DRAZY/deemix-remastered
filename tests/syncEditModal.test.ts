@@ -63,4 +63,4 @@ test('#248 the artist store reports whether the server saved an edit', async () 
   }
 })
 
-test('#248 the artist edit window: title boxes, hand-edited entries, limits and refused saves: 7 checks in fixtures/syncEditModal.probe.ts', () => runIsolated('syncEditModal.probe.ts', 7), 180_000)
+test('#248 the artist edit window: title boxes, hand-edited entries, limits and refused saves: 11 checks in fixtures/syncEditModal.probe.ts', () => runIsolated('syncEditModal.probe.ts', 11), 180_000)

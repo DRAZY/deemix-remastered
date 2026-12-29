@@ -7,9 +7,11 @@
 // Phrases are stored as the user typed them (trimmed), so the editor shows them back unchanged. The comparison form
 // is worked out at match time, on both the phrase and the title, by matchKey().
 //
-// The Sync page's editor checks what it sends with a copy of the scanner in src/utils/titlePhrases.ts (the renderer
-// and main TypeScript projects cannot import from each other). tests/artistTitleFilters.test.ts runs both on the same
-// inputs and fails if they ever disagree.
+// Separator syntax (commas, line breaks, double quotes) belongs to the editor only: src/utils/titlePhrases.ts turns
+// the text typed into a box into a phrase list. Here, every list element that arrives (from the editor, a backup
+// restore, an add or bulk add, or an update) or is already stored is one phrase as it stands. It is cleaned but never
+// split, so "10,000 Days" stays one phrase through a backup and back, and a phrase that is only "," is kept as a
+// phrase matching titles with a comma in them.
 
 export const MAX_TITLE_PHRASES = 50
 export const MAX_TITLE_PHRASE_LENGTH = 100 // characters (code points), not UTF-16 units
@@ -19,12 +21,9 @@ export interface TitleFilterFields {
   titleExclude?: string[]
 }
 
-// Commas (plain, full-width, Arabic and ideographic) and line breaks, CR on its own included, separate phrases.
-// Text inside plain double quotes is one phrase whatever it holds, so "10,000 Days" keeps its comma. There is no
-// escaping: a double quote only ever opens or closes a quoted part and is never part of a phrase.
-const SEPARATOR_CHARS = new Set([',', '\uFF0C', '\u060C', '\u3001', '\r', '\n'])
-const QUOTE = '"'
 const WHITESPACE = /\s/
+// Control characters (C0, DEL and C1). A code check, as the main process compiles with an older regex target.
+const isControl = (ch: string): boolean => { const c = ch.charCodeAt(0); return c <= 0x1f || (c >= 0x7f && c <= 0x9f) }
 
 // The form both sides are compared in. NFKC first, so full-width letters, ligatures and decomposed accents meet
 // their plain composed forms. Lowercasing is locale-independent (toLowerCase, not toLocaleLowerCase) so a sync
@@ -32,7 +31,7 @@ const WHITESPACE = /\s/
 // cased scripts; scripts without case pass through untouched. Final sigma and sharp s are folded the way a full
 // case fold does, and the dot that lowercasing a dotted capital I leaves behind is dropped. Lowercasing can leave a
 // letter decomposed (a Greek capital with dialytika and tonos lowercases to three code points), so NFKC runs again
-// after it. Runs of whitespace count as one space.
+// after it. Runs of whitespace count as one space. The editor's copy in src/utils/titlePhrases.ts must match.
 export function matchKey(text: string): string {
   return text
     .normalize('NFKC')
@@ -45,83 +44,41 @@ export function matchKey(text: string): string {
     .trim()
 }
 
-export interface TitlePhraseScan {
-  phrases: string[]
-  tooMany: boolean // a phrase beyond MAX_TITLE_PHRASES was found and left out
-  tooLong: boolean // at least one kept phrase was cut to MAX_TITLE_PHRASE_LENGTH
+// One phrase, cleaned: control characters become spaces, whitespace runs collapse to one space, the ends are
+// trimmed, and the result is cut to MAX_TITLE_PHRASE_LENGTH characters. Read one code point at a time and stopped at
+// the cap, so a huge element costs no more than its first hundred characters.
+function cleanPhrase(text: string): string {
+  const chars: string[] = []
+  for (const ch of text) {
+    if (WHITESPACE.test(ch) || isControl(ch)) {
+      if (chars.length > 0 && chars[chars.length - 1] !== ' ') chars.push(' ')
+      continue
+    }
+    if (chars.length >= MAX_TITLE_PHRASE_LENGTH) break
+    chars.push(ch)
+  }
+  while (chars.length > 0 && chars[chars.length - 1] === ' ') chars.pop()
+  return chars.join('')
 }
 
-// Reads what the user entered (one string, or a list of strings) one character at a time: never builds a list of
-// every piece, and stops as soon as a phrase past the cap turns up, so a huge paste costs no more than reading it.
-// Non-strings are skipped. Each phrase is trimmed with inner whitespace collapsed; empties and repeats (by comparison
-// form) are dropped. The result says whether anything was cut, so the editor can refuse instead of saving less than
-// the user typed; the server keeps the clamped result as a backstop.
-export function scanTitlePhrases(input: unknown): TitlePhraseScan {
-  const result: TitlePhraseScan = { phrases: [], tooMany: false, tooLong: false }
+// The clean phrase list the engine stores. Each list element is one phrase (never split); a lone string counts as a
+// one-element list. Non-strings and empties are dropped, repeats (by comparison form) are dropped, and the list stops
+// at MAX_TITLE_PHRASES. These caps are a backstop: the editor refuses over-limit input before it is sent.
+export function normalizeTitlePhrases(input: unknown): string[] {
   const items: unknown[] = typeof input === 'string' ? [input] : Array.isArray(input) ? input : []
+  const out: string[] = []
   const seen = new Set<string>()
-  let chars: string[] = []
-  let cut = false
-
-  // Ends the phrase being read. Returns true when reading should stop.
-  const finish = (): boolean => {
-    while (chars.length > 0 && chars[chars.length - 1] === ' ') chars.pop()
-    const phrase = chars.join('')
-    const wasCut = cut
-    chars = []
-    cut = false
-    if (!phrase) return false
-    const key = matchKey(phrase)
-    if (!key || seen.has(key)) return false
-    if (result.phrases.length >= MAX_TITLE_PHRASES) { result.tooMany = true; return true }
-    seen.add(key)
-    result.phrases.push(phrase)
-    if (wasCut) result.tooLong = true
-    return false
-  }
-
   for (const item of items) {
     if (typeof item !== 'string') continue
-    let quoted = false
-    let stop = false
-    for (const ch of item) { // iterates code points, so a cut never splits a character
-      if (ch === QUOTE) { quoted = !quoted; continue }
-      if (!quoted && SEPARATOR_CHARS.has(ch)) {
-        if (finish()) { stop = true; break }
-        continue
-      }
-      if (chars.length >= MAX_TITLE_PHRASE_LENGTH) { if (!WHITESPACE.test(ch)) cut = true; continue }
-      if (WHITESPACE.test(ch)) {
-        if (chars.length > 0 && chars[chars.length - 1] !== ' ') chars.push(' ')
-        continue
-      }
-      chars.push(ch)
-    }
-    if (stop || finish()) break
-  }
-  return result
-}
-
-// The clean phrase list the engine stores: at most MAX_TITLE_PHRASES phrases of at most MAX_TITLE_PHRASE_LENGTH
-// characters. Anything that is not a string or a list of strings gives an empty list.
-export function parseTitlePhrases(input: unknown): string[] {
-  return scanTitlePhrases(input).phrases
-}
-
-// Shows a stored list back in the editor: phrases joined with ", ", a phrase holding a separator put in double quotes
-// so it reads back as one. A hand-edited state file may hold a non-list or non-strings here; those show as nothing.
-export function formatTitlePhrases(list: unknown): string {
-  if (!Array.isArray(list)) return ''
-  const out: string[] = []
-  for (const item of list) {
-    if (typeof item !== 'string') continue
-    const phrase = item.split(QUOTE).join('').trim()
+    const phrase = cleanPhrase(item)
     if (!phrase) continue
-    let hasSeparator = false
-    for (const ch of phrase) if (SEPARATOR_CHARS.has(ch)) { hasSeparator = true; break }
-    out.push(hasSeparator ? QUOTE + phrase + QUOTE : phrase)
+    const key = matchKey(phrase)
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    out.push(phrase)
+    if (out.length >= MAX_TITLE_PHRASES) break
   }
-  return out.join(', ')
+  return out
 }
 
 // Cleans the title phrase fields of a filters object in place. A field that ends up empty is removed rather than
@@ -130,7 +87,7 @@ export function formatTitlePhrases(list: unknown): string {
 export function normalizeTitleFilterFields<T extends TitleFilterFields>(filters: T): T {
   for (const field of ['titleInclude', 'titleExclude'] as const) {
     if (!(field in filters)) continue
-    const phrases = parseTitlePhrases((filters as any)[field])
+    const phrases = normalizeTitlePhrases((filters as any)[field])
     if (phrases.length > 0) filters[field] = phrases
     else delete filters[field]
   }

@@ -142,9 +142,13 @@ const editFilterEPs = ref(true)
 const editFilterCompilations = ref(false)
 const editFilterFeatures = ref(false)
 const editFilterMinDate = ref('') // empty string = no threshold
-// Album title phrases (#248), edited as comma- or line-separated text. The server splits and cleans them.
+// Album title phrases (#248), edited as comma- or line-separated text and split here (the server never splits).
+// The text each box opened with is kept, so a box the user did not touch is left out of the update and its stored
+// list is kept exactly, whatever it holds.
 const editTitleInclude = ref('')
 const editTitleExclude = ref('')
+let openedTitleInclude = ''
+let openedTitleExclude = ''
 const editSaving = ref(false)
 const isEditNameValid = computed(() => editName.value.trim().length > 0)
 
@@ -176,6 +180,8 @@ function openEditArtist(a: SyncedArtist) {
   // A hand-edited state file may hold anything here: a non-list or non-strings show as nothing.
   editTitleInclude.value = formatTitlePhrases(a.filters?.titleInclude)
   editTitleExclude.value = formatTitlePhrases(a.filters?.titleExclude)
+  openedTitleInclude = editTitleInclude.value
+  openedTitleExclude = editTitleExclude.value
   showEditModal.value = true
 }
 
@@ -201,7 +207,13 @@ async function saveEdit() {
     } else {
       // Over-limit title phrases are refused here rather than cut by the server, which would save less than the
       // user typed and still report success (#248).
-      for (const text of [editTitleInclude.value, editTitleExclude.value]) {
+      const titleFields: Pick<ArtistSyncFilters, 'titleInclude' | 'titleExclude'> = {}
+      const boxes = [
+        ['titleInclude', editTitleInclude.value, openedTitleInclude],
+        ['titleExclude', editTitleExclude.value, openedTitleExclude]
+      ] as const
+      for (const [field, text, opened] of boxes) {
+        if (text === opened) continue // untouched: left out, so the stored list stays as it is
         const scan = scanTitlePhrases(text)
         const problem = scan.tooMany
           ? t('sync.editTitleTooMany', { max: MAX_TITLE_PHRASES })
@@ -211,6 +223,8 @@ async function saveEdit() {
           editSaving.value = false
           return
         }
+        // An emptied box sends [], which clears the list and leaves the entry as it was before #248.
+        titleFields[field] = scan.phrases
       }
       const filters: ArtistSyncFilters = {
         includeAlbums: editFilterAlbums.value,
@@ -221,9 +235,7 @@ async function saveEdit() {
         // Empty string in the date input means "no threshold" — store null
         // so the engine's date check stays unambiguous.
         minReleaseDate: editFilterMinDate.value.trim() || null,
-        // Sent as typed; an empty box clears the list and leaves the saved entry as it was before #248.
-        titleInclude: [editTitleInclude.value],
-        titleExclude: [editTitleExclude.value]
+        ...titleFields
       }
       const saved = await artistSyncStore.updateArtist(editingId.value, {
         sourceArtistName: editName.value.trim(),

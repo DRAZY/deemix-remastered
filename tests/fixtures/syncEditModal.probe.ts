@@ -44,9 +44,45 @@ test('#248 the include box is sent as titleInclude and the exclude box as titleE
   await b.saveEdit()
   expect(updates.length).toBe(1)
   expect(updates[0].u.filters.titleInclude).toEqual(['studio'])
-  expect(updates[0].u.filters.titleExclude).toEqual(['live, remix'])
+  expect(updates[0].u.filters.titleExclude).toEqual(['live', 'remix'])          // split here, sent as a phrase list
   expect(toasts).toEqual([['success', 'sync.artistEditSaved']])
   expect(b.showEditModal.value).toBe(false)
+})
+
+test('#248 a box the user did not touch is left out of the update, so its stored list is kept exactly', async () => {
+  const stored = { ...FILTERS, titleInclude: ['10,000 Days', '"Live"'], titleExclude: [','] }
+  b.openEditArtist(entry(JSON.parse(JSON.stringify(stored))))
+  b.editSchedule.value = '6h'
+  await b.saveEdit()
+  expect(updates.length).toBe(1)
+  expect('titleInclude' in updates[0].u.filters).toBe(false)
+  expect('titleExclude' in updates[0].u.filters).toBe(false)
+  expect(updates[0].u.schedule).toBe('6h')
+})
+
+test('#248 a phrase with a comma opens quoted and, when the box is edited, saves back as one phrase', async () => {
+  b.openEditArtist(entry({ ...FILTERS, titleInclude: ['10,000 Days'] }))
+  expect(b.editTitleInclude.value).toBe('"10,000 Days"')
+  b.editTitleInclude.value += ', Chapter'
+  await b.saveEdit()
+  expect(updates[0].u.filters.titleInclude).toEqual(['10,000 Days', 'Chapter'])
+})
+
+test('#248 emptying a box sends an empty list, which clears it', async () => {
+  b.openEditArtist(entry({ ...FILTERS, titleExclude: ['live'] }))
+  b.editTitleExclude.value = '  '
+  await b.saveEdit()
+  expect(updates[0].u.filters.titleExclude).toEqual([])
+  expect('titleInclude' in updates[0].u.filters).toBe(false)
+})
+
+test('#248 a long phrase that would be cut down to repeat another is refused, not merged', async () => {
+  b.openEditArtist(entry())
+  const p = 'a'.repeat(100)
+  b.editTitleExclude.value = p + ',' + p + '\u0301'
+  await b.saveEdit()
+  expect(updates).toEqual([])
+  expect(toasts).toEqual([['error', 'sync.editTitleTooLong {"max":100}']])
 })
 
 test('#248 stored phrases open in their own boxes, a phrase with a comma in double quotes', () => {

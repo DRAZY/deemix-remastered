@@ -236,8 +236,8 @@ test('#248 a reset clears the history but keeps the title phrases', async () => 
 test('#248 phrases saved through an update are cleaned, written to disk and read back after a restart', async () => {
   const e = await engine()
   e.eng.state.artists = [artist('x')]
-  await e.eng.updateArtist('x', { filters: { ...FILTERS, titleInclude: [' Anniversary , Chapter\n'], titleExclude: ['live', 42, '', 'LIVE', 'x'.repeat(300)] } })
-  const want = { ...FILTERS, titleInclude: ['Anniversary', 'Chapter'], titleExclude: ['live', 'x'.repeat(100)] }
+  await e.eng.updateArtist('x', { filters: { ...FILTERS, titleInclude: [' Anniversary ', '10,000 Days\n'], titleExclude: ['live', 42, '', 'LIVE', 'x'.repeat(300)] } })
+  const want = { ...FILTERS, titleInclude: ['Anniversary', '10,000 Days'], titleExclude: ['live', 'x'.repeat(100)] }
   expect(e.eng.getArtist('x').filters).toEqual(want)
   expect(onDisk().artists[0].filters).toEqual(want)
   e.eng.state = { artists: [] }
@@ -252,6 +252,19 @@ test('#248 an update that leaves the phrases out keeps them; one that sends empt
   expect(e.eng.getArtist('x').filters).toEqual({ ...FILTERS, includeSingles: true, titleInclude: ['studio'], titleExclude: ['live'] })
   await e.eng.updateArtist('x', { filters: { titleInclude: [] } })
   expect(e.eng.getArtist('x').filters).toEqual({ ...FILTERS, includeSingles: true, titleExclude: ['live'] })
+})
+
+test('#248 a partial update keeps stored phrases exactly, commas and quotes included, and never splits them', async () => {
+  const e = await engine([album(1, '10,000 Days'), album(2, 'Track 10'), album(3, '"Live" at Wembley')])
+  const stored = { ...FILTERS, titleInclude: ['10,000 Days', '"Live"'], titleExclude: [','] }
+  e.eng.state.artists = [artist('x', { filters: JSON.parse(JSON.stringify(stored)) })]
+  await e.eng.updateArtist('x', { schedule: '6h' })
+  await e.eng.updateArtist('x', { filters: { includeSingles: true } })
+  await e.eng.updateArtist('x', { filters: { ...FILTERS } })                   // the editor with both boxes untouched
+  expect(e.eng.getArtist('x').filters).toEqual(stored)
+  expect(onDisk().artists[0].filters).toEqual(stored)
+  await e.eng.syncArtist('x')
+  expect(albumsOf(e.queued)).toEqual([3])                                     // 1 has a comma (excluded), 2 matches neither include
 })
 
 test('#248 loading and saving a state file from before this feature leaves every entry as it was', async () => {
@@ -276,21 +289,34 @@ test('#248 a backup round trip keeps the phrases; a restored backup is cleaned l
   expect(e.eng.getArtist('y').filters).toEqual(FILTERS)                       // an older backup entry gains nothing
   expect(onDisk().artists).toEqual(JSON.parse(JSON.stringify(e.eng.getArtists())))
 
-  await e.eng.replaceState([artist('z', { filters: { ...FILTERS, titleInclude: 'live, remix', titleExclude: [{}, 'Karaoke', null, ''] } })])
-  expect(e.eng.getArtist('z').filters).toEqual({ ...FILTERS, titleInclude: ['live', 'remix'], titleExclude: ['Karaoke'] })
+  await e.eng.replaceState([artist('z', { filters: { ...FILTERS, titleInclude: ['live, remix'], titleExclude: [{}, 'Karaoke', null, ''] } })])
+  expect(e.eng.getArtist('z').filters).toEqual({ ...FILTERS, titleInclude: ['live, remix'], titleExclude: ['Karaoke'] })
   await e.eng.replaceState([artist('w', { filters: { ...FILTERS, titleInclude: [], titleExclude: 7 } })])
   expect(e.eng.getArtist('w').filters).toEqual(FILTERS)
 })
 
+test('#248 a backup holding "10,000 Days" restores it as one phrase, and the sync does not take "Track 10"', async () => {
+  const e = await engine([album(1, '10,000 Days'), album(2, 'Track 10'), album(3, '000 Days Later')])
+  const backup = [artist('x', { filters: { ...FILTERS, titleInclude: ['10,000 Days'] } }), artist('y', { filters: { ...FILTERS, titleExclude: [','] } })]
+  await e.eng.replaceState(JSON.parse(JSON.stringify(backup)))
+  expect(e.eng.getArtist('x').filters.titleInclude).toEqual(['10,000 Days'])
+  expect(e.eng.getArtist('y').filters.titleExclude).toEqual([','])            // a lone comma is kept as a phrase
+  await e.eng.syncArtist('x')
+  expect(albumsOf(e.queued)).toEqual([1])
+  e.queued.length = 0
+  await e.eng.syncArtist('y')
+  expect(albumsOf(e.queued)).toEqual([2, 3])                                  // the comma phrase leaves out "10,000 Days"
+})
+
 test('#248 new entries added singly or in bulk get their phrases cleaned, and none when none were given', async () => {
   const e = await engine([])
-  const a = await e.eng.addArtist({ sourceArtistId: '1', sourceArtistName: 'A', sourceArtistUrl: '', schedule: 'manual', downloadPath: ROOT, filters: { titleExclude: 'live\nremix' } })
-  expect(a.filters).toEqual({ ...FILTERS, titleExclude: ['live', 'remix'] })
+  const a = await e.eng.addArtist({ sourceArtistId: '1', sourceArtistName: 'A', sourceArtistUrl: '', schedule: 'manual', downloadPath: ROOT, filters: { titleExclude: ['live', ' remix ', '10,000 Days'] } })
+  expect(a.filters).toEqual({ ...FILTERS, titleExclude: ['live', 'remix', '10,000 Days'] })
   const [b, c] = await e.eng.addArtistsBulk([
-    { sourceArtistId: '2', sourceArtistName: 'B', sourceArtistUrl: '', schedule: 'manual', downloadPath: ROOT, filters: { titleInclude: ['Chapter', 5] } },
+    { sourceArtistId: '2', sourceArtistName: 'B', sourceArtistUrl: '', schedule: 'manual', downloadPath: ROOT, filters: { titleInclude: ['Chapter, Two', 5] } },
     { sourceArtistId: '3', sourceArtistName: 'C', sourceArtistUrl: '', schedule: 'manual', downloadPath: ROOT }
   ])
-  expect(b.artist.filters).toEqual({ ...FILTERS, titleInclude: ['Chapter'] })
+  expect(b.artist.filters).toEqual({ ...FILTERS, titleInclude: ['Chapter, Two'] })
   expect(c.artist.filters).toEqual(FILTERS)
   await until(() => e.eng.getActiveSyncIds().length === 0)
 })
@@ -318,15 +344,15 @@ test('#248 phrases go through the server on add, edit, read and restore, cleaned
   server = new DeemixServer('127.0.0.1', 30000 + Math.floor(Math.random() * 10000))
   await server.start()
 
-  const added = await send('/api/sync/artists', 'POST', { sourceArtistId: '77', sourceArtistName: 'Seventy', schedule: 'manual', downloadPath: ROOT, filters: { titleExclude: 'live, remix\nkaraoke' } })
+  const added = await send('/api/sync/artists', 'POST', { sourceArtistId: '77', sourceArtistName: 'Seventy', schedule: 'manual', downloadPath: ROOT, filters: { titleExclude: ['live', 'remix', 'karaoke'] } })
   expect(added.status).toBe(200)
   const id = added.json.artist.id
   expect(added.json.artist.filters.titleExclude).toEqual(['live', 'remix', 'karaoke'])
   await until(() => e.eng.getActiveSyncIds().length === 0)
 
-  // The edit modal sends the whole filters object with each box as typed.
-  const many = Array.from({ length: 70 }, (_, i) => 'p' + i).join('\n')
-  const edited = await send('/api/sync/artists', 'PUT', { id, filters: { ...FILTERS, titleInclude: [many], titleExclude: [' Deluxe ', 3, null, 'y'.repeat(250)] } })
+  // The edit window sends each changed box as the phrase list it split; the server cleans and caps, never splits.
+  const many = Array.from({ length: 70 }, (_, i) => 'p' + i)
+  const edited = await send('/api/sync/artists', 'PUT', { id, filters: { ...FILTERS, titleInclude: many, titleExclude: [' Deluxe ', 3, null, 'y'.repeat(250)] } })
   expect(edited.status).toBe(200)
   const listed = (await send('/api/sync/artists')).json.artists.find((a: any) => a.id === id)
   expect(listed.filters.titleInclude.length).toBe(50)
@@ -337,10 +363,18 @@ test('#248 phrases go through the server on add, edit, read and restore, cleaned
   const back = (await send('/api/sync/artists')).json.artists[0]
   expect(back.filters).toEqual(listed.filters)
 
-  // A paste of 150,000 pieces fits in one request; it is read without failing and saved clamped.
+  // A quoted phrase through a backup and a partial update stays one phrase.
+  await send('/api/sync/artists', 'PUT', { id, filters: { ...FILTERS, titleInclude: ['10,000 Days'], titleExclude: [','] } })
+  const withComma = (await send('/api/sync/artists')).json.artists[0]
+  await send('/api/sync/artists/restore', 'POST', { artists: [withComma] })
+  await send('/api/sync/artists', 'PUT', { id, schedule: '6h', filters: { includeSingles: false } })
+  const kept = (await send('/api/sync/artists')).json.artists[0].filters
+  expect([kept.titleInclude, kept.titleExclude]).toEqual([['10,000 Days'], [',']])
+
+  // A huge element fits in one request; it is read without failing and saved cut to one 100-character phrase.
   const huge = await send('/api/sync/artists', 'PUT', { id, filters: { ...FILTERS, titleExclude: ['a,'.repeat(150000) + 'live'] } })
   expect(huge.status).toBe(200)
-  expect((await send('/api/sync/artists')).json.artists[0].filters.titleExclude).toEqual(['a', 'live'])
+  expect((await send('/api/sync/artists')).json.artists[0].filters.titleExclude).toEqual(['a,'.repeat(50)])
 
   // Clearing both boxes in the modal: the entry is saved as it was before it had phrases.
   await send('/api/sync/artists', 'PUT', { id, filters: { ...FILTERS, titleInclude: [''], titleExclude: [''] } })
