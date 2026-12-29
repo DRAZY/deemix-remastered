@@ -204,6 +204,33 @@ test('#248 lifting the phrase after a mid-retry drop downloads the album again f
   expect(e.eng.getArtist('x').partialAlbums).toEqual([])
 })
 
+test('#248 an album already downloaded stays known when a phrase later leaves it out, and is not fetched again when let back in', async () => {
+  const e = await engine([album(1, 'Studio One'), album(2, 'Live at Wembley')])
+  e.eng.state.artists = [artist('x')]
+  await e.eng.syncArtist('x')
+  expect([...e.eng.getArtist('x').knownAlbumIds].sort()).toEqual(['1', '2'])
+  await e.eng.updateArtist('x', { filters: { ...FILTERS, titleExclude: ['live'] } })
+  await e.eng.syncArtist('x')
+  expect([...e.eng.getArtist('x').knownAlbumIds].sort()).toEqual(['1', '2'])
+  expect([...onDisk().artists[0].knownAlbumIds].sort()).toEqual(['1', '2'])
+  await e.eng.updateArtist('x', { filters: { ...FILTERS, titleExclude: [] } })
+  e.fetched.length = 0
+  await e.eng.syncArtist('x')
+  expect(e.fetched).toEqual([])
+})
+
+test('#248 a reset clears the history but keeps the title phrases', async () => {
+  const e = await engine()
+  const filters = { ...FILTERS, titleInclude: ['studio'], titleExclude: ['deluxe'] }
+  e.eng.state.artists = [artist('x', { knownAlbumIds: ['1', '4'], filters: { ...filters } })]
+  expect(await e.eng.resetArtist('x')).toBe(true)
+  expect(e.eng.getArtist('x').knownAlbumIds).toEqual([])
+  expect(e.eng.getArtist('x').filters).toEqual(filters)
+  expect(onDisk().artists[0].filters).toEqual(filters)
+  await e.eng.syncArtist('x')
+  expect(albumsOf(e.queued)).toEqual([1])                                      // still filtered after the reset
+})
+
 // ---- persistence -----------------------------------------------------------------------------------------------
 
 test('#248 phrases saved through an update are cleaned, written to disk and read back after a restart', async () => {
@@ -227,13 +254,15 @@ test('#248 an update that leaves the phrases out keeps them; one that sends empt
   expect(e.eng.getArtist('x').filters).toEqual({ ...FILTERS, includeSingles: true, titleExclude: ['live'] })
 })
 
-test('#248 loading and saving a state file from before this feature leaves every entry byte-for-byte as it was', async () => {
+test('#248 loading and saving a state file from before this feature leaves every entry as it was', async () => {
   const e = await engine()
   const old = { artists: [artist('a'), artist('b', { filters: { ...FILTERS, includeSingles: true, minReleaseDate: '2020-01-01' } })] }
-  fs.writeFileSync(stateFile(), JSON.stringify(old))
+  // Written the way the engine writes it (two-space JSON), so the file can be compared byte for byte.
+  const text = JSON.stringify(old, null, 2)
+  fs.writeFileSync(stateFile(), text)
   await e.eng.init()
   await e.eng.shutdown()
-  expect(onDisk()).toEqual(old)
+  expect(fs.readFileSync(stateFile(), 'utf8')).toBe(text)
   for (const a of onDisk().artists) expect('titleInclude' in a.filters || 'titleExclude' in a.filters).toBe(false)
 })
 
@@ -286,7 +315,7 @@ const send = (path: string, method = 'GET', body?: any) =>
 test('#248 phrases go through the server on add, edit, read and restore, cleaned on the way in', async () => {
   const e = await engine([])
   const { DeemixServer } = await import(TREE + '/electron/server.ts')
-  server = new DeemixServer('127.0.0.1', 30000 + Math.floor(Math.random() * 20000))
+  server = new DeemixServer('127.0.0.1', 30000 + Math.floor(Math.random() * 10000))
   await server.start()
 
   const added = await send('/api/sync/artists', 'POST', { sourceArtistId: '77', sourceArtistName: 'Seventy', schedule: 'manual', downloadPath: ROOT, filters: { titleExclude: 'live, remix\nkaraoke' } })
@@ -307,6 +336,11 @@ test('#248 phrases go through the server on add, edit, read and restore, cleaned
   expect(restored.json).toMatchObject({ success: true, accepted: 1, rejected: 0 })
   const back = (await send('/api/sync/artists')).json.artists[0]
   expect(back.filters).toEqual(listed.filters)
+
+  // A paste of 150,000 pieces fits in one request; it is read without failing and saved clamped.
+  const huge = await send('/api/sync/artists', 'PUT', { id, filters: { ...FILTERS, titleExclude: ['a,'.repeat(150000) + 'live'] } })
+  expect(huge.status).toBe(200)
+  expect((await send('/api/sync/artists')).json.artists[0].filters.titleExclude).toEqual(['a', 'live'])
 
   // Clearing both boxes in the modal: the entry is saved as it was before it had phrases.
   await send('/api/sync/artists', 'PUT', { id, filters: { ...FILTERS, titleInclude: [''], titleExclude: [''] } })

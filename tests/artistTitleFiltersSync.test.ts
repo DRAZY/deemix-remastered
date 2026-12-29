@@ -3,4 +3,4 @@
 import { test } from 'bun:test'
 import { runIsolated } from './isolated'
 
-test('#248 album title include/exclude phrases: 14 checks in fixtures/artistTitleFiltersSync.probe.ts', () => runIsolated('artistTitleFiltersSync.probe.ts', 14), 180_000)
+test('#248 album title include/exclude phrases: 16 checks in fixtures/artistTitleFiltersSync.probe.ts', () => runIsolated('artistTitleFiltersSync.probe.ts', 16), 180_000)

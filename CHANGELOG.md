@@ -11,7 +11,7 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 ## [Unreleased]
 
 ### Added
-- **Artist sync can skip or keep albums by title.** Each synced artist's edit window has two new boxes: "Skip titles containing" (for example live, remix, karaoke, instrumental, deluxe, christmas) and "Only titles containing" (for one series). Separate words with commas or new lines; case doesn't matter, a skip always wins, and leaving both empty syncs exactly as before. Like the release-type boxes, an album you later stop skipping downloads at the next sync (#248).
+- **Artist sync can skip or keep albums by title.** Each synced artist's edit window has two new boxes: "Skip titles containing" (for example live, remix, karaoke, instrumental, deluxe, christmas) and "Only titles containing" (for one series). Separate words with commas or new lines, and put a title with a comma in double quotes ("10,000 Days"). Each box takes up to 50 phrases of 100 characters. Case doesn't matter, a skip always wins, and leaving both empty syncs exactly as before. Like the release-type boxes, a change applies from the next sync, and an album you later stop skipping downloads then (#248).
 
 ### Fixed
 - **Large backups of synced playlists and artists can be restored.** A backup the app made could fail with "Request body too large" once its synced lists passed 1 MB, or 500 entries. Restores now take lists up to 24 MB each, names and paths in any language come through intact, and a list over that limit is named in a message while the rest of the backup restores (#245).
