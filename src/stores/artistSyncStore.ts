@@ -13,6 +13,9 @@ export interface ArtistSyncFilters {
   includeCompilations: boolean
   includeFeatures: boolean
   minReleaseDate: string | null
+  // Album title phrases (#248). Absent on entries that never set them; the server cleans what is sent.
+  titleInclude?: string[]
+  titleExclude?: string[]
 }
 
 export interface SyncedArtist {
@@ -218,16 +221,24 @@ export const useArtistSyncStore = defineStore('artistSync', () => {
     }
   }
 
-  async function updateArtist(id: string, updates: Partial<SyncedArtist>) {
+  // Resolves true when the server saved the change. The edit window keeps itself open on false (#248); the row
+  // toggle ignores the result as before.
+  async function updateArtist(id: string, updates: Partial<SyncedArtist>): Promise<boolean> {
     try {
-      await fetch(`http://127.0.0.1:${serverPort.value}/api/sync/artists`, {
+      const r = await fetch(`http://127.0.0.1:${serverPort.value}/api/sync/artists`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, ...updates })
       })
       await fetchArtists()
+      if (!r.ok) {
+        console.error('[ArtistSyncStore] Failed to update artist: server returned', r.status)
+        return false
+      }
+      return true
     } catch (e) {
       console.error('[ArtistSyncStore] Failed to update artist:', e)
+      return false
     }
   }
 

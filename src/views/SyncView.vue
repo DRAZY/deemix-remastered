@@ -5,6 +5,7 @@ import { useSyncStore, type SyncSchedule, type SyncedPlaylist } from '../stores/
 import { useArtistSyncStore, type SyncedArtist, type FirstSyncMode, type ArtistSyncFilters } from '../stores/artistSyncStore'
 import { useToastStore } from '../stores/toastStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import { scanTitlePhrases, formatTitlePhrases, MAX_TITLE_PHRASES, MAX_TITLE_PHRASE_LENGTH } from '../utils/titlePhrases'
 
 const { t, locale } = useI18n()
 const syncStore = useSyncStore()
@@ -141,6 +142,13 @@ const editFilterEPs = ref(true)
 const editFilterCompilations = ref(false)
 const editFilterFeatures = ref(false)
 const editFilterMinDate = ref('') // empty string = no threshold
+// Album title phrases (#248), edited as comma- or line-separated text and split here (the server never splits).
+// The text each box opened with is kept, so a box the user did not touch is left out of the update and its stored
+// list is kept exactly, whatever it holds.
+const editTitleInclude = ref('')
+const editTitleExclude = ref('')
+let openedTitleInclude = ''
+let openedTitleExclude = ''
 const editSaving = ref(false)
 const isEditNameValid = computed(() => editName.value.trim().length > 0)
 
@@ -169,6 +177,11 @@ function openEditArtist(a: SyncedArtist) {
   editFilterCompilations.value = a.filters?.includeCompilations ?? false
   editFilterFeatures.value = a.filters?.includeFeatures ?? false
   editFilterMinDate.value = a.filters?.minReleaseDate ?? ''
+  // A hand-edited state file may hold anything here: a non-list or non-strings show as nothing.
+  editTitleInclude.value = formatTitlePhrases(a.filters?.titleInclude)
+  editTitleExclude.value = formatTitlePhrases(a.filters?.titleExclude)
+  openedTitleInclude = editTitleInclude.value
+  openedTitleExclude = editTitleExclude.value
   showEditModal.value = true
 }
 
@@ -192,6 +205,27 @@ async function saveEdit() {
       })
       toastStore.success(t('sync.editSaved'))
     } else {
+      // Over-limit title phrases are refused here rather than cut by the server, which would save less than the
+      // user typed and still report success (#248).
+      const titleFields: Pick<ArtistSyncFilters, 'titleInclude' | 'titleExclude'> = {}
+      const boxes = [
+        ['titleInclude', editTitleInclude.value, openedTitleInclude],
+        ['titleExclude', editTitleExclude.value, openedTitleExclude]
+      ] as const
+      for (const [field, text, opened] of boxes) {
+        if (text === opened) continue // untouched: left out, so the stored list stays as it is
+        const scan = scanTitlePhrases(text)
+        const problem = scan.tooMany
+          ? t('sync.editTitleTooMany', { max: MAX_TITLE_PHRASES })
+          : scan.tooLong ? t('sync.editTitleTooLong', { max: MAX_TITLE_PHRASE_LENGTH }) : null
+        if (problem) {
+          toastStore.error(problem)
+          editSaving.value = false
+          return
+        }
+        // An emptied box sends [], which clears the list and leaves the entry as it was before #248.
+        titleFields[field] = scan.phrases
+      }
       const filters: ArtistSyncFilters = {
         includeAlbums: editFilterAlbums.value,
         includeSingles: editFilterSingles.value,
@@ -200,15 +234,22 @@ async function saveEdit() {
         includeFeatures: editFilterFeatures.value,
         // Empty string in the date input means "no threshold" — store null
         // so the engine's date check stays unambiguous.
-        minReleaseDate: editFilterMinDate.value.trim() || null
+        minReleaseDate: editFilterMinDate.value.trim() || null,
+        ...titleFields
       }
-      await artistSyncStore.updateArtist(editingId.value, {
+      const saved = await artistSyncStore.updateArtist(editingId.value, {
         sourceArtistName: editName.value.trim(),
         schedule: editSchedule.value,
         downloadPath: editDownloadPath.value.trim() || settingsStore.settings.downloadPath,
         firstSyncMode: editFirstSyncMode.value,
         filters
       })
+      if (!saved) {
+        // The window stays open with what the user typed, so nothing is lost.
+        toastStore.error(t('sync.editFailed'))
+        editSaving.value = false
+        return
+      }
       toastStore.success(t('sync.artistEditSaved'))
     }
     closeEditModal()
@@ -909,12 +950,13 @@ function getScheduleLabel(schedule: SyncSchedule): string {
     <teleport to="body">
       <transition name="fade">
         <div v-if="showEditModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60" @click.self="closeEditModal">
-          <div class="bg-background-secondary border border-white/[0.1] p-6 w-full max-w-md mx-4 shadow-xl">
-            <h2 class="font-display text-[15px] uppercase tracking-[0.06em] mb-4">
+          <!-- Capped to the window: at the 700px minimum height the fields scroll and Save/Cancel stay in view. -->
+          <div data-edit-modal="panel" class="bg-background-secondary border border-white/[0.1] p-6 w-full max-w-md mx-4 shadow-xl flex flex-col max-h-[calc(100vh-2rem)]">
+            <h2 class="font-display text-[15px] uppercase tracking-[0.06em] mb-4 shrink-0">
               {{ editingType === 'playlist' ? t('sync.editPlaylist') : t('sync.editArtist') }}
             </h2>
 
-            <div class="space-y-4">
+            <div data-edit-modal="body" class="space-y-4 min-h-0 overflow-y-auto">
               <div>
                 <label class="block font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted mb-1.5">{{ t('sync.editName') }}</label>
                 <input
@@ -992,12 +1034,35 @@ function getScheduleLabel(schedule: SyncSchedule): string {
                 />
               </div>
 
+              <!-- Album title phrases (#248). Matching rules live in electron/services/artistTitleFilters.ts. -->
+              <div v-if="editingType === 'artist'" class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted mb-1.5">{{ t('sync.editTitleInclude') }}</label>
+                  <textarea
+                    v-model="editTitleInclude"
+                    rows="2"
+                    class="w-full px-3 py-2 bg-background-main text-sm border border-white/[0.1] focus:border-primary-500/50 outline-none resize-y"
+                    :placeholder="t('sync.editTitleIncludePlaceholder')"
+                  ></textarea>
+                </div>
+                <div>
+                  <label class="block font-mono text-[9.5px] tracking-[0.2em] uppercase text-foreground-muted mb-1.5">{{ t('sync.editTitleExclude') }}</label>
+                  <textarea
+                    v-model="editTitleExclude"
+                    rows="2"
+                    class="w-full px-3 py-2 bg-background-main text-sm border border-white/[0.1] focus:border-primary-500/50 outline-none resize-y"
+                    :placeholder="t('sync.editTitleExcludePlaceholder')"
+                  ></textarea>
+                </div>
+                <p class="col-span-2 -mt-1 text-xs text-foreground-muted">{{ t('sync.editTitleFiltersHelp', { phrases: MAX_TITLE_PHRASES, chars: MAX_TITLE_PHRASE_LENGTH }) }}</p>
+              </div>
+
               <p class="text-xs text-foreground-muted">
                 {{ t('sync.editFolderNoticeRename') }}
               </p>
             </div>
 
-            <div class="flex justify-end gap-2 mt-6">
+            <div data-edit-modal="actions" class="flex justify-end gap-2 mt-6 shrink-0">
               <button
                 @click="closeEditModal"
                 class="px-4 py-2 font-mono text-[10.5px] tracking-[0.1em] uppercase text-foreground-muted hover:text-foreground transition-colors"
