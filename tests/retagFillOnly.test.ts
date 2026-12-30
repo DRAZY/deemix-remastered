@@ -1,6 +1,5 @@
 // #223, fill-only retag on top of safe tag writes.
 // #223: retag fills empty release tags only, from an album the file names, unless the user ticks Replace existing.
-// (Byte-for-byte parity with the earlier writer for overwrite and refresh was proven in the design harness.)
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test'
 import { EventEmitter } from 'events'
 import * as https from 'https'

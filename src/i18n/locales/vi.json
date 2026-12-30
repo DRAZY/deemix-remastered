@@ -695,7 +695,8 @@
         "playlistSyncRestoreFailed": "Khôi phục đồng bộ playlist thất bại",
         "artistSyncRestoreFailed": "Khôi phục đồng bộ nghệ sĩ thất bại",
         "favouritesRestoreFailed": "Khôi phục yêu thích thất bại",
-        "credentialsRestoreFailed": "Khôi phục thông tin đăng nhập thất bại"
+        "credentialsRestoreFailed": "Khôi phục thông tin đăng nhập thất bại",
+        "tooLarge": "{segment}: quá lớn để khôi phục ({size} MB; giới hạn là {limit} MB). Các phần khác của bản sao lưu vẫn có thể khôi phục."
       }
     },
     "templateVariables": "Biến: {vars}",
@@ -1062,6 +1063,13 @@
     "filterCompilations": "Compilation",
     "filterFeatures": "Bản phát hành có góp mặt",
     "editMinReleaseDate": "Chỉ tải bản phát hành sau",
+    "editTitleInclude": "Chỉ tiêu đề chứa",
+    "editTitleExclude": "Bỏ qua tiêu đề chứa",
+    "editTitleFiltersHelp": "Phân tách bằng dấu phẩy hoặc xuống dòng; đặt cụm từ trong \"ngoặc kép\" để giữ dấu phẩy bên trong. Tối đa {phrases} cụm từ, mỗi cụm {chars} ký tự. Không phân biệt chữ hoa thường, và bỏ qua luôn được ưu tiên.",
+    "editTitleTooMany": "Mỗi ô nhận tối đa {max} cụm từ. Hãy xóa bớt rồi lưu lại.",
+    "editTitleTooLong": "Một cụm từ dài tối đa {max} ký tự. Hãy rút ngắn rồi lưu lại.",
+    "editTitleIncludePlaceholder": "vd: phiên bản kỷ niệm",
+    "editTitleExcludePlaceholder": "vd: live, remix, karaoke",
     "resolvingTracks": "Đang xác định bài hát...",
     "downloadingProgress": "Đang tải {current}/{total}",
     "checkingDiscography": "Đang kiểm tra danh sách album...",

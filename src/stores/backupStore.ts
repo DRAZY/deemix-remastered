@@ -27,6 +27,21 @@ import { useSettingsStore, type Settings } from './settingsStore'
 import { useProfileStore, type SettingsProfile } from './profileStore'
 import type { SyncedPlaylist } from './syncStore'
 import type { SyncedArtist } from './artistSyncStore'
+import { useToastStore } from './toastStore'
+
+// The most one restore request may carry: MAX_RESTORE_BODY_SIZE in electron/server.ts, which refuses anything larger (#245)
+export const MAX_RESTORE_BYTES = 24 * 1024 * 1024
+
+// The request body for a synced list. A list over the limit is not sent: the user is told why, and the rest of the
+// backup still restores (#245).
+function restoreBody(segment: 'syncedPlaylists' | 'syncedArtists', list: object): string {
+  const body = JSON.stringify(list)
+  const bytes = new TextEncoder().encode(body).length
+  if (bytes <= MAX_RESTORE_BYTES) return body
+  const message = i18n.global.t('settings.backup.errors.tooLarge', { segment: i18n.global.t(`settings.backup.segment.${segment}`), size: Math.ceil(bytes / 1048576), limit: MAX_RESTORE_BYTES / 1048576 })
+  useToastStore().error(message, 15000)
+  throw new Error(message)
+}
 
 export type SegmentKey =
   | 'settings'
@@ -201,7 +216,7 @@ export const useBackupStore = defineStore('backup', () => {
       }
 
       // Stash a hint so a future "you haven't backed up in N days" banner has
-      // a hook (reserved per ISA decision; banner itself is out of scope for v1.7.6).
+      // a hook (reserved; the banner itself is not built yet).
       lastBackupAt.value = file.exportedAt
       try { localStorage.setItem('deemix.lastBackupAt', file.exportedAt) } catch { /* ignore */ }
 
@@ -347,7 +362,7 @@ export const useBackupStore = defineStore('backup', () => {
           const r = await fetch(`http://127.0.0.1:${serverPort}/api/sync/playlists/restore`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ playlists: file.segments.syncedPlaylists })
+            body: restoreBody('syncedPlaylists', { playlists: file.segments.syncedPlaylists })
           })
           if (r.ok) {
             result.syncedPlaylists = 'ok'
@@ -367,7 +382,7 @@ export const useBackupStore = defineStore('backup', () => {
           const r = await fetch(`http://127.0.0.1:${serverPort}/api/sync/artists/restore`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ artists: file.segments.syncedArtists })
+            body: restoreBody('syncedArtists', { artists: file.segments.syncedArtists })
           })
           if (r.ok) {
             result.syncedArtists = 'ok'

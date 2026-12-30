@@ -166,6 +166,7 @@ class PlaylistSyncEngine extends EventEmitter {
   // 'launch' entries still waiting for one of the three sync slots, and the Clear All count when they began (#229)
   private launchQueue: string[] = []
   private launchClears = 0
+  private launchHeld = false // until the app's sign-in has been answered (#242)
   // How long reading a playlist's list, or matching it on Deezer, may go without any progress before the sync
   // gives up its slot. Not a limit on the whole: a long playlist that keeps being matched is never cut off.
   static PREPARE_QUIET_MS = 10 * 60 * 1000
@@ -186,7 +187,8 @@ class PlaylistSyncEngine extends EventEmitter {
     return join(app.getPath('userData'), 'playlist-sync.json')
   }
 
-  async init(): Promise<void> {
+  // `signedIn`: when given, the launch syncs wait for it, so their songs are not lost to a login still to come (#242).
+  async init(signedIn?: Promise<unknown>): Promise<void> {
     this.launchClears = downloader.clearGeneration
     await this.loadState()
     this.startScheduler()
@@ -204,13 +206,15 @@ class PlaylistSyncEngine extends EventEmitter {
     // Past the third, a launch sync was soft-skipped by syncPlaylist, and the scheduler never retries 'launch'
     // entries, so it never ran. The rest now wait here and start as running syncs finish (#229).
     this.launchQueue = this.state.playlists.filter(p => p.enabled && p.schedule === 'launch').map(p => p.id)
+    this.launchHeld = !!signedIn
+    signedIn?.then(() => { this.launchHeld = false; this.startLaunchSyncs() })
     this.startLaunchSyncs()
   }
 
   private startLaunchSyncs(): void {
     // Clear All drops the launch syncs that have not started.
     if (downloader.clearGeneration !== this.launchClears) this.launchQueue = []
-    while (this.activeSyncs.size < 3 && this.launchQueue.length > 0) {
+    while (!this.launchHeld && this.activeSyncs.size < 3 && this.launchQueue.length > 0) {
       const id = this.launchQueue.shift()!
       // Looked up again now: it may have been disabled, rescheduled or removed while it waited.
       const playlist = this.state.playlists.find(p => p.id === id)

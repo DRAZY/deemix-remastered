@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Ripristino della sincronizzazione playlist non riuscito",
         "artistSyncRestoreFailed": "Ripristino della sincronizzazione artisti non riuscito",
         "favouritesRestoreFailed": "Ripristino dei preferiti non riuscito",
-        "credentialsRestoreFailed": "Ripristino delle credenziali non riuscito"
+        "credentialsRestoreFailed": "Ripristino delle credenziali non riuscito",
+        "tooLarge": "{segment}: troppo grande per il ripristino ({size} MB; il limite è {limit} MB). Le altre parti del backup possono comunque essere ripristinate."
       }
     },
     "templateVariables": "Variabili: {vars}",
@@ -1041,6 +1042,13 @@
     "filterCompilations": "Compilation",
     "filterFeatures": "Uscite in collaborazione",
     "editMinReleaseDate": "Scarica solo le uscite successive a",
+    "editTitleInclude": "Solo titoli che contengono",
+    "editTitleExclude": "Salta i titoli che contengono",
+    "editTitleFiltersHelp": "Separa con virgole o a capo; metti una frase tra \"virgolette doppie\" per mantenerne la virgola. Fino a {phrases} frasi di {chars} caratteri ciascuna. Maiuscole e minuscole sono ignorate e l'esclusione vince sempre.",
+    "editTitleTooMany": "Ogni casella accetta fino a {max} frasi. Rimuovine qualcuna e salva di nuovo.",
+    "editTitleTooLong": "Una frase può avere fino a {max} caratteri. Accorciala e salva di nuovo.",
+    "editTitleIncludePlaceholder": "es. edizione anniversario",
+    "editTitleExcludePlaceholder": "es. live, remix, karaoke",
     "resolvingTracks": "Risoluzione tracce...",
     "downloadingProgress": "Download {current}/{total}",
     "checkingDiscography": "Controllo discografia...",

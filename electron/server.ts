@@ -100,6 +100,10 @@ const RATE_LIMIT_MAX_ENTRIES = 10000 // Max entries to prevent memory exhaustion
 
 // Security: Request body size limit (1MB)
 const MAX_BODY_SIZE = 1024 * 1024
+// A backup restore sends the whole sync list in one request: 1,500 artists or 500 playlists already pass 1 MB (#245).
+// 24 MB holds about 2,000 playlists of 500 tracks; restoring that much briefly takes about 500 MB of memory.
+// src/stores/backupStore.ts checks the same limit before sending, so the user is told why a list is refused.
+const MAX_RESTORE_BODY_SIZE = 24 * 1024 * 1024
 
 // Bulk-sync batch cap — protects against megabatches that could push the
 // body over MAX_BODY_SIZE. 500 favorites ≈ 100KB, well under both ceilings;
@@ -647,6 +651,12 @@ export class DeemixServer extends EventEmitter {
     }
   }
 
+  // Resolves once the app window has signed in with its saved login, or failed to, or found it has none (a status
+  // check), or after `ms` if it never asks. "On app launch" syncs wait for it (#242).
+  whenSignedIn(ms: number): Promise<void> {
+    return new Promise(resolve => { this.once('auth-answered', resolve); setTimeout(resolve, ms).unref() })
+  }
+
   getApiToken(): string {
     return this.apiToken
   }
@@ -768,6 +778,7 @@ export class DeemixServer extends EventEmitter {
 
       case '/api/auth/login':
         await this.handleLogin(req, res)
+        this.emit('auth-answered')
         break
 
       case '/api/auth/login-email':
@@ -792,6 +803,7 @@ export class DeemixServer extends EventEmitter {
 
       case '/api/auth/status':
         this.handleAuthStatus(res)
+        this.emit('auth-answered')
         break
 
       case '/api/auth/health':
@@ -1567,7 +1579,7 @@ export class DeemixServer extends EventEmitter {
 
       this.sendJSON(res, responseData)
     } catch (error: any) {
-      console.error('[Server] Discography fetch error:', error.message)
+      console.error('[Server] Discography fetch error:', logSafe(error.message))
       this.sendJSON(res, { error: sanitizeErrorMessage(error) }, 500)
     }
   }
@@ -3289,9 +3301,10 @@ export class DeemixServer extends EventEmitter {
     })
   }
 
-  private async parseBody(req: IncomingMessage): Promise<any> {
+  private async parseBody(req: IncomingMessage, limit = MAX_BODY_SIZE): Promise<any> {
     return new Promise((resolve, reject) => {
-      let body = ''
+      // Kept as bytes and decoded once at the end: decoding each chunk alone broke a character split across two (#245)
+      const chunks: Buffer[] = []
       let size = 0
 
       // Security: Timeout for body parsing
@@ -3304,18 +3317,19 @@ export class DeemixServer extends EventEmitter {
         size += chunk.length
 
         // Security: Enforce body size limit
-        if (size > MAX_BODY_SIZE) {
+        if (size > limit) {
           clearTimeout(timeout)
           req.destroy()
           reject(new Error('Request body too large'))
           return
         }
 
-        body += chunk
+        chunks.push(chunk)
       })
 
       req.on('end', () => {
         clearTimeout(timeout)
+        const body = Buffer.concat(chunks).toString('utf8')
         try {
           resolve(body ? JSON.parse(body) : {})
         } catch (e) {
@@ -4657,16 +4671,11 @@ export class DeemixServer extends EventEmitter {
   // `lastSyncAt`, so the engine should treat restored entries as already-known.
   private async handleRestoreSyncPlaylists(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
-      const body = await this.parseBody(req)
+      // The list replaces the whole state, so it cannot be sent in parts: the size limit is its only ceiling (#245)
+      const body = await this.parseBody(req, MAX_RESTORE_BODY_SIZE)
       const playlists = Array.isArray(body?.playlists) ? body.playlists : null
       if (!playlists) {
         this.sendJSON(res, { error: 'Missing or invalid playlists array' }, 400)
-        return
-      }
-      // Same MAX_BULK_ITEMS ceiling as the bulk-add path — guards against
-      // megabatches pushing past MAX_BODY_SIZE.
-      if (playlists.length > MAX_BULK_ITEMS) {
-        this.sendJSON(res, { error: `Restore batch too large; chunk to <=${MAX_BULK_ITEMS} items per request` }, 400)
         return
       }
       const result = await playlistSync.replaceState(playlists)
@@ -4896,14 +4905,10 @@ export class DeemixServer extends EventEmitter {
   // artists (#72).
   private async handleRestoreSyncArtists(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
-      const body = await this.parseBody(req)
+      const body = await this.parseBody(req, MAX_RESTORE_BODY_SIZE)
       const artists = Array.isArray(body?.artists) ? body.artists : null
       if (!artists) {
         this.sendJSON(res, { error: 'Missing or invalid artists array' }, 400)
-        return
-      }
-      if (artists.length > MAX_BULK_ITEMS) {
-        this.sendJSON(res, { error: `Restore batch too large; chunk to <=${MAX_BULK_ITEMS} items per request` }, 400)
         return
       }
       const result = await artistSync.replaceState(artists)

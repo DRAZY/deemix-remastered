@@ -95,7 +95,7 @@
 
 - **Automatic Sync:** watch Spotify and Deezer playlists and pinned artists for new tracks and releases, on a schedule you set
 - **Diff-Based:** only new tracks download, and failed tracks retry on the next sync
-- **First-Sync Modes:** for artists, choose subscribe-forward (default), download-backlog, or date-threshold, with per-artist release-type filters
+- **First-Sync Modes:** for artists, choose subscribe-forward (default), download-backlog, or date-threshold, with per-artist release-type filters and title filters (skip or keep albums whose titles contain words you choose)
 - **One-Click Pin:** pin any favorite playlist or artist to sync, individually or all at once, each with a live status badge
 - **Settings-Aware:** uses your configured quality, folder structure, and metadata
 
@@ -242,7 +242,7 @@ The Settings page offers deep customization organized into these categories:
 | **Appearance** | Theme (9 color themes, Signal default), dark/light/system mode, slim sidebar, slim downloads |
 | **Downloads** | Quality (128/320/FLAC), max concurrent, natural download pacing, overwrite mode, bitrate fallback, playlist file (with a separate album toggle) and M3U filename template |
 | **Folder Structure** | Create artist/album/playlist/CD folders, templates with `%explicit%`, `%owner%`, `%date%` support, and an option to keep an artist's top tracks in one folder |
-| **Track Naming** | Templates for single tracks, album tracks, and playlist tracks |
+| **Track Naming** | Templates for single tracks, album tracks, and playlist tracks, with a live example file name as you type |
 | **Metadata Tags** | Toggle 21 individual ID3 tag fields (title, artist, album, lyrics, ISRC, BPM, etc.) |
 | **Album Covers** | Save covers, embedded/local artwork size, JPEG quality, PNG option |
 | **Text Processing** | Artist separator, date format, featured artists handling, title/artist casing |

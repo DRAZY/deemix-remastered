@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Nabigo ang pag-restore ng playlist sync",
         "artistSyncRestoreFailed": "Nabigo ang pag-restore ng artist sync",
         "favouritesRestoreFailed": "Nabigo ang pag-restore ng mga paborito",
-        "credentialsRestoreFailed": "Nabigo ang pag-restore ng mga kredensyal"
+        "credentialsRestoreFailed": "Nabigo ang pag-restore ng mga kredensyal",
+        "tooLarge": "{segment}: masyadong malaki para i-restore ({size} MB; ang limitasyon ay {limit} MB). Maaari pa ring i-restore ang ibang bahagi ng backup."
       }
     },
     "templateVariables": "Mga variable: {vars}",
@@ -1041,6 +1042,13 @@
     "filterCompilations": "Mga Compilation",
     "filterFeatures": "Mga featured na release",
     "editMinReleaseDate": "I-download lang ang mga release pagkatapos ng",
+    "editTitleInclude": "Mga pamagat lang na may",
+    "editTitleExclude": "Laktawan ang mga pamagat na may",
+    "editTitleFiltersHelp": "Paghiwalayin gamit ang kuwit o bagong linya; ilagay ang parirala sa \"double quotes\" para manatili ang kuwit nito. Hanggang {phrases} parirala, tig-{chars} na character. Hindi pinapansin ang malaki o maliit na titik, at laging nananaig ang paglaktaw.",
+    "editTitleTooMany": "Hanggang {max} parirala lang ang bawat kahon. Magbawas at i-save muli.",
+    "editTitleTooLong": "Hanggang {max} character lang ang isang parirala. Paikliin ito at i-save muli.",
+    "editTitleIncludePlaceholder": "hal. anniversary edition",
+    "editTitleExcludePlaceholder": "hal. live, remix, karaoke",
     "resolvingTracks": "Tinutukoy ang mga track...",
     "downloadingProgress": "Dina-download {current}/{total}",
     "checkingDiscography": "Sinusuri ang discography...",

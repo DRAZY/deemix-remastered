@@ -723,7 +723,8 @@
         "playlistSyncRestoreFailed": "Échec de la restauration de la synchronisation des playlists",
         "artistSyncRestoreFailed": "Échec de la restauration de la synchronisation des artistes",
         "favouritesRestoreFailed": "Échec de la restauration des favoris",
-        "credentialsRestoreFailed": "Échec de la restauration des informations de connexion"
+        "credentialsRestoreFailed": "Échec de la restauration des informations de connexion",
+        "tooLarge": "{segment} : trop volumineux pour être restauré ({size} Mo ; la limite est de {limit} Mo). Les autres parties de la sauvegarde peuvent toujours être restaurées."
       }
     },
     "qobuz": {
@@ -1129,6 +1130,13 @@
     "filterCompilations": "Compilations",
     "filterFeatures": "Sorties en collaboration",
     "editMinReleaseDate": "Télécharger uniquement les sorties après",
+    "editTitleInclude": "Uniquement les titres contenant",
+    "editTitleExclude": "Ignorer les titres contenant",
+    "editTitleFiltersHelp": "Séparez par des virgules ou des retours à la ligne ; mettez une expression entre \"guillemets droits\" pour garder sa virgule. Jusqu'à {phrases} expressions de {chars} caractères chacune. La casse est ignorée et l'exclusion l'emporte toujours.",
+    "editTitleTooMany": "Chaque champ accepte jusqu'à {max} expressions. Retirez-en quelques-unes et enregistrez à nouveau.",
+    "editTitleTooLong": "Une expression peut compter jusqu'à {max} caractères. Raccourcissez-la et enregistrez à nouveau.",
+    "editTitleIncludePlaceholder": "ex. édition anniversaire",
+    "editTitleExcludePlaceholder": "ex. live, remix, karaoké",
     "sortBy": "Trier par",
     "sortAdded": "Date d’ajout",
     "sortName": "Nom",

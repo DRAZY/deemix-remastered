@@ -95,8 +95,8 @@ test('#205 lists that load normally are queued exactly as before (one page, seve
   expect((await (await server()).call('handleDownloadAlbum', { albumId: 9 })).status).toBe(404)
 })
 
-// The first attempt also changed the pages the Retry button reads, which made failed rows vanish and sent retried
-// album tracks to the wrong folder (release review, HIGH 2 and 3). Those two paths answer exactly as before.
+// The pages the Retry button reads must not change: if they did, failed rows would vanish and retried album tracks
+// would go to the wrong folder. Those two paths answer exactly as before.
 test('#205 the album and playlist pages the Retry button reads still answer when a later page fails', async () => {
   const { server: s } = await server()
   const sends: any[] = []
@@ -116,7 +116,7 @@ test('#205 "Retry failed" on an album track still gets its album folder and disc
   expect({ isSingle: queued[0].isSingle, disc: queued[0].discNumber, album: queued[0].albumContext?.albumTitle }).toEqual({ isSingle: false, disc: 2, album: 'Box Set' })
 })
 
-// Review, LOW: the reason was matched on the message's exact wording. It now follows the client's own verdict.
+// The reason is not matched on the message's exact wording; it follows the client's own verdict.
 test('#205 a rate limit is named as one however Deezer words it (lower case, code 4)', async () => {
   playlist250(() => ({ error: { type: 'Exception', message: 'quota limit exceeded', code: 4 } }))
   const sent = await (await server()).call('handleDownloadPlaylist', { playlistId: 5 })

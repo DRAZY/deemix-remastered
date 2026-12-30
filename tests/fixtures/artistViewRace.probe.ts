@@ -127,7 +127,7 @@ test('artist page: the same for the public fallback\'s featured-in list', async 
   expect(page()).toEqual({ ...artist2, albums: [201], featured: [202] })
 })
 
-// ---- the public fallback (6f2475c; these pass on the tip too) ----------------------------------------------
+// ---- the public fallback (6f2475c) ----------------------------------------------
 
 test('artist page: the old artist\'s late public album details do not replace the new artist\'s albums', async () => {
   privateOf = { 2: 'full' }

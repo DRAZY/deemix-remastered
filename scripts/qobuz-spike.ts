@@ -8,7 +8,7 @@
  *   web-player bundle and print them. Proves the #1 fragility works today.
  *
  * Phase 2 (needs a browser-minted token — Qobuz killed password login in 2026-04):
- *   set QOBUZ_USER_ID + QOBUZ_AUTH_TOKEN in the environment (from ~/.claude/.env
+ *   set QOBUZ_USER_ID + QOBUZ_AUTH_TOKEN in your environment (or .env
  *   — NEVER committed). Get them from a logged-in play.qobuz.com session:
  *   DevTools → Network → filter "user/login" → response → copy `user.id` and
  *   `user_auth_token` (or DevTools → Application → Local Storage → play.qobuz.com).
@@ -31,7 +31,7 @@ async function main() {
   const token = process.env.QOBUZ_AUTH_TOKEN
   if (!userId || !token) {
     console.log('=== Phase 2 skipped ===')
-    console.log('Set QOBUZ_USER_ID and QOBUZ_AUTH_TOKEN (from ~/.claude/.env) to test')
+    console.log('Set QOBUZ_USER_ID and QOBUZ_AUTH_TOKEN in your environment to test')
     console.log('token auth + getFileUrl. Capture them from a logged-in play.qobuz.com')
     console.log('session: DevTools → Network → user/login → copy id + user_auth_token.')
     return

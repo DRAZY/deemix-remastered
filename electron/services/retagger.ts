@@ -1,6 +1,6 @@
 // Retagger — rewrite metadata-only on existing local files using the PUBLIC Deezer API.
 //
-// Design (see MEMORY/WORK/deemix-v1.9.0-retag/ISA.md):
+// Design:
 //  - Identity: read each file's ISRC via music-metadata (MP3 + FLAC), then look the
 //    track up on the public API (no ARL): GET /track/isrc:{isrc} -> GET /album/{id}.
 //  - Write: MERGE, never replace. The download writers in downloader.ts rebuild the

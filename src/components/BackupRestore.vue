@@ -45,7 +45,7 @@ const isExporting = ref(false)
 
 // --- Per-profile picker (v1.8.0) -------------------------------------------
 // Lets the user narrow the Profiles segment to a chosen subset (e.g. only
-// "Maximus" out of {Maximus, Drew, Audiophile}). When all custom profiles
+// "Work" out of {Default, Work, Audiophile}). When all custom profiles
 // are selected (or the segment is off), the backup file is byte-identical to
 // what v1.7.9 produced — `profileIds` is omitted from SelectedSegments.
 

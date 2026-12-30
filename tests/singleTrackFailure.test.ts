@@ -11,7 +11,7 @@ const memory = new Map<string, string>()
   removeItem: (k: string) => void memory.delete(k)
 }
 
-// MyLife #18 (promised to Alex in Discussions #105): a failed single track must show why, on its row and in history.
+// Discussions #105: a failed single track must show why, on its row and in history.
 describe('single-track failure reason', () => {
   const realFetch = globalThis.fetch
   afterEach(() => {

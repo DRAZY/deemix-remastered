@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Przywracanie synchronizacji playlist nie powiodło się",
         "artistSyncRestoreFailed": "Przywracanie synchronizacji artystów nie powiodło się",
         "favouritesRestoreFailed": "Przywracanie ulubionych nie powiodło się",
-        "credentialsRestoreFailed": "Przywracanie danych logowania nie powiodło się"
+        "credentialsRestoreFailed": "Przywracanie danych logowania nie powiodło się",
+        "tooLarge": "{segment}: zbyt duże do przywrócenia ({size} MB; limit to {limit} MB). Pozostałe części kopii zapasowej nadal można przywrócić."
       }
     },
     "templateVariables": "Zmienne: {vars}",
@@ -1041,6 +1042,13 @@
     "filterCompilations": "Kompilacje",
     "filterFeatures": "Wydania gościnne",
     "editMinReleaseDate": "Pobieraj tylko wydania po",
+    "editTitleInclude": "Tylko tytuły zawierające",
+    "editTitleExclude": "Pomiń tytuły zawierające",
+    "editTitleFiltersHelp": "Oddzielaj przecinkami lub nowymi wierszami; ujmij frazę w \"podwójny cudzysłów\", aby zachować w niej przecinek. Do {phrases} fraz po {chars} znaków. Wielkość liter nie ma znaczenia, a pominięcie zawsze wygrywa.",
+    "editTitleTooMany": "Każde pole mieści do {max} fraz. Usuń część i zapisz ponownie.",
+    "editTitleTooLong": "Fraza może mieć do {max} znaków. Skróć ją i zapisz ponownie.",
+    "editTitleIncludePlaceholder": "np. edycja jubileuszowa",
+    "editTitleExcludePlaceholder": "np. live, remix, karaoke",
     "resolvingTracks": "Ustalanie utworów...",
     "downloadingProgress": "Pobieranie {current}/{total}",
     "checkingDiscography": "Sprawdzanie dyskografii...",

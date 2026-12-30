@@ -189,7 +189,7 @@ export interface DownloadItem {
   totalBytes?: number
   // True when this queue item is a "Refresh tags" operation, not a download.
   // Refresh items are excluded from download history/stats and never set the
-  // album/playlist "downloaded" status. See deemix-v1.10.1-refresh-polish.
+  // album/playlist "downloaded" status (v1.10.1).
   refresh?: boolean
 }
 

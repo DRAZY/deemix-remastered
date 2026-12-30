@@ -678,7 +678,8 @@
         "playlistSyncRestoreFailed": "Vraćanje sinkronizacije popisa za reprodukciju nije uspjelo",
         "artistSyncRestoreFailed": "Vraćanje sinkronizacije izvođača nije uspjelo",
         "favouritesRestoreFailed": "Vraćanje favorita nije uspjelo",
-        "credentialsRestoreFailed": "Vraćanje podataka za prijavu nije uspjelo"
+        "credentialsRestoreFailed": "Vraćanje podataka za prijavu nije uspjelo",
+        "tooLarge": "{segment}: prevelik za vraćanje ({size} MB; ograničenje je {limit} MB). Ostali dijelovi sigurnosne kopije i dalje se mogu vratiti."
       }
     },
     "templateVariables": "Varijable: {vars}",
@@ -1041,6 +1042,13 @@
     "filterCompilations": "Kompilacije",
     "filterFeatures": "Gostujuća izdanja",
     "editMinReleaseDate": "Preuzmi samo izdanja nakon",
+    "editTitleInclude": "Samo naslovi koji sadrže",
+    "editTitleExclude": "Preskoči naslove koji sadrže",
+    "editTitleFiltersHelp": "Odvojite zarezima ili novim redovima; stavite izraz u \"dvostruke navodnike\" da zadrži zarez. Do {phrases} izraza od po {chars} znakova. Velika i mala slova se ne razlikuju, a preskakanje uvijek ima prednost.",
+    "editTitleTooMany": "Svako polje prima do {max} izraza. Uklonite neke i spremite ponovno.",
+    "editTitleTooLong": "Izraz može imati do {max} znakova. Skratite ga i spremite ponovno.",
+    "editTitleIncludePlaceholder": "npr. jubilarno izdanje",
+    "editTitleExcludePlaceholder": "npr. live, remix, karaoke",
     "resolvingTracks": "Razrješavanje pjesama...",
     "downloadingProgress": "Preuzimanje {current}/{total}",
     "checkingDiscography": "Provjera diskografije...",

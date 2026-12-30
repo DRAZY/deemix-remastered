@@ -204,7 +204,7 @@ test('#233 in real files: the retried Qobuz playlist song lands in the playlist,
   expect(fs.readdirSync(dir).filter(f => f.endsWith('.flac')).sort()).toEqual(['001 - Song 41.flac', '002 - Song 42.flac'])
 })
 
-// ---- what the earlier attempts broke (reviews: four MEDIUM) ----------------------------------------------------
+// ---- edge cases ---------------------------------------------------------------------------------------------
 
 test('#233 a retry one service refuses: the accepted track goes on, the refused one stays failed, nothing is cancelled', async () => {
   const { store, downloader, qobuzAuth } = await open()
@@ -328,7 +328,7 @@ test('#233 an older "both services" failure with no recorded service is not gues
   expect(store.downloads.map((d: any) => [d.status, d.failedTracks.length])).toEqual([['error', 1]])
 })
 
-// Review of v2: a place is taken only from the exact list a row was made from, and only for a song that is in it once.
+// A place is taken only from the exact list a row was made from, and only for a song that is in it once.
 test('#233 an older Deezer playlist failure has no trustworthy place on record: it is not sent to a guessed one, and stays listed', async () => {
   deezerPlaylist()
   // The Link Analyzer made such rows from placeholder tracks, so the ids the row collected are not in playlist order.
@@ -345,7 +345,7 @@ test('#233 an older batch failure of a song that is in the batch twice is not se
   expect(row.failedTracks.map((f: any) => String(f.trackId))).toEqual(['8', '8'])
 })
 
-// Review of v2: once the accepted song runs, the row's track list no longer holds the refused one.
+// Once the accepted song runs, the row's track list no longer holds the refused one.
 test('#233 an older failure a service refuses can still be retried later, after the row has moved on', async () => {
   const { store, row, downloader, qobuzAuth } = await savedByBase(s => s.addMixedBatchDownload({ tracks: [{ id: 6, service: 'deezer' }, { id: 5, service: 'qobuz' }], playlistName: 'Road Trip', title: 'Road Trip', totalTracks: 2 }), 'fail', 'fail')
   qobuzAuth.isLoggedIn = () => false
@@ -396,7 +396,7 @@ test('#233 a position must be a whole number above zero; anything else is ignore
 })
 
 // ---- #205 through the store (it needs this file's store rig) ---------------------------------------------------
-// The first #205 attempt made a failed row vanish when its Retry could not load the list (release review, HIGH 2).
+// #205: a failed row must not vanish when its Retry cannot load the list.
 test('#205 Retry on a failed playlist whose list Deezer keeps refusing leaves a failed row that says why', async () => {
   let refuse = false
   const next = 'https://api.deezer.com/next'

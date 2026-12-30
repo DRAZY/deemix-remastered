@@ -98,7 +98,7 @@ test('#213 the setting is respected: no playlist file when "Create playlist file
   expect(fs.readdirSync(dir).filter(f => f.endsWith('.m3u8'))).toEqual([])
 })
 
-// ---- what the earlier attempts broke (reviews: two HIGH, one MEDIUM, one LOW) ----------------------------------
+// ---- edge cases ---------------------------------------------------------------------------------------------
 
 test('#213 a batch never replaces a playlist file that is already there, whatever it downloaded', async () => {
   fakeQobuzFiles()
@@ -183,8 +183,8 @@ test('#213 a paused batch: nothing is written while a song still waits, and the 
   expect(list[list.length - 1]).toBe('003 - Song 13.flac')
 })
 
-// Review of the build: a partial file from an interrupted batch could never be replaced, because a batch never
-// replaces a file. So an interrupted batch writes none.
+// A partial file from an interrupted batch could never be replaced, because a batch never replaces a file. So an
+// interrupted batch writes none.
 test('#213 a batch cancelled part-way writes no file, and queued again it writes the whole list', async () => {
   const { downloader } = await services()
   let stuck = true

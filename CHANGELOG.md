@@ -10,6 +10,17 @@ Entries use a compact format, short bullets, one line each. Full per-version det
 
 ## [Unreleased]
 
+## [2.6.12] - 2026-12-30
+
+### Added
+- **Artist sync can skip or keep albums by title.** Each synced artist's edit window has two new boxes: "Skip titles containing" (for example live, remix, karaoke, instrumental, deluxe, christmas) and "Only titles containing" (for one series). Separate words with commas or new lines, and put a title with a comma in double quotes ("10,000 Days"). Each box takes up to 50 phrases of 100 characters. Case doesn't matter, a skip always wins, and leaving both empty syncs exactly as before. Like the release-type boxes, a change applies from the next sync, and an album you later stop skipping downloads then (#248).
+
+### Fixed
+- **Large backups of synced playlists and artists can be restored.** A backup the app made could fail with "Request body too large" once its synced lists passed 1 MB, or 500 entries. Restores now take lists up to 24 MB each, names and paths in any language come through intact, and a list over that limit is named in a message while the rest of the backup restores (#245).
+- **Spotify songs with non-Latin titles are matched to the right song.** A title written only in Cyrillic, Japanese, Arabic, Hebrew or another non-Latin script was ignored, so any song by the same artist counted as a perfect match. Those titles are now compared letter for letter, and every other match scores exactly as before (#243).
+- **"Refresh tags" never writes to another artist's song.** When the file wasn't where expected, refresh could pick a same-titled file by another artist in that folder. It now updates only the file it would have picked before, and only when the file's own ISRC tag or its name confirms it's this recording; otherwise it skips the track (#244).
+- **"On app launch" syncs wait for the Deezer login.** They started before the app had signed in, so songs could fail only because the login wasn't ready. They now wait up to a minute for it, and start at once for users without a Deezer login (#242).
+
 ## [2.6.11] - 2026-12-27
 
 ### Note for Windows portable users

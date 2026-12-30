@@ -1292,7 +1292,7 @@ export const useDownloadStore = defineStore('downloads', () => {
       changed = true
     }
     // Copy the reason before the status: a failure is written to history the moment the status flips, and the
-    // history entry has to carry it (MyLife #18).
+    // history entry has to carry it (#105).
     if (serverItem.error && item.error !== serverItem.error) {
       item.error = serverItem.error
       changed = true

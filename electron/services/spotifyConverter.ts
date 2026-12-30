@@ -100,12 +100,12 @@ class SpotifyConverter {
   /**
    * Normalize a string for comparison
    */
-  private normalizeString(str: string): string {
+  private normalizeString(str: string, everyScript = false): string {
     return str
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '') // Remove accents
-      .replace(/[^\w\s]/g, '') // Remove punctuation
+      .replace(everyScript ? new RegExp('[^\\p{L}\\p{M}\\p{N}\\s]', 'gu') : /[^\w\s]/g, '') // Remove punctuation
       .replace(/\s+/g, ' ')
       .trim()
   }
@@ -114,9 +114,23 @@ class SpotifyConverter {
    * Calculate similarity between two strings (0-100)
    */
   private calculateSimilarity(str1: string, str2: string): number {
-    const s1 = this.normalizeString(str1)
-    const s2 = this.normalizeString(str2)
+    let s1 = this.normalizeString(str1)
+    let s2 = this.normalizeString(str2)
 
+    // Two names written only in another script (Cyrillic, Japanese...) are both empty above and
+    // so matched each other (#243). Only then compare their letters, ignoring spaces
+    // ("보고 싶다" = "보고싶다"), width (ｶﾞﾗｽ = ガラス, via NFKC), Arabic and Hebrew vowel marks
+    // (حَبِيبِي = حبيبي), tatweel (حبيـبي = حبيبي) and a hamza on a word's first alif (أحبك = احبك,
+    // but سأل ≠ سال). One empty side keeps 2.6.11's score of 0.
+    if (!s1 && !s2) {
+      const fold = (s: string) => this.normalizeString(s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0591-\u05C7]/g, ''), true)
+        .replace(/(^|\s)\u0627[\u0654\u0655]/g, '$1\u0627') // after NFD, أ and إ are alif + a hamza mark
+        .replace(/[\s\u0640]/g, '')
+      s1 = fold(str1)
+      s2 = fold(str2)
+      // Still empty (only punctuation or emoji): equal raw text or no match, never anything
+      if (!s1 || !s2) return str1.trim() && str1.trim().toLowerCase() === str2.trim().toLowerCase() ? 100 : 0
+    }
     if (s1 === s2) return 100
 
     // Check if one contains the other
@@ -459,9 +473,9 @@ class SpotifyConverter {
 
     // Qobuz is isolated: a Qobuz-side failure (expired session, network blip,
     // throttle) must NOT discard the Deezer match we already have. Degrade to
-    // qobuz: null ("Deezer only") instead of losing the track entirely — the
-    // asymmetry the review flagged, where a mid-playlist Qobuz token expiry
-    // silently collapsed the whole matrix to "unavailable on both".
+    // qobuz: null ("Deezer only") instead of losing the track entirely. Otherwise
+    // a mid-playlist Qobuz token expiry would silently collapse the whole
+    // matrix to "unavailable on both".
     let qb: ServiceMatch | null = null
     try {
       qb = await this.convertTrackToQobuz(spotifyTrack)

@@ -695,7 +695,8 @@
         "playlistSyncRestoreFailed": "กู้คืนการซิงค์เพลย์ลิสต์ไม่สำเร็จ",
         "artistSyncRestoreFailed": "กู้คืนการซิงค์ศิลปินไม่สำเร็จ",
         "favouritesRestoreFailed": "กู้คืนรายการโปรดไม่สำเร็จ",
-        "credentialsRestoreFailed": "กู้คืนข้อมูลเข้าสู่ระบบไม่สำเร็จ"
+        "credentialsRestoreFailed": "กู้คืนข้อมูลเข้าสู่ระบบไม่สำเร็จ",
+        "tooLarge": "{segment}: มีขนาดใหญ่เกินกว่าจะกู้คืนได้ ({size} MB; จำกัดไว้ที่ {limit} MB) ส่วนอื่นของข้อมูลสำรองยังกู้คืนได้ตามปกติ"
       }
     },
     "templateVariables": "ตัวแปร: {vars}",
@@ -1062,6 +1063,13 @@
     "filterCompilations": "คอมพิเลชัน",
     "filterFeatures": "ผลงานที่ร่วมแสดง",
     "editMinReleaseDate": "ดาวน์โหลดเฉพาะผลงานหลังจาก",
+    "editTitleInclude": "เฉพาะชื่อที่มีคำว่า",
+    "editTitleExclude": "ข้ามชื่อที่มีคำว่า",
+    "editTitleFiltersHelp": "คั่นด้วยจุลภาคหรือขึ้นบรรทัดใหม่ ใส่วลีใน \"อัญประกาศคู่\" เพื่อให้จุลภาคอยู่ในวลี ได้สูงสุด {phrases} วลี วลีละ {chars} อักขระ ไม่สนใจตัวพิมพ์เล็กใหญ่ และการข้ามจะมีผลก่อนเสมอ",
+    "editTitleTooMany": "แต่ละช่องใส่ได้สูงสุด {max} วลี ลบออกบางส่วนแล้วบันทึกอีกครั้ง",
+    "editTitleTooLong": "วลีหนึ่งยาวได้สูงสุด {max} อักขระ ย่อให้สั้นลงแล้วบันทึกอีกครั้ง",
+    "editTitleIncludePlaceholder": "เช่น ฉบับครบรอบ",
+    "editTitleExcludePlaceholder": "เช่น live, remix, คาราโอเกะ",
     "resolvingTracks": "กำลังตรวจสอบเพลง...",
     "downloadingProgress": "กำลังดาวน์โหลด {current}/{total}",
     "checkingDiscography": "กำลังตรวจสอบผลงานเพลง...",

@@ -723,7 +723,8 @@
         "playlistSyncRestoreFailed": "Playlist sync restore failed",
         "artistSyncRestoreFailed": "Artist sync restore failed",
         "favouritesRestoreFailed": "Favourites restore failed",
-        "credentialsRestoreFailed": "Credentials restore failed"
+        "credentialsRestoreFailed": "Credentials restore failed",
+        "tooLarge": "{segment}: too large to restore ({size} MB; the limit is {limit} MB). The other parts of the backup can still be restored."
       }
     },
     "qobuz": {
@@ -1129,6 +1130,13 @@
     "filterCompilations": "Compilations",
     "filterFeatures": "Featured releases",
     "editMinReleaseDate": "Only download releases after",
+    "editTitleInclude": "Only titles containing",
+    "editTitleExclude": "Skip titles containing",
+    "editTitleFiltersHelp": "Separate with commas or new lines; put a phrase in \"double quotes\" to keep a comma in it. Up to {phrases} phrases of {chars} characters each. Case is ignored, and a skip always wins.",
+    "editTitleTooMany": "Each box takes up to {max} phrases. Remove some and save again.",
+    "editTitleTooLong": "A phrase can be up to {max} characters. Shorten it and save again.",
+    "editTitleIncludePlaceholder": "e.g. anniversary edition",
+    "editTitleExcludePlaceholder": "e.g. live, remix, karaoke",
     "sortBy": "Sort by",
     "sortAdded": "Date added",
     "sortName": "Name",

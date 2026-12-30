@@ -254,7 +254,7 @@ test('#235: the option is read as the window closes: on at launch, turned off, n
   expect(again.store.downloadHistory.length).toBe(2)
 })
 
-// ---- closing during start-up (review of the first version) ---------------------------------------------------------
+// ---- closing during start-up ---------------------------------------------------------
 test('#235: closed while sign-in is still going (it can take 10 s): the queue is cleared all the same', async () => {
   const main = launch(earlierRun([row('Kept from before')]))
   const win = await open(main, { signIn: new Promise(() => {}), wait: false })
@@ -279,7 +279,7 @@ test('#235: closed before the saved queue has loaded: nothing is written, so not
   expect(onDisk(main).downloadHistory).toEqual(HISTORY)
 })
 
-// ---- closing during a Retry (review of the first version) ----------------------------------------------------------
+// ---- closing during a Retry ----------------------------------------------------------
 test('#235: closed while Retry is still loading the album\'s track list: the row is there after a restart', async () => {
   const main = launch(earlierRun([FAILED_ALBUM]))
   const win = await open(main)
@@ -316,7 +316,7 @@ test('#235: a retry that has finished leaves nothing behind to be saved again', 
   expect(titles(again)).toEqual([])
 })
 
-// ---- a retry under way must never bring back what the user removed (review of the second version) -----------------
+// ---- a retry under way must never bring back what the user removed -----------------
 // Two moments: Retry is loading the track list (the row is out, nothing has replaced it), and the replacement row
 // is in the queue while the server is still taking it.
 test('#235: Clear All while Retry is loading the track list, then close: the queue stays empty', async () => {
@@ -325,7 +325,7 @@ test('#235: Clear All while Retry is loading the track list, then close: the que
   holdRequest = u => u.startsWith('/api/album?')
   void win.store.retryDownload('album_501'); await sleep(100)
   win.store.clearAll()
-  await sleep(1100) // the usual save has written the cleared queue, on the base as well
+  await sleep(1100) // the usual save has written the cleared queue
   close(win); holdRequest = null
   const again = await open(launch(main.userData))
   expect(titles(again)).toEqual([])
@@ -397,7 +397,7 @@ test('#235: the same close with the option off: the interrupted row is still the
   expect(titles(await open(launch(main.userData)))).toEqual(['Failed album'])
 })
 
-// As on the base: a retry that fails to load its track list drops the row. Once it is over, nothing brings it back.
+// As before: a retry that fails to load its track list drops the row. Once it is over, nothing brings it back.
 test('#235: a retry that could not load its track list is over: its row is not saved later', async () => {
   const main = launch(earlierRun([FAILED_ALBUM]))
   const win = await open(main)
@@ -528,7 +528,7 @@ test('#235: macOS, the window reopened in the same run: the cleared queue, and l
   expect(onDisk(main).downloads.map((d: any) => d.title)).toEqual(['Song two'])
 }, 10000)
 
-// Passes on the base too: closing without having changed anything leaves what was saved.
+// Unchanged behaviour: closing without having changed anything leaves what was saved.
 test('opened and closed with nothing changed: the queue and history are as they were', async () => {
   const main = launch(earlierRun([row('Kept from before')]))
   const win = await open(main)

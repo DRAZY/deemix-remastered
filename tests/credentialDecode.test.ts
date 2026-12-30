@@ -28,7 +28,7 @@ test('obfuscated and plaintext logins still decode', () => {
   expect(decodeCredential({ data: '' }, working)).toBeUndefined()
 })
 
-// Review of #227: startup restore and the legacy decrypt call kept their own decoders, which still returned the
+// #227: startup restore and the legacy decrypt call must not keep their own decoders, which returned the
 // encrypted text when encryption was unavailable.
 test('every credential path in main.ts goes through the shared decoder or refuses encrypted text', async () => {
   const { readFileSync } = await import('fs')
